@@ -1,6 +1,5 @@
-import { getDatabase } from "@netlify/database";
+import { db } from "./_shared/db.js";
 
-const db = getDatabase();
 
 // Converts a Google Drive "view" link into the embeddable "preview" format
 // — same conversion the main Dashboard uses, needed here too since this
