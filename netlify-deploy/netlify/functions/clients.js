@@ -1,7 +1,6 @@
-import { getDatabase } from "@netlify/database";
+import { db } from "./_shared/db.js";
 import { requireAuth } from "./_shared/auth.js";
 
-const db = getDatabase();
 
 // The prefs column comes with migration 012; added here too (once per
 // function start) so saving clients can't break if the migration is late.

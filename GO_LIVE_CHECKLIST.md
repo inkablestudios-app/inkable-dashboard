@@ -20,6 +20,8 @@ Do NOT skip these. Tick each one off before taking real payments.
 - [ ] Settings → Shop / Business / Reminders: the new settings (labor per sq ft, customer's material,
       card fee 30¢ and "only when paying by card", numbering, invoice terms, address/website, logo)
       filled in with your real numbers, or left at 0/off on purpose.
+- [ ] Database moved to Neon (MOVE_TO_NEON.md) — or a paid Netlify plan chosen. Netlify's own database
+      costs 10 credits per hour awake, more than the free 300 credits cover for daily use.
 - [ ] Turn on Stripe email for successful payments (Settings > Notifications).
 - [ ] Settings → Business: check email, phone, Instagram, deposit %, estimate valid days, tax rate,
       default terms.

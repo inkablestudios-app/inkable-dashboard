@@ -1,7 +1,6 @@
-import { getDatabase } from "@netlify/database";
+import { db } from "./_shared/db.js";
 import { jobDepositPct, depositAmount, paidSoFar, needsAcceptance, nextPayment, cardFeeFor, STRIPE_MIN, toCents } from "./_shared/pay.js";
 
-const db = getDatabase();
 
 // Raw REST calls to Stripe's API — no SDK, to keep this dependency-free
 // like the rest of the functions here. Basic auth with the secret key

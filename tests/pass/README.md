@@ -12,3 +12,5 @@ Later tests, same setup:
   settings, D documents, E reminders).
 - `pass-layout.cjs` now also covers the Settings tabs, the client form, the payment window and the
   pricer's "client settings applied" notice.
+- `move-db.mjs`, `move-db-fail.mjs`: moving to our own database (INKABLE_DB_URL). They need a stand-in
+  for the `pg` driver that talks to a second PGlite (see the comment at the top of `move-db.mjs`).

@@ -1,7 +1,6 @@
-import { getDatabase } from "@netlify/database";
+import { db } from "./_shared/db.js";
 import { requireAuth } from "./_shared/auth.js";
 
-const db = getDatabase();
 
 export default async (req) => {
   if (!(await requireAuth(req))) {

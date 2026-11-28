@@ -1,7 +1,6 @@
-import { getDatabase } from "@netlify/database";
+import { db } from "./_shared/db.js";
 import crypto from "node:crypto";
 
-const db = getDatabase();
 
 // Stripe signs webhooks as "t=<timestamp>,v1=<hmac>". Verifying this
 // ourselves (no SDK) means: parse the header, recompute the HMAC over

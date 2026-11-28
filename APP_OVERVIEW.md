@@ -13,6 +13,10 @@ Written after a read-through of v2.38 on 2026-10-16. Keep this updated when the 
 - **Client page** (`netlify-deploy/proof.html`): opened by a client from a private link. Shows the proof,
   approve / request changes, estimate details, and the Stripe pay buttons.
 - **Server** (`netlify-deploy/netlify/functions/`): small functions that read/write the Postgres database.
+  All of them go through `_shared/db.js`: Netlify Database, or our own Postgres (Neon) when
+  `INKABLE_DB_URL` is set and the data has been moved (`/api/db-transfer`, see MOVE_TO_NEON.md).
+  Our own database gets the migrations from `_shared/migrations.js` (rebuild it with
+  `node scripts/build-migrations.mjs` after adding a migration).
   Everything except the client page and the Stripe webhook requires the Dashboard login.
 
 ## Where data lives

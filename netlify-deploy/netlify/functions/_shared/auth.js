@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { getDatabase } from "@netlify/database";
+import { db } from "./db.js";
 
 // AUTH_JWT_SECRET must be set as a Netlify environment variable — never
 // hardcoded here. Without it, tokens can't be signed or verified, and
@@ -41,7 +41,7 @@ export function passwordStamp(passwordHash) {
   return crypto.createHash("sha256").update(String(passwordHash || "")).digest("hex").slice(0, 16);
 }
 export async function currentPasswordStamp() {
-  const rows = await getDatabase().sql`SELECT password_hash FROM app_auth WHERE id = 1`;
+  const rows = await db.sql`SELECT password_hash FROM app_auth WHERE id = 1`;
   return rows[0]?.password_hash ? passwordStamp(rows[0].password_hash) : null;
 }
 // A login that is validly signed, not expired, and issued under the

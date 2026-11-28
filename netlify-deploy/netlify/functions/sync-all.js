@@ -1,7 +1,6 @@
-import { getDatabase } from "@netlify/database";
+import { db } from "./_shared/db.js";
 import { requireAuth } from "./_shared/auth.js";
 
-const db = getDatabase();
 
 // Same stripping as projects.js's bulk listing — the PDF bytes are the
 // heaviest thing in this whole payload, and this endpoint runs on every

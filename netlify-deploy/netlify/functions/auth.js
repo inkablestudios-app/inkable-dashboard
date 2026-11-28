@@ -1,8 +1,7 @@
-import { getDatabase } from "@netlify/database";
+import { db } from "./_shared/db.js";
 import crypto from "node:crypto";
 import { hashPassword, makeToken, hasSecret, passwordStamp, isValidLogin } from "./_shared/auth.js";
 
-const db = getDatabase();
 const THIRTY_DAYS = 30 * 24 * 60 * 60 * 1000;
 
 export default async (req) => {

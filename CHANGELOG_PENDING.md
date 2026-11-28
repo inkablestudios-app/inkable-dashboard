@@ -337,3 +337,10 @@
     client (default 3 days; 0 = off), and sales tax filing monthly / quarterly / yearly for the
     due-date line.
   - Fix: reminder messages show client names as plain text.
+- **Database can move to Neon (free)** to stop Netlify credits running out (Netlify's database costs
+  10 credits per hour awake; ~30 hours a month on the free plan). With `INKABLE_DB_URL` set in
+  Netlify, the app keeps using Netlify's database until Settings → Data → "Move my data" copies
+  everything (all six tables, checked, undone on any problem), then switches. New database gets its
+  tables set up automatically (same migrations, tracked). Steps in MOVE_TO_NEON.md.
+- The Dashboard checks for updates every 30 minutes (was 5), only while on screen, and at most every
+  2 minutes when you come back to it.
