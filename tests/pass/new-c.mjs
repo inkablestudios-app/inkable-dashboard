@@ -56,8 +56,8 @@ check(/Sales Tax \(Exempt\) \$0\.00 Certificate #TX-<b>12345<\/b>/.test(est),'es
 E(`generateSavedPDF('${pA.id}','invoice')`); await sleep(40); let inv=pdfText(D.pdfs.at(-1).buf).replace(/\s+/g,' ');
 check(/Certificate #TX-<b>12345<\/b>/.test(inv),'invoice PDF shows the certificate #');
 let tok=await share(pA.id); let doc=await page(tok); let t=txt(doc);
-check(t.includes('Sales Tax (Exempt — cert #TX-<b>12345</b>)'),'client page: "Sales Tax (Exempt — cert #…)"',t.slice(t.indexOf('Sales Tax')-5,t.indexOf('Sales Tax')+60));
-check(!doc.querySelector('#mainCard .estimate-totals b'),'client page shows the certificate as text');
+check(t.includes('Sales Tax (Exempt)Certificate #TX-<b>12345</b>'),'client page: "Sales Tax (Exempt)" with the certificate #',t.slice(t.indexOf('Sales Tax')-5,t.indexOf('Sales Tax')+60));
+check(!doc.querySelector('#estimatePaper b.x, #estimatePaper .pp-totals b'),'client page shows the certificate as text');
 check(/Accept Estimate — pay when it's done/.test(t),'client page: no deposit for this client');
 // reopening the saved job: no notice, nothing re-applied; the job keeps its own values
 E(`editInPricer('${pA.id}')`); await sleep(30);

@@ -353,3 +353,7 @@
 - **Customer's material never costs more than your own:** the print-only / cut-only rate is used, but
   capped at what the same item would cost with your material (it was $175 vs $133 with the starter rates).
 - Version label v2.39.
+- **Client page estimate looks like the PDF:** a white sheet with logo, ESTIMATE, number and dates,
+  client details, the black item table, totals with the black TOTAL bar, notes, validity and terms,
+  and a "Print / Save as PDF" button that prints just the sheet on letter paper. Always the current
+  price; accept and pay stay right below it.

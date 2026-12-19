@@ -21,6 +21,57 @@
 
   header{display:flex; align-items:center; justify-content:space-between; padding:26px 0 20px}
   header img{height:52px; width:auto; display:block}
+  /* Estimate sheet (looks like the estimate PDF) */
+  .paper-bar{display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px}
+  .btn-print{font-family:inherit; font-size:12px; font-weight:700; padding:8px 12px; border-radius:8px; border:1px solid var(--border); background:var(--panel2); color:var(--text); cursor:pointer}
+  .paper{background:#fff; color:#111; border-radius:6px; padding:22px; box-shadow:0 2px 18px #0006; font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; outline:1.5px solid #000; outline-offset:-10px}
+  .pp-head{display:flex; justify-content:space-between; gap:14px; align-items:flex-start; padding-bottom:12px; border-bottom:1px solid #000}
+  .pp-logo img{height:58px; max-width:190px; object-fit:contain; display:block}
+  .pp-logo img.invert{filter:invert(1)}
+  .pp-biz{font-size:9.5px; color:#666; margin-top:6px}
+  .pp-title{text-align:right; font-size:10px; color:#555; line-height:1.55}
+  .pp-word{font-size:30px; font-weight:800; color:#000; letter-spacing:.01em; line-height:1}
+  .pp-no{font-weight:700; color:#000; margin-top:6px}
+  .pp-client{padding:16px 0 12px}
+  .pp-cname{font-size:14px; font-weight:700; letter-spacing:.16em; color:#000}
+  .pp-desc{font-size:12px; color:#555; margin-top:3px}
+  .pp-contact{font-size:10.5px; color:#666; margin-top:3px}
+  .pp-rule{width:52px; height:3px; background:#000; margin-top:8px}
+  .pp-table{width:100%; border-collapse:collapse; font-size:12px; margin-top:6px}
+  .pp-table th{background:#000; color:#fff; font-size:9.5px; letter-spacing:.14em; text-transform:uppercase; text-align:left; padding:8px 9px}
+  .pp-table td{padding:9px; border-bottom:1px solid #ccc; vertical-align:top; overflow-wrap:anywhere}
+  .pp-table .num{text-align:right; white-space:nowrap; width:1%}
+  .pp-totals{margin:10px 0 0 auto; max-width:280px; font-size:11.5px}
+  .pp-row{display:flex; justify-content:space-between; gap:10px; padding:4px 9px; color:#444}
+  .pp-row span:last-child{color:#000; white-space:nowrap}
+  .pp-row small{display:block; font-size:9.5px; color:#888}
+  .pp-total{display:flex; justify-content:space-between; background:#000; color:#fff; font-weight:800; font-size:15px; padding:9px 11px; margin-top:6px}
+  .pp-after{font-size:10px; color:#666; padding:5px 2px 0}
+  .pp-block{margin-top:16px; font-size:11px; color:#000}
+  .pp-block b{font-size:11px}
+  .pp-text{white-space:pre-wrap; color:#333; margin-top:4px; line-height:1.5}
+  .pp-terms{font-size:10px; color:#444}
+  .pp-valid{font-weight:700; font-size:10.5px; line-height:1.5}
+  .pp-foot{display:flex; gap:22px; flex-wrap:wrap; border-top:1px solid #000; margin-top:20px; padding-top:10px; font-size:10px; color:#555}
+  .pp-foot b{color:#000}
+  @media (max-width:520px){
+    .paper{padding:16px; outline-offset:-7px}
+    .pp-head{flex-direction:column}
+    .pp-title{text-align:left}
+    .pp-word{font-size:24px}
+    .pp-totals{max-width:none}
+  }
+  @media print{
+    @page{size:letter; margin:0.5in}
+    body{background:#fff !important; background-image:none !important}
+    body *{visibility:hidden}
+    #estimatePaper, #estimatePaper *{visibility:visible}
+    #estimatePaper{position:absolute; left:0; top:0; width:100%; box-shadow:none; border-radius:0; padding:0.25in; outline:1.5px solid #000; outline-offset:0}
+    .pp-head{flex-direction:row}
+    .pp-title{text-align:right}
+    .pp-table th, .pp-total{-webkit-print-color-adjust:exact; print-color-adjust:exact}
+  }
+
   .tagline{color:var(--muted); font-size:12px; text-align:right}
 
   .jobhead{
@@ -164,49 +215,88 @@
       </div>`;
   }
 
-  function estimateHtml(summary){
+  // The estimate as a sheet of paper laid out like the estimate PDF (logo,
+  // ESTIMATE, client, item table, totals with the black TOTAL bar, notes,
+  // validity, terms), always showing the current price. "Print / Save as PDF"
+  // prints just the sheet on letter paper.
+  function estimateHtml(data){
+    const summary = data.estimateSummary;
     if(!summary) return '';
+    const biz = data.business || {};
     const lines = (summary.lineItems||[]).map(l => `
-      <div class="lineitem">
-        <div>
-          <div class="desc">${esc(l.desc)}</div>
-          ${l.sqft > 0 ? `<div class="spec">${l.sqft.toFixed(2)} sqft</div>` : ''}
-        </div>
-        <div class="price">${fmtMoney(l.matTotal)}</div>
-      </div>`).join('');
+      <tr><td>${esc(l.desc)}</td><td class="num">${l.sqft > 0 ? Number(l.sqft).toFixed(2) : '—'}</td><td class="num">${fmtMoney(l.matTotal)}</td></tr>`).join('')
+      || `<tr><td colspan="3" style="color:#777">No line items</td></tr>`;
     // A job under the shop minimum is billed at the minimum; show the bump
     // so the rows add up to the total (older saves only have "taxable").
     const afterDisc = summary.sub - (summary.disc||0);
     const minAdj = summary.minChargeAdj != null ? summary.minChargeAdj
       : Math.max(0, (summary.taxable||afterDisc) - afterDisc);
-    const extraRows = [
-      summary.setupTotal > 0 ? ['Setup', summary.setupTotal] : null,
+    const hw = summary.hardwareOnly != null ? summary.hardwareOnly : summary.hardwareTotal;
+    const rows = [
+      ['Setup Time', summary.setupTotal || 0],
       summary.designTotal > 0 ? ['Design & Prep', summary.designTotal] : null,
       summary.totalInstall > 0 ? ['Installation', summary.totalInstall] : null,
-      // Newer estimates list subcontracted work on its own line.
-      (summary.hardwareOnly != null ? summary.hardwareOnly : summary.hardwareTotal) > 0 ? ['Hardware & Misc', summary.hardwareOnly != null ? summary.hardwareOnly : summary.hardwareTotal] : null,
+      hw > 0 ? ['Hardware & Misc', hw] : null,
       summary.hardwareOnly != null && summary.subsTotal > 0 ? ['Subcontracted Work', summary.subsTotal] : null,
-      summary.rushTotal > 0 ? ['Rush Fee' + (summary.rushPct ? ' (' + summary.rushPct + '%)' : ''), summary.rushTotal] : null,
+      summary.rushTotal > 0 ? ['Rush Fee', summary.rushTotal, summary.rushPct ? '(' + summary.rushPct + '%)' : ''] : null,
       summary.tripTotal > 0 ? ['Trip Charge', summary.tripTotal] : null,
-      summary.disc > 0 ? ['Discount', -summary.disc] : null,
-      minAdj > 0.005 ? ['Minimum Job Charge Adjustment', minAdj] : null,
-    ].filter(Boolean).map(([lbl,amt]) => `<div class="totrow"><span>${lbl}</span><span>${fmtMoney(amt)}</span></div>`).join('');
-
+      summary.disc > 0 ? ['Discount', -summary.disc, summary.dtype === 'pct' && summary.dval ? '(' + summary.dval + '%)' : ''] : null,
+      minAdj > 0.005 ? ['Minimum Job Charge Adj.', minAdj] : null,
+      ['Subtotal', afterDisc + minAdj],
+      [summary.taxExempt ? 'Sales Tax (Exempt)' : 'Sales Tax', summary.tax || 0,
+        summary.taxExempt ? (summary.taxCert ? 'Certificate #' + summary.taxCert : '') : ((summary.taxRate ?? data.taxRate) != null ? '(' + (summary.taxRate ?? data.taxRate) + '%)' : '')],
+      summary.processingFeeOn && summary.processingFee > 0 ? ['Card Processing Fee', summary.processingFee] : null,
+    ].filter(Boolean).map(([lbl, amt, sub]) => `<div class="pp-row"><span>${esc(lbl)}${sub ? `<small>${esc(sub)}</small>` : ''}</span><span>${fmtMoney(amt)}</span></div>`).join('');
+    const after = [];
+    if(summary.cardFeeOnCard) after.push(`Paying by card adds a ${summary.cardFeePct}%${summary.cardFeeFixed > 0 ? ' + ' + fmtMoney(summary.cardFeeFixed) : ''} card fee.`);
+    if(Array.isArray(summary.paySchedule) && summary.paySchedule.length > 1)
+      after.push('Payments: ' + summary.paySchedule.map(p => `${p}% (${fmtMoney(Math.round(summary.total * p) / 100)})`).join(' · '));
+    const contact = [[data.clientAddr, data.clientCityLine].filter(Boolean).join(', '), data.clientPhone, data.clientEmail].filter(Boolean).join('  ·  ');
+    const bizLine = [biz.address, (biz.website || '').replace(/^https?:\/\//i, '').replace(/\/$/, '')].filter(Boolean).join('  ·  ');
+    const ownLogo = /^data:image\/(png|jpeg);base64,/.test(biz.logo || '');
+    const logoSrc = ownLogo ? biz.logo : (document.querySelector('header img')?.getAttribute('src') || '');
+    const showValidity = data.validUntil && mustAccept(data) && !data.expired;
     return `
       <section>
-        <div class="estimate">
-          <button class="estimate-toggle" id="estimateToggle">
-            <span>View estimate details</span><span class="caret">▾</span>
-          </button>
-          <div class="estimate-body" id="estimateBody">
-            ${lines}
-            <div class="estimate-totals">
-              ${extraRows}
-              <div class="totrow"><span>Subtotal</span><span>${fmtMoney(afterDisc + minAdj)}</span></div>
-              <div class="totrow"><span>${summary.taxExempt ? 'Sales Tax (Exempt' + (summary.taxCert ? ' — cert #' + esc(summary.taxCert) : '') + ')' : 'Sales Tax'}</span><span>${fmtMoney(summary.tax)}</span></div>
-              ${summary.processingFeeOn && summary.processingFee > 0 ? `<div class="totrow"><span>Card Processing Fee</span><span>${fmtMoney(summary.processingFee)}</span></div>` : ''}
-              <div class="totrow final"><span>Total</span><span>${fmtMoney(summary.total)}</span></div>
+        <div class="paper-bar">
+          <div class="sectiontitle" style="margin:0">Estimate</div>
+          <button class="btn-print" id="printEstimateBtn">🖨 Print / Save as PDF</button>
+        </div>
+        <div class="paper" id="estimatePaper">
+          <div class="pp-head">
+            <div class="pp-logo">
+              ${logoSrc ? `<img src="${logoSrc}" alt="logo" class="${ownLogo ? '' : 'invert'}"/>` : ''}
+              ${bizLine ? `<div class="pp-biz">${esc(bizLine)}</div>` : ''}
             </div>
+            <div class="pp-title">
+              <div class="pp-word">ESTIMATE</div>
+              ${data.estNo ? `<div class="pp-no">Estimate #: ${esc(data.estNo)}</div>` : ''}
+              ${data.requestedDate ? `<div>Date: ${esc(fmtDate(data.requestedDate))}</div>` : ''}
+              ${data.validUntil ? `<div>Valid through: ${esc(fmtDate(data.validUntil))}</div>` : ''}
+            </div>
+          </div>
+          <div class="pp-client">
+            <div class="pp-cname">${esc((data.clientName || data.jobName || '').toUpperCase())}</div>
+            ${data.jobDesc ? `<div class="pp-desc">${esc(data.jobDesc)}</div>` : ''}
+            ${contact ? `<div class="pp-contact">${esc(contact)}</div>` : ''}
+            <div class="pp-rule"></div>
+          </div>
+          <table class="pp-table">
+            <thead><tr><th>Description</th><th class="num">Sqft</th><th class="num">Total</th></tr></thead>
+            <tbody>${lines}</tbody>
+          </table>
+          <div class="pp-totals">
+            ${rows}
+            <div class="pp-total"><span>TOTAL</span><span>${fmtMoney(summary.total)}</span></div>
+            ${after.map(t => `<div class="pp-after">${esc(t)}</div>`).join('')}
+          </div>
+          ${data.notes ? `<div class="pp-block"><b>NOTES:</b><div class="pp-text">${esc(data.notes)}</div></div>` : ''}
+          ${showValidity ? `<div class="pp-block pp-valid">${esc(validityText(data))}</div>` : ''}
+          ${data.terms ? `<div class="pp-block"><b>TERMS &amp; CONDITIONS:</b><div class="pp-text pp-terms">${esc(data.terms)}</div></div>` : ''}
+          <div class="pp-foot">
+            <div><b>Questions?</b></div>
+            <div><b>Email:</b><br/>${esc(biz.email || 'inkablestudios@gmail.com')}</div>
+            ${biz.phone ? `<div><b>Call us or Text:</b><br/>${esc(biz.phone)}</div>` : ''}
           </div>
         </div>
       </section>`;
@@ -339,7 +429,7 @@
     return data.needsAcceptance != null ? !!data.needsAcceptance : !data.estimateAccepted && !((data.paid||0) > 0.005);
   }
   function validityNoticeHtml(data){
-    if(!data.validUntil || !mustAccept(data)) return '';
+    if(!data.validUntil || !mustAccept(data) || !data.expired) return '';
     const text = data.expired
       ? `This estimate expired on ${fmtDate(data.validUntil)}. Due to fluctuating material costs, please contact us for an updated quote.`
       : validityText(data);
@@ -348,7 +438,7 @@
   function acceptSectionHtml(data){
     const summary = data.estimateSummary;
     if(!summary || !summary.total) return '';
-    const termsHtml = data.terms ? `<div style="font-size:12px;color:var(--muted);white-space:pre-wrap;background:var(--panel2);border-radius:8px;padding:10px 12px;margin:0 16px 12px">${esc(data.terms)}</div>` : '';
+    const termsHtml = ''; // the terms are on the estimate sheet above
     if(data.estimateAccepted){
       return `
         <section>
@@ -631,18 +721,13 @@
     applyBranding(data.business);
     // A cancelled job: the estimate stays readable, nothing to approve or pay.
     if(data.status === 'cancelled'){
-      card.innerHTML = jobHeadHtml(data) + `<section><div class="sectionsub">This job was cancelled. If you have questions, please get in touch.</div></section>` + estimateHtml(data.estimateSummary) + contactSectionHtml(data.business);
+      card.innerHTML = jobHeadHtml(data) + `<section><div class="sectionsub">This job was cancelled. If you have questions, please get in touch.</div></section>` + estimateHtml(data) + contactSectionHtml(data.business);
     }else
-    card.innerHTML = jobHeadHtml(data) + proofSectionHtml(data) + estimateVisualHtml(data) + estimateHtml(data.estimateSummary) + validityNoticeHtml(data) + acceptSectionHtml(data) + paymentSectionHtml(data) + contactSectionHtml(data.business);
+    card.innerHTML = jobHeadHtml(data) + proofSectionHtml(data) + estimateVisualHtml(data) + estimateHtml(data) + validityNoticeHtml(data) + acceptSectionHtml(data) + paymentSectionHtml(data) + contactSectionHtml(data.business);
     wireProofActions(data);
     wireAccept(data);
-    const toggle = document.getElementById('estimateToggle');
-    if(toggle){
-      toggle.onclick = function(){
-        this.classList.toggle('open');
-        document.getElementById('estimateBody').classList.toggle('open');
-      };
-    }
+    const printBtn = document.getElementById('printEstimateBtn');
+    if(printBtn) printBtn.onclick = () => window.print();
     const depositBtn = document.getElementById('payDepositBtn');
     if(depositBtn) depositBtn.onclick = () => startCheckout('deposit');
     const fullBtn = document.getElementById('payFullBtn');

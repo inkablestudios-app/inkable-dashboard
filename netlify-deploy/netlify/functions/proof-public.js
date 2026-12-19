@@ -52,7 +52,8 @@ export default async (req) => {
       const rows = await db.sql`
         SELECT ps.*, p.name AS job_name, p.est_no, p.state, p.saved_at, p.client_id,
                jm.proof_link, jm.estimate_visual_link, jm.status, jm.install_date, jm.payments,
-               c.name AS client_name
+               c.name AS client_name, c.addr AS client_addr, c.city AS client_city, c.state AS client_state,
+               c.zip AS client_zip, c.phone AS client_phone, c.email AS client_email
         FROM proof_shares ps
         JOIN projects p ON p.id = ps.project_id
         LEFT JOIN job_meta jm ON jm.project_id = ps.project_id
@@ -109,6 +110,14 @@ export default async (req) => {
         estNo: r.est_no || "",
         jobDesc: state?.form?.jobDesc || "",
         clientName: r.client_name || "",
+        // For the estimate sheet (the client's own details, like on the PDF).
+        clientAddr: r.client_addr || "",
+        clientCityLine: [[r.client_city, r.client_state].filter(Boolean).join(", "), r.client_zip].filter(Boolean).join(" "),
+        clientPhone: r.client_phone || "",
+        clientEmail: r.client_email || "",
+        notes: state?.form?.notes || "",
+        // the job's tax rate (older saves don't have it in the summary)
+        taxRate: (() => { try { const r = JSON.parse(state?.form?.pricerData || "{}").taxRate; return r != null ? Number(r) : null; } catch { return null; } })(),
         status: r.status || "send",
         requestedDate: r.saved_at || "",
         installDate: r.install_date || "",

@@ -7845,7 +7845,7 @@ function savePricerProject(){
       lineItems:d.lineData.map(l=>({desc:l.desc,sqft:l.sqft,matTotal:l.matTotal})),
       setupTotal:d.setupTotal,designTotal:d.designTotal,totalInstall:d.totalInstall,
       hardwareTotal:d.hardwareTotal,hardwareOnly:d.hardwareOnly,subsTotal:d.subsTotal,rushTotal:d.rushTotal,rushPct:d.rushPct,tripTotal:d.tripTotal,disc:d.disc,dtype:d.dtype,dval:d.dval,
-      sub:d.sub,taxable:d.taxable,tax:d.tax,total:d.total,taxExempt:d.taxExempt,
+      sub:d.sub,taxable:d.taxable,tax:d.tax,taxRate:d.taxRate,total:d.total,taxExempt:d.taxExempt,
       processingFee:d.processingFee,processingFeeOn:d.processingFeeOn,
       minChargeAdj:d.minChargeAdj||0,
       depositPct:JSON.parse(state.form.pricerData).depositPct,
