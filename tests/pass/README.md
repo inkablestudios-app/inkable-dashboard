@@ -14,3 +14,4 @@ Later tests, same setup:
   pricer's "client settings applied" notice.
 - `move-db.mjs`, `move-db-fail.mjs`: moving to our own database (INKABLE_DB_URL). They need a stand-in
   for the `pg` driver that talks to a second PGlite (see the comment at the top of `move-db.mjs`).
+- `new-f.mjs`: the job page does everything (send to client, install, tags, notes, calls & emails, Back).

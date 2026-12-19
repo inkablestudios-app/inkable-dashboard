@@ -421,6 +421,13 @@ body{font-family:'DM Sans',sans-serif;background:var(--black);color:var(--text);
 .cf-check{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text);margin-bottom:8px;cursor:pointer}
 .cf-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
 .cp-badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.cp-badges span{font-size:11px;background:#3b82f61f;color:var(--blue);border-radius:10px;padding:3px 9px}
+.jp-install{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.jp-install input{background:var(--dark);border:1px solid var(--border);border-radius:6px;padding:6px 8px;color:var(--text);font-size:12px;font-family:'DM Sans',sans-serif;color-scheme:dark}
+.jp-notes{width:100%;box-sizing:border-box;background:var(--dark);border:1px solid var(--border);border-radius:6px;padding:7px 9px;color:var(--text);font-size:12px;font-family:'DM Sans',sans-serif;resize:vertical}
+.jp-log-add{display:flex;gap:6px;margin-bottom:6px}
+.jp-log-add select,.jp-log-add input{background:var(--dark);border:1px solid var(--border);border-radius:6px;padding:6px 8px;color:var(--text);font-size:12px;font-family:'DM Sans',sans-serif}
+.jp-log-add input{flex:1;min-width:0}
+.jp-send{border-color:#3b82f655}
 .rates-notice{background:#3b82f61a;border:1px solid #3b82f655;border-radius:8px;padding:9px 12px;margin:0 0 14px;font-size:12px;color:var(--text);line-height:1.5}
 .rates-notice-btn{margin-left:6px;background:var(--blue);border:none;border-radius:5px;color:#fff;font-size:11px;font-weight:700;padding:4px 10px;cursor:pointer;font-family:'DM Sans',sans-serif}
 .jp-layers{width:100%;border-collapse:collapse;margin-top:10px;font-size:12px}
@@ -715,7 +722,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--black);color:var(--text);
 <div class="topbar">
   <div class="topbar-brand">
     <div class="topbar-logo"><span>Inkable</span> Studios</div>
-    <div class="topbar-version">Dashboard v2.38</div>
+    <div class="topbar-version">Dashboard v2.39</div>
     <div class="topbar-version" id="syncStatusIndicator" style="margin-left:8px">☁ …</div>
   </div>
   <div class="topbar-right">
@@ -2827,11 +2834,14 @@ function renderClientProfile(){
 }
 // ── Job page — everything about one job on a full page (like the client
 // page): what is being made, layer by layer, with sizes from the pricer;
-// the money; payments; proof; install; notes. Editing still happens in the
-// pricer (items) and the job window (status, proof, notes, expenses).
-let jobPageId=null;
+// the money; payments; proof; install; notes. Everything about the job is
+// edited right here (items in the pricer); the old job window is gone.
+let jobPageId=null, jobPageReturn='projects';
 function openJobPage(id){
   if(!getProjects().some(p=>p.id===id))return;
+  // "← Back" returns to where the job was opened from (Sales, Installs, a client…)
+  const from=document.querySelector('.tab-content.active')?.id?.replace(/^tab-/,'');
+  if(from&&from!=='job-page')jobPageReturn=from;
   jobPageId=id;
   document.querySelectorAll('.tab-content').forEach(el=>el.classList.remove('active'));
   document.getElementById('tab-job-page').classList.add('active');
@@ -2840,7 +2850,11 @@ function openJobPage(id){
   document.querySelector('.main')?.scrollTo?.(0,0);
 }
 function jobPageVisible(){ return !!jobPageId&&document.getElementById('tab-job-page')?.classList.contains('active'); }
-function closeJobPage(){ jobPageId=null; switchTab('projects'); }
+function closeJobPage(){
+  jobPageId=null;
+  if(jobPageReturn==='client-profile'&&typeof clientProfileId!=='undefined'&&clientProfileId&&getClients().some(c=>c.id===clientProfileId))openClientProfile(clientProfileId);
+  else switchTab(['sales','installs','clients','reports'].includes(jobPageReturn)?jobPageReturn:'projects');
+}
 // Sizes are saved at full precision (e.g. 20.833333333333332 ft): show at most 3 decimals.
 function jpDim(v,ft){ const n=+(parseFloat(v)||0).toFixed(3); return ft?(n+' ft'):(n+'"'); }
 function jpSqft(w,wFt,h,hFt){ const a=nonNeg(w)*(wFt?12:1), b=nonNeg(h)*(hFt?12:1); return a*b/144; }
@@ -2929,11 +2943,11 @@ function renderJobPage(){
   el.innerHTML=`
     <div class="cp-head">
       <div style="min-width:0">
-        <button class="btn btn-ghost" style="padding:5px 10px;font-size:11px" onclick="closeJobPage()">← Projects</button>
+        <button class="btn btn-ghost" style="padding:5px 10px;font-size:11px" onclick="closeJobPage()">← ${({sales:'Sales',installs:'Installs',clients:'Clients','client-profile':'Client',reports:'Reports'})[jobPageReturn]||'Projects'}</button>
         <div class="cp-name">${escapeHtml(p.estNo||'Job')}${desc?' · '+escapeHtml(desc):''}</div>
         <div class="cp-contact">
           ${cl?`<a href="#" onclick="event.preventDefault();openClientProfile('${escapeHtml(cl.id)}')">👤 ${escapeHtml(clientName)}</a>`:`<span>👤 ${escapeHtml(clientName)}</span>`}
-          <span>Created ${escapeHtml(p.savedAt||'—')}</span>
+          <span>Created ${escapeHtml(fmtStoredDate(p.savedAt)||'—')}</span>
           ${tags.includes('rush')?'<span class="tag tag-rush">RUSH</span>':''}
           ${tags.includes('hold')?'<span class="tag tag-hold">HOLD</span>':''}
           ${acc?`<span style="color:var(--green)">✍️ Accepted by ${escapeHtml(acc.name||'client')}</span>`:''}
@@ -2944,7 +2958,6 @@ function renderJobPage(){
           ${Object.entries(STATUS_LABELS).map(([k,v])=>`<option value="${k}" ${meta.status===k?'selected':''}>${v}</option>`).join('')}
         </select>
         <button class="btn btn-primary" onclick="editInPricer('${pid}')">✏️ Edit items</button>
-        <button class="btn btn-ghost" onclick="openJobModal('${pid}')">⚙️ Status, proof &amp; notes</button>
       </div>
     </div>
     <div class="cp-actions" style="margin:-6px 0 18px">
@@ -2962,6 +2975,11 @@ function renderJobPage(){
       ${paid-total>0.005?`<div class="cp-stat"><b style="color:var(--amber)">${fmt(paid-total)}</b><span>Credit — owed back</span></div>`:`<div class="cp-stat"><b style="color:${owes?'var(--red)':'var(--muted)'}">${fmt(balance)}</b><span>Balance</span></div>`}
       <div class="cp-stat"><b style="color:${fin.profit>=0?'var(--text)':'var(--red)'}">${fmt(fin.profit)}</b><span>Profit</span></div>
       <div class="cp-stat"><b style="font-size:14px">${install?escapeHtml(install):'—'}</b><span>Install</span></div>
+    </div>
+    <div class="cp-section"><span>Send to client</span></div>
+    <div class="cp-box jp-send" style="font-size:12px;margin-bottom:18px">
+      <div id="clientLinkSection-${pid}"><div style="font-size:10.5px;color:var(--muted)">Checking for a client link…</div></div>
+      <div style="font-size:10.5px;color:var(--muted2);margin-top:8px;line-height:1.5">One private link for this job: the client sees the estimate, accepts and pays there, and the proof shows up on the same link once it's uploaded.</div>
     </div>
     <div class="cp-cols">
       <div>
@@ -2984,7 +3002,28 @@ function renderJobPage(){
           <div class="cp-actions" style="margin-top:0">
             ${meta.proofLink?`<button class="pay-record-btn" onclick="openJobPageProof('${pid}')">👁 View proof</button>`:''}
             <button class="pay-record-btn" onclick="triggerRowProofUpload('${pid}')">⬆ ${meta.proofLink?'Replace proof':'Upload proof'}</button>
-            <button class="pay-record-btn" onclick="openJobModal('${pid}')">🔗 Client link &amp; email</button>
+          </div>
+          <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border)">
+            <div style="font-size:11px;color:var(--muted);margin-bottom:6px">Estimate visual <span style="color:var(--muted2)">(shown with the estimate — one file; use a PDF for several images)</span></div>
+            <input type="file" id="visualFileInput" style="display:none" onchange="handleEstimateVisualSelected('${pid}',this)"/>
+            <div class="cp-actions" style="margin-top:0">
+              ${meta.estimateVisualLink?`<span style="color:var(--green);align-self:center">✓ Uploaded</span><button class="pay-record-btn" onclick="openDocViewer('Estimate visual — ${escapeHtml(p.estNo||'')}',getDriveEmbedUrl('${escapeHtml(meta.estimateVisualLink)}'),false)">👁 View</button>`:''}
+              <button class="pay-record-btn" onclick="if(!isDriveConnected()){alert('Connect Google Drive first — Settings → Proofs / Drive → Connect Google Drive.');return;}document.getElementById('visualFileInput').click()">⬆ ${meta.estimateVisualLink?'Replace':'Upload'}</button>
+            </div>
+            <div id="visualUploadStatus" style="font-size:10.5px;margin-top:6px"></div>
+          </div>
+        </div>
+        <div class="cp-section"><span>Install &amp; tags</span></div>
+        <div class="cp-box" style="font-size:12px">
+          <div class="jp-install">
+            <input type="date" id="jp-install-date" value="${escapeHtml(meta.installDate||'')}" onchange="jpSaveInstall('${pid}')"/>
+            <input type="time" id="jp-install-time" value="${escapeHtml(meta.installTime||'')}" onchange="jpSaveInstall('${pid}')"/>
+            ${meta.installDate?`<button class="pay-record-btn" onclick="document.getElementById('jp-install-date').value='';document.getElementById('jp-install-time').value='';jpSaveInstall('${pid}')">Clear</button>`:''}
+          </div>
+          ${meta.calendarEventId?'<div style="font-size:10.5px;color:var(--muted);margin-top:6px">📅 Synced to Google Calendar</div>':''}
+          <div class="cp-actions" style="margin-top:10px">
+            <button class="modal-tag-btn${tags.includes('rush')?' active-rush':''}" onclick="jpToggleTag('${pid}','rush')">🔥 Rush</button>
+            <button class="modal-tag-btn${tags.includes('hold')?' active-hold':''}" onclick="jpToggleTag('${pid}','hold')">⏸ On Hold</button>
           </div>
         </div>
         <div class="cp-section"><span>Payments (${payments.length})</span><button class="pay-record-btn" onclick="openPaymentModal('${pid}')">＋ Add</button></div>
@@ -2992,11 +3031,66 @@ function renderJobPage(){
         <div class="cp-section"><span>Profit (only you see this)</span></div>
         <div class="cp-box">${profitHtml}</div>
         <div class="cp-section"><span>Notes</span></div>
-        <div class="cp-box">${notes.length?notes.map(([k,v])=>`<div class="cp-row" style="display:block"><div style="color:var(--muted);font-size:11px">${k}</div><div style="color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(v)}</div></div>`).join(''):'<div style="font-size:12px;color:var(--muted2)">No notes.</div>'}</div>
-        ${log.length?`<div class="cp-section"><span>Calls &amp; emails (this job)</span></div>
-        <div class="cp-box">${log.slice(0,15).map(e=>`<div class="cp-row" style="display:block"><div style="color:var(--muted);font-size:11px">${escapeHtml(e.date||'')} · ${escapeHtml(e.type||'')}</div><div style="color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(e.note||'')}</div></div>`).join('')}</div>`:''}
+        <div class="cp-box">
+          ${f.notes?`<div class="cp-row" style="display:block"><div style="color:var(--muted);font-size:11px">On the estimate <span style="color:var(--muted2)">(change in Edit items)</span></div><div style="color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(f.notes)}</div></div>`:''}
+          <div style="color:var(--muted);font-size:11px;margin-bottom:4px">Internal <span style="color:var(--muted2)">(only you see these)</span></div>
+          <textarea id="jp-notes" class="jp-notes" rows="3" placeholder="Gate code, parking, what the client asked for…" oninput="document.getElementById('jp-notes-save').style.display='inline-block'">${escapeHtml(meta.notes||'')}</textarea>
+          <button id="jp-notes-save" class="pay-record-btn" style="display:none;margin-top:6px" onclick="jpSaveNotes('${pid}')">Save notes</button>
+        </div>
+        <div class="cp-section"><span>Calls &amp; emails (this job)</span></div>
+        <div class="cp-box">
+          ${cl?`<div class="jp-log-add">
+            <select id="jp-log-type">${Object.entries(LOG_TYPE_LABELS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
+            <input type="text" id="jp-log-note" placeholder="What was discussed…" onkeydown="if(event.key==='Enter')jpAddLog('${pid}')"/>
+            <button class="pay-record-btn" onclick="jpAddLog('${pid}')">＋ Add</button>
+          </div>`:'<div style="font-size:12px;color:var(--muted2)">Attach a client to this job to log calls and emails.</div>'}
+          ${log.slice(0,15).map(e=>`<div class="cp-row" style="display:flex;justify-content:space-between;gap:8px"><div style="min-width:0"><div style="color:var(--muted);font-size:11px">${escapeHtml(e.date||'')} · ${escapeHtml(LOG_TYPE_LABELS[e.type]||e.type||'')}</div><div style="color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(e.note||'')}</div></div><button onclick="jpRemoveLog('${pid}','${escapeHtml(e.id)}')" title="Delete entry" style="background:none;border:none;color:var(--muted2);cursor:pointer;font-size:11px;padding:2px;flex-shrink:0">🗑</button></div>`).join('')}
+          ${cl&&!log.length?'<div style="font-size:12px;color:var(--muted2);margin-top:6px">Nothing logged for this job yet.</div>':''}
+        </div>
       </div>
     </div>`;
+  if(id in clientLinkCache)renderClientLinkSection(id,clientLinkCache[id]);
+  if(!(id in clientLinkCache)||Date.now()-(clientLinkFetchedAt[id]||0)>60000)loadClientLinkStatus(id);
+}
+// Job page edits — each saves on its own, only what changed (setJobMeta sends
+// just that field, so nothing a sync brought in is overwritten).
+function jpSaveInstall(id){
+  const meta=getJobMeta(id);
+  const installDate=document.getElementById('jp-install-date').value, installTime=installDate?document.getElementById('jp-install-time').value:'';
+  if(installDate===(meta.installDate||'')&&installTime===(meta.installTime||''))return;
+  const updated={...meta,installDate,installTime};
+  setJobMeta(id,updated);
+  syncInstallToCalendar(id,updated);
+  refreshReminders(); renderProjects();
+}
+function jpToggleTag(id,tag){
+  const meta=getJobMeta(id), tags=(meta.tags||[]).filter(t=>t!==tag);
+  if(!(meta.tags||[]).includes(tag))tags.push(tag);
+  setJobMeta(id,{...meta,tags});
+  renderProjects();
+}
+function jpSaveNotes(id){
+  const meta=getJobMeta(id), notes=document.getElementById('jp-notes').value.trim();
+  if(notes!==(meta.notes||''))setJobMeta(id,{...meta,notes});
+  renderJobPage();
+}
+function jpAddLog(id){
+  const p=getProjects().find(x=>x.id===id); if(!p||!p.clientId)return;
+  const note=document.getElementById('jp-log-note').value.trim();
+  if(!note){ alert('Add a quick note about what was discussed.'); return; }
+  addClientLogEntry(p.clientId,document.getElementById('jp-log-type').value,note,id);
+  renderClients(); renderJobPage();
+}
+function jpRemoveLog(id,entryId){
+  const p=getProjects().find(x=>x.id===id); if(!p||!p.clientId)return;
+  if(!confirm('Delete this entry?'))return;
+  deleteClientLogEntry(p.clientId,entryId);
+  renderClients(); renderJobPage();
+}
+// "2026-12-19T07:57:02.511Z" (older saves) → "Dec 19, 2026"; anything else as it is.
+function fmtStoredDate(v){
+  const t=String(v||'');
+  return /^\d{4}-\d{2}-\d{2}T/.test(t)&&!isNaN(new Date(t))?new Date(t).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):t;
 }
 function openJobPageProof(id){
   const p=getProjects().find(x=>x.id===id), link=getJobMeta(id).proofLink;
@@ -3142,7 +3236,7 @@ function renderJobLogList(jobId){
   listEl.innerHTML=entries.map(entry=>`<div style="padding:6px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:8px">
     <div style="flex:1">
       <div style="font-size:10px;color:var(--muted)">${LOG_TYPE_LABELS[entry.type]||entry.type} · ${entry.date}</div>
-      <div style="font-size:11.5px;color:var(--text)">${entry.note}</div>
+      <div style="font-size:11.5px;color:var(--text)">${escapeHtml(entry.note)}</div>
     </div>
     <button onclick="removeJobLogEntry('${p.clientId}','${entry.id}')" title="Delete entry" style="background:none;border:none;color:var(--muted2);cursor:pointer;font-size:11px;padding:2px;flex-shrink:0">🗑</button>
   </div>`).join('');
@@ -3766,7 +3860,12 @@ function getTrendBuckets(period,count,offset){
 function getMonthlyTrend(months){ return getTrendBuckets('month',months); }
 
 
+// Everything about a job is on its job page now; the old window isn't used.
 function openJobModal(id){
+  closeClientDetail?.();
+  openJobPage(id);
+}
+function openJobModalLegacy(id){
   currentJobId=id;
   const projects=getProjects();
   const p=projects.find(pr=>pr.id===id);
@@ -4991,7 +5090,7 @@ const EXTRA_SETTINGS=[
   // Shop tab
   {key:'printLaborRate',def:0,kind:'num',tab:'shop',group:'Production labor (added to each item)',label:'Print & trim labor',help:'$/sqft added to printed items: handling, trimming, masking. 0 = off.',pre:'$'},
   {key:'cutLaborRate',def:0,kind:'num',tab:'shop',group:'Production labor (added to each item)',label:'Cut & weed labor',help:'$/sqft added to cut (not printed) items: weeding, masking, transfer tape. 0 = off.',pre:'$'},
-  {key:'custPrintRate',def:2.5,kind:'num',tab:'shop',group:"Customer's own material",label:'Print only',help:'$/sqft for an item marked "Customer\'s material" that you print. Replaces the material price.',pre:'$'},
+  {key:'custPrintRate',def:2.5,kind:'num',tab:'shop',group:"Customer's own material",label:'Print only',help:'$/sqft for an item marked "Customer\'s material" that you print. Replaces the material price, but never charges more than the item would cost with your own material.',pre:'$'},
   {key:'custCutRate',def:1.5,kind:'num',tab:'shop',group:"Customer's own material",label:'Cut only',help:'$/sqft for an item marked "Customer\'s material" that you only cut.',pre:'$'},
   {key:'rushPct',def:0,kind:'num',tab:'shop',group:'Rush, trips & quantity breaks',label:'Rush fee',help:'Added when "Rush" is ticked in the pricer (on items, design, install and setup). 0 = off.',post:'%'},
   {key:'tripBase',def:0,kind:'num',tab:'shop',group:'Rush, trips & quantity breaks',label:'Trip charge — base',help:'Charged when "Trip charge" is ticked in the pricer.',pre:'$'},
@@ -5136,9 +5235,12 @@ function itemMaterialPrice(o,rates){
   const media=o.sqft*(1+(o.vWaste||0)/100), board=o.subSqft*(1+(o.sWaste||0)/100);
   const ink=o.printed?rates.printCost:0;
   const raw=(o.cust?0:o.vCost)*media+o.lCost*media+ink*media+o.sCost*board;
+  const own=o.vCost*media*o.vMk+ink*media*rates.markup+o.lCost*media*o.lMk+o.sCost*board*o.sMk+(o.printed?rates.printLaborRate:rates.cutLaborRate)*o.sqft;
+  // Customer's material: the print-only / cut-only rate, but never more than
+  // the same item made with your own material.
   const price=o.cust
-    ?(o.printed?rates.custPrintRate:rates.custCutRate)*o.sqft+o.lCost*media*o.lMk+o.sCost*board*o.sMk
-    :o.vCost*media*o.vMk+ink*media*rates.markup+o.lCost*media*o.lMk+o.sCost*board*o.sMk+(o.printed?rates.printLaborRate:rates.cutLaborRate)*o.sqft;
+    ?Math.min(own,(o.printed?rates.custPrintRate:rates.custCutRate)*o.sqft+o.lCost*media*o.lMk+o.sCost*board*o.sMk)
+    :own;
   const breakPct=qtyBreakPct(o.qty,rates.qtyBreaks);
   return {price:price*(1-breakPct/100),raw,breakPct};
 }
@@ -5674,6 +5776,7 @@ function handleEstimateVisualSelected(jobId,inputEl){
     const meta=getJobMeta(jobId);
     setJobMeta(jobId,{...meta,estimateVisualLink:link});
     renderProofSection(jobId);
+    if(jobPageVisible())renderJobPage();
   }).catch(err=>{
     console.error('Estimate visual upload error:',err);
     if(statusEl){ statusEl.textContent='Upload failed: '+err.message; statusEl.style.color='var(--red)'; }
@@ -5704,6 +5807,7 @@ async function loadClientLinkStatus(jobId){
     const res=await fetch(CLOUD_API_BASE+'/proof-share?projectId='+encodeURIComponent(jobId),{headers});
     if(!res.ok)throw new Error('Server returned '+res.status);
     const data=await res.json();
+    clientLinkFetchedAt[jobId]=Date.now();
     renderClientLinkSection(jobId,data.exists?data:null);
 
     // The client's response is authoritative for the job's STATUS too —
@@ -5734,7 +5838,9 @@ async function loadClientLinkStatus(jobId){
     container.innerHTML=`<button class="btn btn-primary" style="font-size:11px;padding:6px 12px" onclick="getOrCreateClientLink('${jobId}')">🔗 Get Client Link</button>`;
   }
 }
+const clientLinkCache={}, clientLinkFetchedAt={};
 function renderClientLinkSection(jobId,data){
+  clientLinkCache[jobId]=data||null;
   const container=document.getElementById('clientLinkSection-'+jobId);
   if(!container)return;
   if(!data){

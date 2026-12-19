@@ -31,12 +31,16 @@ startScenario('A2',"Customer's material",'new');
 { await job(()=>{ item(0,{desc:'their canvas',vinyl:'Orajet 3165 (4 Mil Intermediate Calendered)',w:10,wFt:true,h:7,hFt:true}); items()[0].querySelector('.li-cust-chk').click();
     item(1,{desc:'their vinyl, cut',vinyl:'Oracal 651 Intermediate Cal',printed:false,w:10,wFt:true,h:7,hFt:true}); items()[1].querySelector('.li-cust-chk').click();
     item(2,{desc:'their media + our laminate',vinyl:'Orajet 3165 (4 Mil Intermediate Calendered)',lam:'Oraguard 210 Over-Laminate',w:24,h:24}); items()[2].querySelector('.li-cust-chk').click(); });
-  const x=g(); check(near(x.lineData[0].matTotal,175),'70 sqft print only at $2.50 = $175',x.lineData[0].matTotal);
-  check(near(x.lineData[1].matTotal,105),'70 sqft cut only at $1.50 = $105',x.lineData[1].matTotal);
-  check(near(x.lineData[2].matTotal,cent(2.5*4+0.42*4*2.5)),'our laminate on their media still charged',x.lineData[2].matTotal);
+  const x=g();
+  // the same items made with our own material (customer's box unticked)
+  const own=[0,1,2].map(i=>{ const b=items()[i].querySelector('.li-cust-chk'); b.click(); E('recalc()'); const v=g().lineData[i].matTotal; b.click(); E('recalc()'); return v; });
+  check(near(x.lineData[0].matTotal,Math.min(175,own[0])),'70 sqft print only: $2.50/sqft ($175), never above our own price ('+own[0]+')',x.lineData[0].matTotal);
+  check(near(x.lineData[1].matTotal,Math.min(105,own[1])),'70 sqft cut only: $1.50/sqft ($105), never above our own price ('+own[1]+')',x.lineData[1].matTotal);
+  check(near(x.lineData[2].matTotal,Math.min(cent(2.5*4+0.42*4*2.5),own[2])),'our laminate on their media still charged (capped at our own price)',x.lineData[2].matTotal);
+  check([0,1,2].every(i=>x.lineData[i].matTotal<=own[i]+0.001),'customer\'s material never costs more than our own material');
   check(/customer-supplied material/.test(x.lineData[0].desc),'estimate line says customer-supplied material',x.lineData[0].desc);
   const c0=E("calcLine(document.querySelectorAll('.line-item')[0])"); check(near(c0.rawMatCost,0.15*70),'your cost = ink only ($0.15 × 70)',c0.rawMatCost);
-  const p=await save(num-1); const s=p.state.form.estimateSummary; check(near(s.lineItems[0].matTotal,175),'saved at $175');
+  const p=await save(num-1); const s=p.state.form.estimateSummary; check(near(s.lineItems[0].matTotal,x.lineData[0].matTotal),'saved at that price');
   E(`editInPricer('${p.id}')`); await sleep(15); check(items()[0].querySelector('.li-cust-chk').checked,'reopened: still customer\'s material'); close(); }
 
 startScenario('A3','Markup and waste per material','new');

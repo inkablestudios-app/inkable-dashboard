@@ -344,3 +344,12 @@
   tables set up automatically (same migrations, tracked). Steps in MOVE_TO_NEON.md.
 - The Dashboard checks for updates every 30 minutes (was 5), only while on screen, and at most every
   2 minutes when you come back to it.
+- **v2.39 — everything on the job page.** The old job window ("Status, proof & notes") is gone. The job
+  page now has a **Send to client** box under the totals (get the link, Copy, Email link, whether the
+  client viewed / accepted / approved), the estimate visual next to the proof, editable install date
+  and time, Rush / On Hold tags, internal notes (Save notes), and calls & emails for the job (add and
+  delete). Sales, Installs, notifications and a client's list open the job page, and "← Back" returns
+  to where you came from. Created dates from older saves show as "Dec 19, 2026".
+- **Customer's material never costs more than your own:** the print-only / cut-only rate is used, but
+  capped at what the same item would cost with your material (it was $175 vs $133 with the starter rates).
+- Version label v2.39.
