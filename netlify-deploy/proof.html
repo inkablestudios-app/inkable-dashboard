@@ -760,11 +760,14 @@
     history.replaceState(null, '', window.location.pathname + '?token=' + encodeURIComponent(token));
   }
 
+  // Logged in to the Dashboard on this device (same site): it's you looking,
+  // not the client, so the visit isn't counted as a client view.
+  function isShopOwner(){ try{ return !!localStorage.getItem('inkable_auth_token'); }catch(e){ return false; } }
   async function load(){
     if(!token){ showError("This link is missing something — check that you copied the whole URL."); return; }
     try{
       const check = confirmingPayment && returnSession ? '&session=' + encodeURIComponent(returnSession) : '';
-      const res = await fetch(API_BASE + '?token=' + encodeURIComponent(token) + check);
+      const res = await fetch(API_BASE + '?token=' + encodeURIComponent(token) + check + (isShopOwner() ? '&owner=1' : ''));
       const data = await res.json();
       if(!res.ok){ showError(data.error || "This link isn't working right now."); return; }
       if(confirmingPayment && data.paymentConfirmed){
@@ -772,6 +775,12 @@
         setBanner('✓ Payment received — thank you!', 'ok');
       }
       render(data);
+      if(isShopOwner() && !document.getElementById('ownerNote')){
+        const n = document.createElement('div'); n.id = 'ownerNote';
+        n.style.cssText = 'font-size:11.5px;color:var(--muted);background:var(--panel2);border-radius:8px;padding:8px 12px;margin-top:16px';
+        n.textContent = "You're logged in to the Dashboard on this device, so this visit isn't counted as the client viewing it.";
+        document.querySelector('.wrap').insertBefore(n, card);
+      }
       if(confirmingPayment){
         if(++confirmTries <= 10){
           setBanner('Confirming your payment…', 'wait');

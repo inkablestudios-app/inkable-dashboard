@@ -1050,6 +1050,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--black);color:var(--text);
             <textarea id="cf-notes" placeholder="Optional"></textarea>
           </div>
           <div class="cf-prefs">
+            <div class="jdc-field"><label>Contact person <span style="font-weight:400;text-transform:none">who emails are addressed to, e.g. Rachel — optional</span></label><input type="text" id="cf-contact" placeholder="optional"/></div>
             <div class="cf-prefs-title">Pricing &amp; billing for this client <span>(used on new estimates)</span></div>
             <label class="cf-check"><input type="checkbox" id="cf-tax-exempt"/> Tax-exempt</label>
             <div class="cf-grid">
@@ -2624,6 +2625,7 @@ function fillClientPrefs(p){
   $('cf-tax-exempt').checked=!!p.taxExempt; $('cf-tax-cert').value=p.taxCert||'';
   $('cf-discount').value=p.discountPct>0?p.discountPct:''; $('cf-deposit').value=p.depositPct!=null&&p.depositPct!==''?p.depositPct:'';
   $('cf-pay-terms').value=p.payTerms||''; $('cf-terms').value=p.terms||'';
+  $('cf-contact').value=p.contact||'';
 }
 function readClientPrefs(){
   const $=id=>document.getElementById(id), num=v=>v===''?null:parseFloat(v);
@@ -2635,6 +2637,7 @@ function readClientPrefs(){
   if(disc>0)p.discountPct=disc; if(dep!=null)p.depositPct=dep;
   if($('cf-pay-terms').value)p.payTerms=$('cf-pay-terms').value;
   const t=$('cf-terms').value.trim(); if(t)p.terms=t;
+  const who=$('cf-contact').value.trim(); if(who)p.contact=who.slice(0,80);
   return p;
 }
 // A new estimate for a client with settings: filled in for you (still editable).
@@ -2804,6 +2807,7 @@ function renderClientProfile(){
           if(p.depositPct!=null&&p.depositPct!=='')b.push(Number(p.depositPct)===0?'No deposit':p.depositPct+'% deposit');
           if(p.payTerms)b.push('Invoices '+(INVOICE_TERMS[p.payTerms]||p.payTerms));
           if(p.terms)b.push('Own terms');
+          if(p.contact)b.unshift('Contact: '+p.contact);
           return b.length?`<div class="cp-badges">${b.map(x=>`<span>${escapeHtml(x)}</span>`).join('')}</div>`:''; })()}
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -2891,8 +2895,9 @@ function renderJobPage(){
     }else{
       const each=jpSqft(l.w,l.wFt,l.h,l.hFt), size=jpDim(l.w,l.wFt)+' × '+jpDim(l.h,l.hFt);
       const printed=l.printed!==undefined?l.printed:(l.vinyl!=='Oracal 651 Intermediate Cal'&&l.vinyl!=='Fellers Black Label Banner');
-      if(!/^none\b/i.test(l.vinyl||''))rows.push([(printed?'Print media':'Vinyl (cut, not printed)')+': '+(l.vinyl||'—'),size,String(qty),num(each*qty)]); // a plain board has no media
-      if(l.lam&&l.lam!=='No Laminate')rows.push(['Laminate: '+l.lam,size,String(qty),num(each*qty)]);
+      const sides=l.doubleSided?2:1, two=sides===2?' (both sides)':'';
+      if(!/^none\b/i.test(l.vinyl||''))rows.push([(printed?'Print media':'Vinyl (cut, not printed)')+': '+(l.vinyl||'—')+two,size,String(qty),num(each*qty*sides)]); // a plain board has no media
+      if(l.lam&&l.lam!=='No Laminate')rows.push(['Laminate: '+l.lam+two,size,String(qty),num(each*qty*sides)]);
       if(l.sub&&l.sub!=='None'){
         const same=l.subSameSize!==false;
         const sEach=same?each:jpSqft(l.subW,l.subWFt,l.subH,l.subHFt);
@@ -5097,6 +5102,9 @@ const EXTRA_SETTINGS=[
   {key:'tripPerMile',def:0,kind:'num',tab:'shop',group:'Rush, trips & quantity breaks',label:'Trip charge — per mile',pre:'$'},
   {key:'tripFreeMiles',def:0,kind:'num',tab:'shop',group:'Rush, trips & quantity breaks',label:'Free miles',help:'Miles included before the per-mile charge starts.',post:'mi'},
   {key:'qtyBreaks',def:[],kind:'breaks',tab:'shop',group:'Rush, trips & quantity breaks',label:'Quantity breaks',help:'Discount on an item by its quantity: "10=5, 50=10" means 10+ pieces 5% off, 50+ pieces 10% off. Blank = off.'},
+  {key:'installMinMins',def:15,kind:'int',tab:'shop',group:'Install time suggestion',label:'Minimum per item',help:'The pricer never suggests less than this for an item with installation.',post:'min'},
+  {key:'installPerPieceMins',def:0,kind:'int',tab:'shop',group:'Install time suggestion',label:'Extra time per piece',help:'Added for each piece (qty), e.g. 5 min per decal for handling and lining up. 0 = off.',post:'min'},
+  {key:'hardwareList',def:[],kind:'hwlist',tab:'shop',group:'Saved hardware & extras',label:'Your list',help:'One per line: name | price | your cost. E.g. "H-stake | 3.50 | 1.20". Add them to a job with "＋ Add hardware" in the pricer.'},
   {key:'feeFixed',def:0,kind:'num',tab:'shop',group:'Card fee',label:'Card fee — fixed part',help:'Added to the % above (Stripe charges 2.9% + $0.30). 0 = off.',pre:'$'},
   {key:'feeMode',def:'always',kind:'select',tab:'shop',group:'Card fee',label:'When the card fee is charged',options:[['always','In the estimate total, when the job\'s box is ticked'],['cardOnly','Only when the client pays by card (added at checkout)']]},
   // Business tab
@@ -5107,7 +5115,8 @@ const EXTRA_SETTINGS=[
   {key:'paymentMethods',def:'Cash, Check, Card, Zelle, Other',kind:'text',tab:'business',group:'Invoices & payments',label:'Payment methods',help:'Choices when recording a payment, separated by commas.'},
   {key:'paySchedule',def:'',kind:'schedule',tab:'business',group:'Invoices & payments',label:'Payment schedule (big jobs)',help:'Default for new estimates, e.g. "50/40/10" = 3 payments. Blank = deposit, then the balance. Can be changed per job.'},
   {key:'defaultSetupMins',def:15,kind:'select',tab:'business',group:'New estimate defaults (more)',label:'Setup time',options:[[0,'0 min'],[15,'15 min'],[30,'30 min'],[45,'45 min'],[60,'1 hr'],[90,'1 hr 30 min'],[120,'2 hr']]},
-  {key:'minChargeDefault',def:25,kind:'num',tab:'business',group:'New estimate defaults (more)',label:'Minimum job charge',pre:'$'},
+  {key:'minChargeDefault',def:25,kind:'num',tab:'business',group:'New estimate defaults (more)',label:'Minimum job charge',help:'Pickup jobs (no installation).',pre:'$'},
+  {key:'minChargeInstall',def:0,kind:'num',tab:'business',group:'New estimate defaults (more)',label:'Minimum job charge — with installation',help:'Used instead when the job includes installation. 0 = same as above.',pre:'$'},
   {key:'minChargeOn',def:false,kind:'bool',tab:'business',group:'New estimate defaults (more)',label:'Minimum charge on for new estimates'},
   {key:'feeBoxDefault',def:true,kind:'bool',tab:'business',group:'New estimate defaults (more)',label:'Card fee box ticked on new estimates'},
   {key:'estPrefix',def:'EST-',kind:'text',tab:'business',group:'Numbering',label:'Estimate prefix'},
@@ -5128,6 +5137,42 @@ function parseQtyBreaks(text){
   for(const part of t.split(/[,;\n]+/)){ const m=/^\s*(\d+)\s*\+?\s*[=:→>-]+\s*(\d+(?:\.\d+)?)\s*%?\s*$/.exec(part); if(!m)return null; const pct=parseFloat(m[2]); if(pct<0||pct>=100)return null; out.push({min:parseInt(m[1]),pct}); }
   return out.sort((a,b)=>a.min-b.min);
 }
+// Saved hardware (Settings → Shop) goes on the job as its own unit-price item,
+// with your cost, so it shows on the estimate by name.
+function toggleHwPicker(){
+  const box=document.getElementById('hwPicker'); if(!box)return;
+  if(box.style.display==='block'){ box.style.display='none'; return; }
+  const list=setting('hardwareList')||[];
+  box.innerHTML=list.length
+    ?`<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+        <select id="hwPick" class="xs-input" style="max-width:260px">${list.map((h,i)=>`<option value="${i}">${escapeHtml(h.name)} — ${fmt(h.price)}</option>`).join('')}</select>
+        <input type="number" id="hwQty" min="1" step="1" value="1" class="xs-input" style="width:64px" title="Quantity"/>
+        <button class="btn btn-primary" style="padding:6px 12px;font-size:12px" onclick="addHardwareItem()">Add</button>
+      </div>`
+    :`<div style="font-size:11.5px;color:var(--muted)">No saved hardware yet. Add yours in Settings → Shop → "Saved hardware &amp; extras" (e.g. H-stake | 3.50 | 1.20).</div>`;
+  box.style.display='block';
+}
+function addHardwareItem(){
+  const h=(setting('hardwareList')||[])[parseInt(document.getElementById('hwPick')?.value)];
+  if(!h)return;
+  const qty=Math.max(1,Math.round(parseFloat(document.getElementById('hwQty')?.value)||1));
+  addLineItemFromSaved({desc:h.name,pricingMode:'flat',flatSubMode:'unit',unitPrice:String(h.price),unitCost:String(h.cost||0),qty:String(qty),printed:false});
+  document.getElementById('hwPicker').style.display='none';
+  recalc();
+}
+// "H-stake | 3.50 | 1.20" per line → [{name,price,cost}] (null if a line can't be read)
+function parseHwList(text){
+  const out=[];
+  for(const raw of String(text||'').split('\n')){
+    const line=raw.trim(); if(!line)continue;
+    const parts=line.split('|').map(x=>x.trim());
+    const name=parts[0], price=parseFloat((parts[1]||'').replace(/[$,]/g,'')), cost=parts[2]?parseFloat(parts[2].replace(/[$,]/g,'')):0;
+    if(!name||!(price>=0)||!(cost>=0))return null;
+    out.push({name:name.slice(0,80),price,cost});
+  }
+  return out;
+}
+function hwListText(list){ return (list||[]).map(h=>`${h.name} | ${h.price}${h.cost?' | '+h.cost:''}`).join('\n'); }
 function qtyBreaksText(list){ return (list||[]).map(b=>b.min+'='+b.pct).join(', '); }
 // "50/40/10" → [50,40,10] (must add up to 100), [] when blank, null if it can't be read
 function parseSchedule(text){
@@ -5145,6 +5190,7 @@ function renderExtraSettings(){
       const v=settingsDraft[e.key], id='xs-'+e.key;
       let input;
       if(e.kind==='select')input=`<select id="${id}" class="xs-input">${e.options.map(([o,l])=>`<option value="${escapeAttr(String(o))}"${String(o)===String(v)?' selected':''}>${escapeHtml(l)}</option>`).join('')}</select>`;
+      else if(e.kind==='hwlist')input=`<textarea id="${id}" class="xs-input" rows="4" style="min-width:230px;font-family:'DM Mono',monospace;font-size:11px" placeholder="H-stake | 3.50 | 1.20">${escapeHtml(hwListText(v))}</textarea>`;
       else if(e.kind==='bool')input=`<input id="${id}" type="checkbox"${v?' checked':''} style="width:18px;height:18px"/>`;
       else if(e.kind==='logo')input=`<div id="xs-logo-cell">${logoCellHtml(v)}</div>`;
       else{
@@ -5192,6 +5238,7 @@ function readExtraSettings(s){
       s[e.key]=e.kind==='int'?Math.round(v):v;
     }else if(e.kind==='bool')s[e.key]=!!el.checked;
     else if(e.kind==='select')s[e.key]=typeof e.def==='number'?Number(el.value):el.value;
+    else if(e.kind==='hwlist'){ const l=parseHwList(el.value); if(l===null)return 'Hardware list: one per line, like "H-stake | 3.50 | 1.20" (name | price | your cost).'; s[e.key]=l; }
     else if(e.kind==='breaks'){ const b=parseQtyBreaks(el.value); if(b===null)return 'Quantity breaks: write them like "10=5, 50=10" (quantity = % off, below 100%).'; s[e.key]=b; }
     else if(e.kind==='schedule'){ const t=el.value.trim(); if(parseSchedule(t)===null)return 'Payment schedule: write it like "50/40/10" — at least 2 payments that add up to 100.'; s[e.key]=t; }
     else if(e.kind==='color'){ const t=el.value.trim(); if(t&&!/^#[0-9a-f]{6}$/i.test(t))return 'Client page color: use a color code like #00a8e8, or leave it blank.'; s[e.key]=t; }
@@ -5232,14 +5279,15 @@ function qtyBreakPct(qty,breaks){ let pct=0; (breaks||[]).forEach(b=>{ if(qty>=b
 // real area. "Customer's material": their vinyl costs you nothing, and the
 // print-only / cut-only rate replaces the material price and the labor.
 function itemMaterialPrice(o,rates){
-  const media=o.sqft*(1+(o.vWaste||0)/100), board=o.subSqft*(1+(o.sWaste||0)/100);
+  const sides=o.sides===2?2:1; // double-sided: everything on the face twice, the board once
+  const media=o.sqft*sides*(1+(o.vWaste||0)/100), board=o.subSqft*(1+(o.sWaste||0)/100);
   const ink=o.printed?rates.printCost:0;
   const raw=(o.cust?0:o.vCost)*media+o.lCost*media+ink*media+o.sCost*board;
-  const own=o.vCost*media*o.vMk+ink*media*rates.markup+o.lCost*media*o.lMk+o.sCost*board*o.sMk+(o.printed?rates.printLaborRate:rates.cutLaborRate)*o.sqft;
+  const own=o.vCost*media*o.vMk+ink*media*rates.markup+o.lCost*media*o.lMk+o.sCost*board*o.sMk+(o.printed?rates.printLaborRate:rates.cutLaborRate)*o.sqft*sides;
   // Customer's material: the print-only / cut-only rate, but never more than
   // the same item made with your own material.
   const price=o.cust
-    ?Math.min(own,(o.printed?rates.custPrintRate:rates.custCutRate)*o.sqft+o.lCost*media*o.lMk+o.sCost*board*o.sMk)
+    ?Math.min(own,(o.printed?rates.custPrintRate:rates.custCutRate)*o.sqft*sides+o.lCost*media*o.lMk+o.sCost*board*o.sMk)
     :own;
   const breakPct=qtyBreakPct(o.qty,rates.qtyBreaks);
   return {price:price*(1-breakPct/100),raw,breakPct};
@@ -5875,7 +5923,7 @@ function buildClientLinkEmail(jobId,shareUrl){
   const p=getProjects().find(x=>x.id===jobId);
   const cl=p?getClients().find(c=>c.id===p.clientId):null;
   const meta=getJobMeta(jobId);
-  const first=((cl?.name||p?.state?.form?.billingName||'').trim().split(/\s+/)[0])||'there';
+  const first=greetingName(cl,p?.state?.form?.billingName);
   const job=(p&&jobDescOf(p))||p?.name||'your project';
   const subject=`Your project with Inkable Studios${p?.estNo?' — '+p.estNo:''}`;
   const what=meta.proofLink
@@ -5883,6 +5931,16 @@ function buildClientLinkEmail(jobId,shareUrl){
     :'here are your estimate and project details. You can also pay the deposit to get started';
   const body=`Hi ${first},\n\nThanks for choosing Inkable Studios! For ${job}, ${what} at this link:\n\n${shareUrl}\n\nAny questions, just reply to this email.\n\nInkable Studios`;
   return {to:cl?.email||'',subject,body};
+}
+// "Hi Rachel": the client's contact person; else the first name of a client
+// that looks like a person; a business with no contact gets "Hi there".
+const BUSINESS_WORDS=/\b(llc|inc|co|corp|company|ltd|group|dental|plumbing|studio|studios|services?|church|school|isd|shop|store|restaurant|cafe|salon|auto|signs?|construction|realty|clinic|center|centre|hvac|roofing|electric|landscaping|law|insurance|bakery|bar|grill|market|academy|foundation|association|club|partners|solutions|systems|enterprises|industries|holdings|properties|management|logistics|transport|trucking|motors|garage|fitness|gym|spa|boutique|designs?|media|marketing|consulting)\b|&/i;
+function greetingName(cl,billingName){
+  const contact=(cl?.prefs?.contact||'').trim();
+  if(contact)return contact.split(/\s+/)[0];
+  const name=(cl?.name||billingName||'').trim();
+  if(!name||BUSINESS_WORDS.test(name))return 'there';
+  return name.split(/\s+/)[0];
 }
 function emailLinkButtonHtml(jobId,shareUrl){
   const e=buildClientLinkEmail(jobId,shareUrl);
@@ -6243,9 +6301,44 @@ function saveSettings(){
   refreshOpenPricerAfterSettingsSave();
 
   const btn=document.querySelector('.settings-topbar .btn-primary');
-  if(btn){const orig=btn.textContent;btn.textContent='✅ Saved';setTimeout(()=>{btn.textContent=orig;},1200);}
+  if(btn){const orig=btn.textContent;btn.textContent='✅ Saved';setTimeout(()=>{btn.textContent=orig;},2500);}
+  showToast('✅','Settings saved','New estimates use them now. Saved jobs keep the rates they were quoted with.',{color:'var(--green)',duration:5000});
 }
 
+// Opens each eligible job in the pricer, switches it to today's rates and
+// reads the new total (check), or also saves it (apply). Anything that
+// would ask a question (missing material, no size…) skips that job instead.
+function repriceEligible(p){
+  const m=getJobMeta(p.id);
+  return !m.excluded&&!['done','cancelled'].includes(m.status)&&!isJobCommitted(p.id)&&!getEstimateAcceptance(p.id)&&!(getAmountPaid(p.id)>0.005);
+}
+function repriceOpenEstimates(apply){
+  const out=document.getElementById('repriceResult');
+  if(document.getElementById('pricerOverlay')?.classList.contains('open')){ alert('Close the pricer first.'); return; }
+  const jobs=getProjects().filter(p=>p.state?.form?.pricerData&&repriceEligible(p));
+  const oa=window.alert, oc=window.confirm, rows=[];
+  try{
+    for(const p of jobs){
+      const said=[];
+      window.alert=m=>said.push(String(m)); window.confirm=m=>{ said.push(String(m)); return false; };
+      const before=getProjectAmount(p);
+      loadPricerFromSaved(p); useTodaysRates(true); recalc();
+      const after=gatherPricerPDFData().total;
+      let ok=true;
+      if(apply&&Math.abs(after-before)>=0.005){ ok=savePricerProject()!==false&&!said.length; }
+      pricerCleanState=pricerSnapshot(); closePricer();
+      rows.push({p,before,after,ok,why:said[0]||''});
+    }
+  }finally{ window.alert=oa; window.confirm=oc; }
+  const changed=rows.filter(r=>Math.abs(r.after-r.before)>=0.005);
+  if(!out)return rows;
+  if(!changed.length){ out.innerHTML=`<div style="color:var(--muted)">${jobs.length?`All ${jobs.length} open estimate${jobs.length===1?' is':'s are'} already at today's rates.`:'No open estimates to re-price.'}</div>`; return rows; }
+  out.innerHTML=`<div style="margin-bottom:6px;color:var(--text)">${apply?'Re-priced':'Would change'}:</div>`+changed.map(r=>`<div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px solid var(--border)"><span>${escapeHtml(r.p.estNo||'')} · ${escapeHtml(getClients().find(c=>c.id===r.p.clientId)?.name||r.p.name||'')}</span><span style="font-family:'DM Mono',monospace;white-space:nowrap">${fmt(r.before)} → ${fmt(r.after)}${apply&&!r.ok?` <span style="color:var(--amber)" title="${escapeAttr(r.why)}">skipped</span>`:''}</span></div>`).join('')
+    +(apply?(changed.some(r=>!r.ok)?`<div style="color:var(--amber);margin-top:6px">Skipped jobs need a look in the pricer (hover for why).</div>`:'')
+      :`<button class="btn btn-primary" style="margin-top:10px" onclick="repriceOpenEstimates(true)">Re-price ${changed.length} job${changed.length===1?'':'s'}</button>`);
+  if(apply)renderProjects();
+  return rows;
+}
 function refreshOpenPricerAfterSettingsSave(){
   const overlay=document.getElementById('pricerOverlay');
   if(!overlay||!overlay.classList.contains('open'))return;
@@ -6312,7 +6405,7 @@ function calcSavedLine(line, fallbackJobType, rates, vinyl, laminate, substrate)
     const kept=line.vinylCost!=null;
     const mkOf=(own,cat,name)=>own!=null&&own!==''?Number(own):(kept?rates.markup:(matMarkupOf(cat,name)??rates.markup));
     const wasteOf=(own,cat,name)=>own!=null&&own!==''?Number(own):(kept?0:(matWasteOf(cat,name)??0));
-    const ip=itemMaterialPrice({sqft,subSqft,vCost,lCost,sCost,printed:isPrinted,cust:!!line.custMat,
+    const ip=itemMaterialPrice({sqft,subSqft,vCost,lCost,sCost,printed:isPrinted,cust:!!line.custMat,sides:line.doubleSided?2:1,
       vMk:mkOf(line.vinylMk,'vinyl',line.vinyl),lMk:mkOf(line.lamMk,'laminate',line.lam),sMk:mkOf(line.subMk,'substrate',line.sub),
       vWaste:wasteOf(line.vinylWaste,'vinyl',line.vinyl),sWaste:wasteOf(line.subWaste,'substrate',line.sub),qty},rates);
     rawMatCost=ip.raw; matTotal=ip.price; breakPct=ip.breakPct;
@@ -6343,7 +6436,7 @@ function calcSavedLine(line, fallbackJobType, rates, vinyl, laminate, substrate)
   }
   const desc=(line.desc||'').trim()||'Item';
   const subLabel=(line.pricingMode!=='flat'&&line.sub&&line.sub!=='None')?(line.sub+(line.subThickness?' — '+line.subThickness:'')):'';
-  return {sqft,matTotal,rawMatCost,designCost,designHrsTotal,installCost,installHrsTotal,installCostBasis,desc,subLabel,breakPct,cust:!!line.custMat};
+  return {sqft,matTotal,rawMatCost,designCost,designHrsTotal,installCost,installHrsTotal,installCostBasis,desc,subLabel,breakPct,cust:!!line.custMat,sides:line.pricingMode!=='flat'&&line.doubleSided?2:1};
 }
 
 function getProjectAmount(p){
@@ -6595,6 +6688,7 @@ function openPricer(projNum, clientId){
   document.getElementById('taxExemptChk').checked=false;
   document.getElementById('minChargeChk').checked=!!setting('minChargeOn');
   document.getElementById('minChargeVal').value=String(setting('minChargeDefault'));
+  document.getElementById('minChargeVal').dataset.manual='';
   document.getElementById('minChargeField').style.display=setting('minChargeOn')?'flex':'none';
   // Checked by default on every new estimate. The SPA reuses this same
   // overlay across multiple "new estimate" clicks without a page reload,
@@ -6690,6 +6784,7 @@ function loadPricerFromSaved(project){
   document.getElementById('taxExemptChk').checked=!!pd.taxExempt;
   document.getElementById('minChargeChk').checked=!!pd.minCharge;
   document.getElementById('minChargeVal').value=pd.minChargeVal||'25';
+  document.getElementById('minChargeVal').dataset.manual='1'; // a saved job keeps its own
   document.getElementById('minChargeField').style.display=pd.minCharge?'flex':'none';
   // Defaults false for jobs saved before this feature existed — don't
   // silently turn on a fee for an estimate that was priced without one.
@@ -6740,6 +6835,7 @@ function addLineItemFromSaved(line){
   if(line.vinylMk!=null)el.dataset.vmk=line.vinylMk; if(line.lamMk!=null)el.dataset.lmk=line.lamMk; if(line.subMk!=null)el.dataset.smk=line.subMk;
   if(line.vinylWaste!=null)el.dataset.vwaste=line.vinylWaste; if(line.subWaste!=null)el.dataset.swaste=line.subWaste;
   if(line.custMat)el.querySelector('.li-cust-chk').checked=true;
+  if(line.doubleSided)el.querySelector('.li-double-chk').checked=true;
   [['.li-vinyl',getVinyl(),line.vinyl,'v'],['.li-lam',getLaminate(),line.lam||'No Laminate','l'],['.li-sub',getSubstrate(),line.sub||'None','s']].forEach(([cls,obj,name,k])=>{
     const sel=el.querySelector(cls);
     if(byMaterial)setMaterialSelect(sel,obj,name,el.dataset[k+'cost']!==undefined&&el.dataset[k+'name']===name);
@@ -6870,6 +6966,10 @@ function addLineItem(){
       <label class="li-printed-toggle" title="The client brings the material: priced at your print-only / cut-only rate (Settings → Shop)">
         <input type="checkbox" class="li-cust-chk" onchange="recalc()"/>
         <span>Customer's material</span>
+      </label>
+      <label class="li-printed-toggle" title="Printed on both sides: the media, ink, laminate and labor count twice; the board once">
+        <input type="checkbox" class="li-double-chk" onchange="recalc()"/>
+        <span>Double-sided</span>
       </label>
     </div>
     <div class="li-vehicle-wrap">
@@ -7363,7 +7463,7 @@ function calcLine(el){
   const qty=lineQty(el.querySelector('.li-qty')?.value); // below 1 counts as 1, same as saved jobs
   const pricingMode=el.dataset.pricingMode||'material';
 
-  let sqft=0,subSqft=0,subSameSize=true,subThickness='',vinylName='',lamName='',subName='',rawMatCost=0,matTotal=0,breakPct=0,cust=false;
+  let sqft=0,subSqft=0,subSameSize=true,subThickness='',vinylName='',lamName='',subName='',rawMatCost=0,matTotal=0,breakPct=0,cust=false,sides=1;
 
   if(pricingMode==='flat'){
     // Flat pricing — vended goods, no sqft or material math. What you type
@@ -7416,6 +7516,7 @@ function calcLine(el){
     const vWaste=lineMatProp(el,'v',vinylName,'waste',matWasteOf('vinyl',vinylName),rates.markup);
     const sWaste=lineMatProp(el,'s',subName,'waste',matWasteOf('substrate',subName),rates.markup);
     cust=!!el.querySelector('.li-cust-chk')?.checked;
+    sides=el.querySelector('.li-double-chk')?.checked?2:1;
     // Print cost is an explicit fact you set per item — whether it's
     // actually going through your printer — not a guess based on material
     // name or a job-type label.
@@ -7423,7 +7524,7 @@ function calcLine(el){
     const pCost=isPrinted?rates.printCost:0;
 
     // Your cost (for margin and recorded costs) and the price, from the same routine as saved jobs.
-    const ip=itemMaterialPrice({sqft,subSqft,vCost,lCost,sCost,printed:isPrinted,cust,vMk,lMk,sMk,vWaste,sWaste,qty},rates);
+    const ip=itemMaterialPrice({sqft,subSqft,vCost,lCost,sCost,printed:isPrinted,cust,sides,vMk,lMk,sMk,vWaste,sWaste,qty},rates);
     rawMatCost=ip.raw; matTotal=ip.price; breakPct=ip.breakPct;
   }
 
@@ -7459,11 +7560,20 @@ function calcLine(el){
       installCostBasis=installHrsTotal*rates.myCostInstall;
     }
   }
-  return{sqft,subSqft,subSameSize,subThickness,matTotal,rawMatCost,designCost,designHrsTotal,installCost,installHrsTotal,installCostBasis,installMode,vinylName,lamName,subName,qty,pricingMode,designLevel,installLevel,breakPct,cust};
+  return{sqft,subSqft,subSameSize,subThickness,matTotal,rawMatCost,designCost,designHrsTotal,installCost,installHrsTotal,installCostBasis,installMode,vinylName,lamName,subName,qty,pricingMode,designLevel,installLevel,breakPct,cust,sides};
 }
 
+// New estimates: the minimum charge follows Settings (pickup, or with
+// installation once an item has installation) until you type your own.
+function autoMinCharge(){
+  const box=document.getElementById('minChargeVal'); if(!box||box.dataset.manual==='1'||pricerState.editingId)return;
+  const inst=[...document.querySelectorAll('#lineItemsContainer .li-install-chk')].some(c=>c.checked);
+  const v=inst&&Number(setting('minChargeInstall'))>0?setting('minChargeInstall'):setting('minChargeDefault');
+  if(box.value!==String(v))box.value=String(v);
+}
 function recalc(){
   try{
+  autoMinCharge();
   const rates=pricerRates();
   const lines=document.querySelectorAll('.line-item');
   let totalMat=0,totalInstall=0,totalDesign=0,totalRawMat=0,totalInstallHrs=0,totalDesignHrs=0,totalInstallCostBasis=0;
@@ -7506,17 +7616,18 @@ function recalc(){
     const ir=rates.installLevels[installLevel]||rates.installLevels.standard;
     const isHourlyInstall=(el.dataset.installMode||'hourly')!=='flat';
     if(chk&&chk.checked&&isHourlyInstall&&sqft>0&&suggestBox&&suggestText){
-      const suggestedHrs=sqft/(ir.sqftPerHr||100);
-      // Round the whole time to 15 minutes first, then split it (1.9 h used
-      // to show "1h 60min" and Apply set 1h 45min).
-      const totalMins=Math.max(15,Math.round(suggestedHrs*60/15)*15); // never suggest 0 minutes
+      const pieces=lineQty(el.querySelector('.li-qty')?.value);
+      const suggestedHrs=sqft/(ir.sqftPerHr||100)+pieces*Math.max(0,Number(setting('installPerPieceMins'))||0)/60;
+      // Round the whole time up to 15 minutes, then split it (1.9 h used
+      // to show "1h 60min" and Apply set 1h 45min). Never below Settings → minimum per item.
+      const totalMins=Math.max(Math.max(15,Math.ceil((Number(setting('installMinMins'))||15)/15)*15),Math.ceil(suggestedHrs*60/15-1e-9)*15);
       const sH=Math.floor(totalMins/60);
       const sM=totalMins%60;
       const label=sH>0?(sH+'h'+(sM>0?' '+sM+'min':'')):(sM+'min');
-      suggestText.textContent='~'+label+' for '+sqft.toFixed(1)+' sqft';
+      suggestText.textContent='~'+label+' for '+sqft.toFixed(1)+' sqft'+(pieces>1&&Number(setting('installPerPieceMins'))>0?' + '+pieces+' pieces':'');
       suggestBox.style.display='block';
       suggestBox.dataset.hrs=sH;
-      suggestBox.dataset.mins=Math.min(sM,45);
+      suggestBox.dataset.mins=sM;
     }else if(suggestBox){
       suggestBox.style.display='none';
     }
@@ -7712,7 +7823,7 @@ function collectPricerData(){
         lamCost:lineMatCost(el,'l',el.querySelector('.li-lam').value,getLaminate()),
         subCost:el.querySelector('.li-sub').value==='None'?0:lineMatCost(el,'s',el.querySelector('.li-sub').value,getSubstrate()),
         ...(()=>{ const r=pricerRates(), v=el.querySelector('.li-vinyl').value, l=el.querySelector('.li-lam').value, sb=el.querySelector('.li-sub').value;
-          return {custMat:!!el.querySelector('.li-cust-chk')?.checked,
+          return {custMat:!!el.querySelector('.li-cust-chk')?.checked,doubleSided:!!el.querySelector('.li-double-chk')?.checked,
             vinylMk:lineMatProp(el,'v',v,'mk',matMarkupOf('vinyl',v),r.markup),lamMk:lineMatProp(el,'l',l,'mk',matMarkupOf('laminate',l),r.markup),
             subMk:lineMatProp(el,'s',sb,'mk',matMarkupOf('substrate',sb),r.markup),
             vinylWaste:lineMatProp(el,'v',v,'waste',matWasteOf('vinyl',v),r.markup),subWaste:lineMatProp(el,'s',sb,'waste',matWasteOf('substrate',sb),r.markup)}; })(),
@@ -7770,6 +7881,10 @@ function confirmRepriceOfCommittedJob(old,newTotal){
 const lastProjectPush={};
 
 function savePricerProject(){
+  // A value typed right before clicking Save: leave that box first, so it's
+  // taken in (and priced) before anything is saved.
+  const ae=document.activeElement;
+  if(ae&&ae!==document.body&&ae.closest?.('#pricerOverlay')&&ae.blur){ ae.blur(); recalc(); }
   const projNum=pricerState.projectNum;
   const estNo=document.getElementById('pricerEstNo').value||estNoFor(projNum);
   const jobName=document.getElementById('pricerJobName').value||'Unnamed Job';
@@ -8292,6 +8407,7 @@ function gatherPricerPDFData(){
     const vehicleInfo=(el.querySelector('.li-vehicle-info')?.value||'').trim();
     if(vehicleInfo)desc+=' — '+vehicleInfo;
     const c=calcLine(el);
+    if(c.sides===2&&c.pricingMode!=='flat')desc+=' (double-sided)';
     if(c.cust)desc+=' (customer-supplied material)';
     if(c.breakPct>0)desc+=` (${c.breakPct}% quantity discount)`;
     return {desc,sqft,matTotal,designCost,installCost};
@@ -8365,6 +8481,7 @@ function gatherPricerPDFDataFromSaved(p){
     const calc=calcSavedLine(l,pd.jobType,rates,vinyl,laminate,substrate);
     let desc=calc.subLabel?calc.desc+' + '+calc.subLabel:calc.desc;
     if(l.vehicleInfo)desc+=' — '+l.vehicleInfo;
+    if(calc.sides===2)desc+=' (double-sided)';
     if(calc.cust)desc+=' (customer-supplied material)';
     if(calc.breakPct>0)desc+=` (${calc.breakPct}% quantity discount)`;
     return {...calc,desc};
@@ -9105,7 +9222,7 @@ function drawTotalsBlock(doc,W,M,y,d,onNewPage){
       </div>
       <div class="jd-field" style="margin-bottom:16px">
         <label style="font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:4px">Job description <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional — shows in lists, PDFs and the client page)</span></label>
-        <input type="text" id="pricerJobDesc" maxlength="80" placeholder="e.g. Ford F-150 partial wrap" style="width:100%;background:var(--dark);border:1px solid var(--border);border-radius:6px;padding:7px 10px;color:var(--text);font-size:13px;font-family:'DM Sans',sans-serif;outline:none"/>
+        <input type="text" id="pricerJobDesc" maxlength="200" oninput="document.getElementById('jobDescCount').textContent=this.value.length+'/200'" placeholder="e.g. Ford F-150 partial wrap" style="width:100%;background:var(--dark);border:1px solid var(--border);border-radius:6px;padding:7px 10px;color:var(--text);font-size:13px;font-family:'DM Sans',sans-serif;outline:none"/><div id="jobDescCount" style="font-size:10px;color:var(--muted2);text-align:right;margin-top:2px">0/200</div>
       </div>
 
       <div id="pricerRatesNotice" class="rates-notice" style="display:none"></div>
@@ -9114,6 +9231,10 @@ function drawTotalsBlock(doc,W,M,y,d,onNewPage){
       <div id="regularLines">
         <div class="line-items" id="lineItemsContainer"></div>
         <button class="add-line-btn" onclick="addLineItem();recalc()">＋ Add Item</button>
+        <div class="hw-add" id="hwAddBox">
+          <button class="add-line-btn" style="margin-top:8px" onclick="toggleHwPicker()">＋ Add hardware</button>
+          <div id="hwPicker" style="display:none;margin-top:8px"></div>
+        </div>
 
         <!-- Setup Time — always included: file prep, printer setup,
              trimming. One per job, not per item, since it's shop overhead
@@ -9191,7 +9312,7 @@ function drawTotalsBlock(doc,W,M,y,d,onNewPage){
           </div>
           <div class="pi" id="minChargeField" style="display:none;margin-top:8px">
             <span>$</span>
-            <input type="number" id="minChargeVal" min="0" step="0.01" value="25" oninput="recalc()" style="flex:1;background:none;border:none;color:var(--text);font-size:12px;font-family:'DM Mono',monospace;outline:none;padding:7px 0"/>
+            <input type="number" id="minChargeVal" min="0" step="0.01" value="25" oninput="this.dataset.manual='1';recalc()" style="flex:1;background:none;border:none;color:var(--text);font-size:12px;font-family:'DM Mono',monospace;outline:none;padding:7px 0"/>
           </div>
         </div>
 
@@ -9447,6 +9568,13 @@ function drawTotalsBlock(doc,W,M,y,d,onNewPage){
       </div>
 
       <div id="dbMoveBox" style="display:none;background:var(--dark);border:1px solid var(--blue);border-radius:10px;padding:16px;margin-bottom:16px"></div>
+
+      <div style="background:var(--dark);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:16px">
+        <div style="font-weight:700;font-size:13px;margin-bottom:4px">Re-price open estimates at today's rates</div>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:10px;line-height:1.5">Saved jobs keep the rates they were quoted with. This updates estimates nobody has accepted or paid yet (not Done or Cancelled) to today's Settings. You see each old and new total first. Accepted or paid jobs are left alone: re-price those one by one in the pricer (the client is asked to accept again).</div>
+        <button class="btn btn-ghost" onclick="repriceOpenEstimates(false)">Check open estimates</button>
+        <div id="repriceResult" style="margin-top:10px;font-size:11.5px"></div>
+      </div>
 
       <div class="settings-section-title">Backup &amp; restore</div>
       <div style="font-size:11px;color:var(--muted);margin-bottom:16px;line-height:1.6">

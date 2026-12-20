@@ -192,19 +192,22 @@ async function runPricing(sc,num){
   check(pub.estimateSummary&&near(+pub.estimateSummary.total,exp.total),'client page data: total',pub.estimateSummary?.total);
   check(near(pub.depositAmount,exp.deposit,0.001),`client page: deposit ${fmt$(exp.deposit)}`,pub.depositAmount);
   const cp=await renderClientPage(share.token); const cpt=cp.body.textContent;
-  const rows=Object.fromEntries([...cp.querySelectorAll('.totrow')].map(x=>[x.children[0].textContent,money(x.children[1].textContent)]));
+  // the estimate sheet: totals rows (label without its small note) and the TOTAL bar
+  const rows=Object.fromEntries([...cp.querySelectorAll('#estimatePaper .pp-row')].map(x=>[x.children[0].firstChild.textContent.trim(),money(x.children[1].textContent)]));
+  const tb=cp.querySelector('#estimatePaper .pp-total'); if(tb)rows['Total']=money(tb.children[1].textContent);
+  const cpPrices=()=>[...cp.querySelectorAll('#estimatePaper .pp-table tbody tr')].filter(tr=>tr.children.length===3).map(tr=>money(tr.children[2].textContent));
   check(near(rows['Total'],r2(exp.total)),'client page shows the total',rows['Total']);
   if(exp.total>0){
-    const lineSum=[...cp.querySelectorAll('.lineitem .price')].reduce((s,x)=>s+money(x.textContent),0);
-    const extras=['Setup','Design & Prep','Installation','Hardware & Misc','Subcontracted Work','Discount','Minimum Job Charge Adjustment'].reduce((s,k)=>s+(rows[k]||0),0);
+    const lineSum=cpPrices().reduce((s,x)=>s+x,0);
+    const extras=['Setup Time','Design & Prep','Installation','Hardware & Misc','Subcontracted Work','Rush Fee','Trip Charge','Discount','Minimum Job Charge Adj.'].reduce((s,k)=>s+(rows[k]||0),0);
     check(near(r2(lineSum+extras),rows['Subtotal'],0.001),'client page: rows add up to the subtotal (to the cent)',`${r2(lineSum+extras)} vs ${rows['Subtotal']}`);
     const taxK=Object.keys(rows).find(k=>k.startsWith('Sales Tax'));
     check(near(r2(rows['Subtotal']+(rows[taxK]||0)+(rows['Card Processing Fee']||0)),rows['Total'],0.001),'client page: subtotal + tax + fee = total (to the cent)');
     if(est){ const pdfItems=sc.items.map((it,i)=>{ const key=(it.desc||'').replace(/[<>]/g,'').slice(0,14); return lineAmount(est,key); });
-      const cpItems=[...cp.querySelectorAll('.lineitem .price')].map(x=>money(x.textContent));
+      const cpItems=cpPrices();
       check(JSON.stringify(pdfItems)===JSON.stringify(cpItems),'client page item prices = estimate PDF item prices',`${pdfItems} vs ${cpItems}`); }
   }
-  check(!cp.querySelector('.desc b, .desc script'),'client page: names shown as plain text');
+  check(!cp.querySelector('#estimatePaper td b, #estimatePaper td script, #estimatePaper .pp-cname b'),'client page: names shown as plain text');
   if(exp.total>0){
     const acc=await (await S.route('/api/proof-public?token='+share.token,{method:'POST',body:JSON.stringify({action:'accept-estimate',name:'Test Signer',total:+pub.estimateSummary.total})})).json();
     check(acc.ok===true,'client can accept online',JSON.stringify(acc));

@@ -357,3 +357,20 @@
   client details, the black item table, totals with the black TOTAL bar, notes, validity and terms,
   and a "Print / Save as PDF" button that prints just the sheet on letter paper. Always the current
   price; accept and pay stay right below it.
+- **Fixes from the tester's list (Dec 20):**
+  - Job description takes 200 characters (was cut at 80), with a counter.
+  - Two minimum charges: pickup, and with installation (Settings → Business). A new estimate picks the
+    right one by itself until you type your own.
+  - Install suggestion: "minimum per item" and "extra time per piece" (Settings → Shop), rounded up.
+  - Settings → Data → "Re-price open estimates at today's rates": shows each old → new total, then
+    re-prices only estimates nobody accepted or paid (not Done/Cancelled).
+  - Save first finishes the box you're typing in (the "missed value" report couldn't be reproduced;
+    this is a safety net).
+  - "Double-sided" per item: print, laminate and labor count twice, the board once; "(double-sided)"
+    on the estimate, "(both sides)" on the job page.
+  - Saved hardware list (Settings → Shop, "name | price | your cost"); "＋ Add hardware" in the pricer
+    adds it as its own item with your cost.
+  - Saving Settings shows a "Settings saved" message.
+  - Opening a client link while logged in to the Dashboard on that device doesn't count as a client
+    view (the page says so). Clients have a "Contact person"; the email greets them ("Hi Rachel"),
+    a business with no contact gets "Hi there", a person's name still gets their first name.

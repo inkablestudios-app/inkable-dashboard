@@ -66,7 +66,8 @@ export default async (req) => {
       // Record the view — this is the "real record of when they actually
       // looked" the feature is for. Every GET counts as a view; first_viewed_at
       // only ever gets set once, last_viewed_at always moves forward.
-      await db.sql`
+      // The shop looking at its own link (logged in on that device) isn't a client view.
+      if (url.searchParams.get("owner") !== "1") await db.sql`
         UPDATE proof_shares SET
           first_viewed_at = COALESCE(first_viewed_at, NOW()),
           last_viewed_at = NOW(),
