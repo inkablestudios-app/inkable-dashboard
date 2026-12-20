@@ -374,3 +374,8 @@
   - Opening a client link while logged in to the Dashboard on that device doesn't count as a client
     view (the page says so). Clients have a "Contact person"; the email greets them ("Hi Rachel"),
     a business with no contact gets "Hi there", a person's name still gets their first name.
+- **Retest fixes (Dec 20):** "Copy as new" now uses today's new-estimate defaults (setup time,
+  minimum charge, card-fee box, deposit, payment schedule, default terms) plus the client's own
+  settings; items, notes, description, rush and trip are copied. Ticking the minimum charge on an old
+  job shows today's minimum (not $25); a job saved with its own minimum keeps it. The description
+  counter shows the right count when a job opens.

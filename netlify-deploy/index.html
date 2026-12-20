@@ -4060,7 +4060,23 @@ function copyJobToNewEstimate(id){
   syncJobIdentity(); // "Job #…" for a job with no client must show the NEW number
   // Jobs saved before the Processing Fee box existed have it off; a new
   // estimate follows the shop rule instead: fee box on.
-  try{ if(JSON.parse(p.state?.form?.pricerData||'{}').processingFeeOn===undefined)document.getElementById('processingFeeChk').checked=true; }catch(e){}
+  // The job-level settings follow today's new-estimate defaults (Settings →
+  // Business) and the client's own settings, like any new estimate; the items,
+  // notes, description, rush and trip are copied.
+  const $=id=>document.getElementById(id);
+  const setupDef=Number(setting('defaultSetupMins'))||0;
+  $('setupHrs').value=String(Math.floor(setupDef/60)); $('setupMins').value=String(setupDef%60);
+  $('minChargeChk').checked=!!setting('minChargeOn'); $('minChargeVal').dataset.manual=''; $('minChargeVal').value=String(setting('minChargeDefault'));
+  $('minChargeField').style.display=setting('minChargeOn')?'flex':'none';
+  $('processingFeeChk').checked=!!setting('feeBoxDefault');
+  $('depositPctInput').value=getRates().depositPct;
+  $('paySchedule').value=setting('paySchedule')||'';
+  pricerState.feeMode=setting('feeMode');
+  $('pricerTerms').value=getBusinessInfo().defaultTerms||'';
+  $('discType').value='none'; $('discVal').value='0'; $('taxExemptChk').checked=false;
+  pricerState.clientApplied={};
+  applyClientDefaults(getClients().find(c=>c.id===pricerState.clientId)||null);
+  syncChargeFields();
   pricerCleanState=null; // not saved anywhere yet: closing asks first
   setTimeout(recalc,0);
   showToast('📄','Copied as a new estimate',`From ${p.estNo||'the old job'}. Nothing is saved until you press Save.`,{color:'var(--blue)',duration:6000});
@@ -6784,7 +6800,9 @@ function loadPricerFromSaved(project){
   document.getElementById('taxExemptChk').checked=!!pd.taxExempt;
   document.getElementById('minChargeChk').checked=!!pd.minCharge;
   document.getElementById('minChargeVal').value=pd.minChargeVal||'25';
-  document.getElementById('minChargeVal').dataset.manual='1'; // a saved job keeps its own
+  // A saved job with the minimum on keeps its own amount; with it off, ticking
+  // it later uses today's minimum from Settings.
+  document.getElementById('minChargeVal').dataset.manual=pd.minCharge?'1':'';
   document.getElementById('minChargeField').style.display=pd.minCharge?'flex':'none';
   // Defaults false for jobs saved before this feature existed — don't
   // silently turn on a fee for an estimate that was priced without one.
@@ -7566,7 +7584,9 @@ function calcLine(el){
 // New estimates: the minimum charge follows Settings (pickup, or with
 // installation once an item has installation) until you type your own.
 function autoMinCharge(){
-  const box=document.getElementById('minChargeVal'); if(!box||box.dataset.manual==='1'||pricerState.editingId)return;
+  const box=document.getElementById('minChargeVal'); if(!box||box.dataset.manual==='1')return;
+  // a saved job only once its minimum box is ticked (opening it changes nothing)
+  if(pricerState.editingId&&!document.getElementById('minChargeChk')?.checked)return;
   const inst=[...document.querySelectorAll('#lineItemsContainer .li-install-chk')].some(c=>c.checked);
   const v=inst&&Number(setting('minChargeInstall'))>0?setting('minChargeInstall'):setting('minChargeDefault');
   if(box.value!==String(v))box.value=String(v);
@@ -7574,6 +7594,7 @@ function autoMinCharge(){
 function recalc(){
   try{
   autoMinCharge();
+  { const jd=document.getElementById('pricerJobDesc'), jc=document.getElementById('jobDescCount'); if(jd&&jc)jc.textContent=jd.value.length+'/200'; }
   const rates=pricerRates();
   const lines=document.querySelectorAll('.line-item');
   let totalMat=0,totalInstall=0,totalDesign=0,totalRawMat=0,totalInstallHrs=0,totalDesignHrs=0,totalInstallCostBasis=0;

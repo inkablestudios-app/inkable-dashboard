@@ -16,3 +16,4 @@ Later tests, same setup:
   for the `pg` driver that talks to a second PGlite (see the comment at the top of `move-db.mjs`).
 - `new-f.mjs`: the job page does everything (send to client, install, tags, notes, calls & emails, Back).
 - `new-g.mjs`: the tester's list (Dec 20).
+- `new-h.mjs`: retest fixes (Copy as new defaults, minimum on old jobs, counter).
