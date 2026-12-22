@@ -156,12 +156,13 @@ startScenario('ST13','"No Laminate" and "None" substrate stay','settings');
 
 // ── Reminders ──
 startScenario('ST14','Reminder days','settings');
-await setSettings({settingStaleEstimateDays:3,settingOverdueBalanceDays:5});
+await setSettings({'xs-quoteWaitDays':3,settingOverdueBalanceDays:5});
 { const old=new Date(Date.now()-6*864e5); const n=await newJob(()=>item(0,{desc:'old quote',mode:'flat',price:100})); U.type($('pricerDate'),old.toISOString().slice(0,10)); const p=await save(n);
   E(`setJobMeta('${p.id}',{...getJobMeta('${p.id}'),statusAt:${old.getTime()}})`); await sleep(20);
   let rem=E('computeReminders()'); check(rem.some(r=>r.type==='stale'&&r.projectId===p.id),'stale estimate (6 days, limit 3) shows in the bell',JSON.stringify(rem.map(r=>r.type)));
   const old2=new Date(Date.now()-8*864e5); const n2=await newJob(()=>item(0,{desc:'unpaid',mode:'flat',price:100})); U.type($('pricerDate'),old2.toISOString().slice(0,10)); const p2=await save(n2);
   E(`addPayment('${p2.id}',20,'Cash','${old2.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}')`); await sleep(20);
+  E(`setJobMeta('${p2.id}',{...getJobMeta('${p2.id}'),status:'prod'})`); await sleep(20);
   rem=E('computeReminders()'); check(rem.some(r=>r.type==='overdue'&&r.projectId===p2.id),'overdue balance (8 days, limit 5) shows in the bell');
   await setSettings({settingOverdueBalanceDays:30}); rem=E('computeReminders()'); check(!rem.some(r=>r.type==='overdue'&&r.projectId===p2.id),'raising the limit clears it');
   const bk=E('computeReminders()').some(r=>/backup/i.test(r.type||r.message||'')); check(bk,'backup reminder shows when no backup was ever downloaded');

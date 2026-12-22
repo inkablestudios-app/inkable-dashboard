@@ -10,7 +10,7 @@ const old=globalThis.__pg, neu=globalThis.__pg2;
 const D=await L.bootDashboard(S); const {E,d,$,w}=D; const U=L.ui(D);
 const items=()=>[...d.querySelectorAll('#lineItemsContainer .line-item')];
 const rowsOf=async(db,t,key)=>(await db.query(`SELECT * FROM ${t} ORDER BY ${key}`)).rows;
-const KEYS={clients:'id',projects:'id',job_meta:'project_id',pricing_settings:'id',app_auth:'id',proof_shares:'token',agent_key:'id'};
+const KEYS={clients:'id',projects:'id',job_meta:'project_id',pricing_settings:'id',app_auth:'id',proof_shares:'token',agent_key:'id',notifications:'id',notif_state:'key'};
 const api=async(path,opts)=>{ const r=await S.route('/api/'+path,opts); return {status:r.status,body:await r.json()}; };
 
 startScenario('M1','Before the move: everything stays on the old database','new');
@@ -23,13 +23,14 @@ await old.query(`INSERT INTO app_auth (id,password_hash,password_salt) VALUES (1
 // a job with a big stored PDF (about 1.5 MB)
 await old.query(`UPDATE projects SET exported_pdfs=$1::jsonb WHERE id=$2`,[JSON.stringify({estimate:{savedAt:'x',data:'A'.repeat(1500000)}}),p.id]);
 await old.query(`INSERT INTO agent_key (id,key_hash) VALUES (1,'fingerprint')`);
+await old.query(`INSERT INTO notifications (id,project_id,kind,body,options) VALUES ('n1',$1,'question','Take it?','["Yes"]'::jsonb)`,[p.id]); await old.query(`INSERT INTO notif_state (key,read_at) VALUES ('ag|n1',5)`);
 const tok=(await api('proof-share',{method:'POST',body:JSON.stringify({projectId:p.id})})).body.token;
 await api('proof-public?token='+tok,{method:'POST',body:JSON.stringify({action:'accept-estimate',name:'Pat Client',total:+p.state.form.estimateSummary.total})});
 E("{const s=getPricingData();s.markup=2.7;localStorage.setItem(PRICING_KEY,JSON.stringify(s));}"); E('openSettings()'); await sleep(10); E('saveSettings()'); await sleep(40); E('closeSettings()');
 check((await old.query('SELECT COUNT(*)::int n FROM projects')).rows[0].n===1,'job saved in the old database');
 const newProjects=(await neu.query(`SELECT COUNT(*)::int n FROM projects`)).rows[0].n;
 check(newProjects===0,'new database has the tables but no data yet');
-check((await neu.query('SELECT COUNT(*)::int n FROM inkable_migrations')).rows[0].n===13,'all 13 migrations set up in the new database');
+check((await neu.query('SELECT COUNT(*)::int n FROM inkable_migrations')).rows[0].n===14,'all 14 migrations set up in the new database');
 let st=(await api('db-transfer')).body;
 check(st.configured&&!st.moved&&st.oldCounts.projects===1&&st.oldCounts.proof_shares===1&&st.oldCounts.app_auth===1&&st.newCounts.projects===0,'status: ready to move, counts shown',JSON.stringify(st));
 

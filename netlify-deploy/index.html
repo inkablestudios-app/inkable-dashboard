@@ -444,6 +444,28 @@ body{font-family:'DM Sans',sans-serif;background:var(--black);color:var(--text);
 
 /* ── MODAL (job detail / status change) ── */
 .modal-overlay{position:fixed;inset:0;background:#000000cc;z-index:500;display:none;align-items:center;justify-content:center}
+/* ── NOTIFICATIONS (bell, project rows, job page) ── */
+.nt-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--blue);margin-left:7px;vertical-align:1px}
+.nt-dot.nt-need{background:var(--amber)}
+.nt-panel{background:var(--panel);border:1px solid var(--border);border-radius:8px;margin:-2px 0 8px;padding:4px 14px}
+.nt-card{padding:10px 0;border-bottom:1px solid var(--border);font-size:12px;color:var(--text);line-height:1.5;cursor:default}
+.nt-card:last-child{border-bottom:none}
+.nt-text{display:flex;gap:9px;align-items:flex-start;overflow-wrap:anywhere}
+.nt-sub{font-size:11px;color:#8a8a8a}
+summary.nt-sub{padding:8px 0;cursor:pointer}
+.nt-acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 0 25px}
+.nt-type{display:flex;gap:6px;flex:1 1 200px;max-width:340px}
+.nt-input{flex:1;min-width:0;background:var(--dark);border:1px solid var(--border);border-radius:6px;padding:5px 9px;color:var(--text);font-size:12px;font-family:'DM Sans',sans-serif;outline:none}
+.nt-link{font-size:11px;color:var(--blue);text-decoration:none;white-space:nowrap}
+#notifDropdown .nt-card{padding:10px 12px}
+.nt-head{display:flex;justify-content:space-between;align-items:center;padding:8px 12px 4px;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#8a8a8a}
+.nt-head button,.nt-foot{background:none;border:none;color:var(--blue);font-size:11px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;padding:4px 0}
+.nt-foot{display:block;width:100%;text-align:center;padding:8px}
+.nt-row{display:flex;gap:9px;align-items:flex-start;line-height:1.4}
+.nt-row>div{flex:1;min-width:0}
+.nt-row-top{display:flex;justify-content:space-between;gap:8px;color:var(--text)}
+.nt-row-text{font-size:11.5px;color:#9a9a9a;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal}
+.nt-more{font-size:10.5px;color:var(--amber);font-weight:700}
 .toast-container{position:fixed;top:20px;right:20px;z-index:900;display:flex;flex-direction:column;gap:10px;max-width:340px}
 .toast{
   background:var(--panel);border:1px solid var(--border);border-left:3px solid var(--green);
@@ -539,6 +561,8 @@ body{font-family:'DM Sans',sans-serif;background:var(--black);color:var(--text);
   .topbar-right .btn{padding:7px 10px}
   .btn-label{display:none}
   .btn-label-short{display:inline}
+  .nt-acts .pay-record-btn{min-height:34px}
+  .nt-input{font-size:16px}
   #notifDropdown{position:fixed!important;left:8px!important;right:8px!important;top:56px!important;width:auto!important;max-height:70vh!important}
 
   /* side menu -> bottom tab bar */
@@ -727,11 +751,11 @@ body{font-family:'DM Sans',sans-serif;background:var(--black);color:var(--text);
   </div>
   <div class="topbar-right">
 <div style="position:relative">
-  <button class="btn btn-ghost" id="notifBellBtn" onclick="event.stopPropagation();toggleNotifDropdown()" title="Client responses" style="position:relative">
+  <button class="btn btn-ghost" id="notifBellBtn" onclick="event.stopPropagation();toggleNotifDropdown()" title="Notifications" style="position:relative">
     🔔
     <span id="notifBadge" style="display:none;position:absolute;top:-4px;right:-4px;background:var(--red);color:#fff;font-size:10px;font-weight:700;min-width:16px;height:16px;border-radius:8px;align-items:center;justify-content:center;padding:0 4px">0</span>
   </button>
-  <div id="notifDropdown" style="display:none;position:absolute;right:0;top:100%;margin-top:6px;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:4px;z-index:100;width:280px;max-height:360px;overflow-y:auto;box-shadow:0 4px 16px #00000088"></div>
+  <div id="notifDropdown" style="display:none;position:absolute;right:0;top:100%;margin-top:6px;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:4px;z-index:100;width:320px;max-height:70vh;overflow-y:auto;box-shadow:0 4px 16px #00000088"></div>
 </div>
 <button class="btn btn-ghost" onclick="openSettings()" title="Settings"><span>⚙️<span class="btn-label"> Settings</span></span></button>
 <button class="btn btn-primary" onclick="newEstimate()"><span>＋<span class="btn-label"> New Estimate</span><span class="btn-label-short"> New</span></span></button>
@@ -807,6 +831,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--black);color:var(--text);
         <div class="filter-sep"></div>
         <div class="filter-pills" id="status-filters">
           <button class="filter-pill active" style="background:var(--blue);border-color:var(--blue)" data-status="all" onclick="setStatusFilter('all',this)">All</button>
+          <button class="filter-pill" id="needsFilterPill" data-status="needs" style="display:none" onclick="setStatusFilter('needs',this)">Needs you</button>
           <button class="filter-pill" data-status="send" onclick="setStatusFilter('send',this)">Send Estimate</button>
           <button class="filter-pill" data-status="art" onclick="setStatusFilter('art',this)">Awaiting Artwork</button>
           <button class="filter-pill" data-status="prep" onclick="setStatusFilter('prep',this)">Prepare Proof</button>
@@ -1761,6 +1786,7 @@ function setStatusFilter(status, btn){
   });
   btn.classList.add('active');
   btn.style.background='var(--blue)';btn.style.borderColor='var(--blue)';btn.style.color='#fff';
+  renderNotificationBell();
   renderProjects();
 }
 
@@ -1935,16 +1961,18 @@ function getFilteredSortedProjects(){
   const projects=getProjects();
   const q=(document.getElementById('search-input')?.value||'').toLowerCase().trim();
   const clients=getClients();
+  const needing=currentFilter==='needs'?new Set(notifs.needs.map(n=>n.projectId)):null; // done jobs too: a late payment
 
   let filtered=projects.filter(p=>{
     const meta=getJobMeta(p.id);
-    if(meta.status==='done'&&currentFilter!=='done') return false;
-    if(meta.status==='cancelled'&&currentFilter!=='cancelled') return false;
+    if(needing&&!needing.has(p.id)) return false;
+    if(!needing&&meta.status==='done'&&currentFilter!=='done') return false;
+    if(!needing&&meta.status==='cancelled'&&currentFilter!=='cancelled') return false;
     const matchQ=!q||p.name?.toLowerCase().includes(q)||(p.estNo||'').toLowerCase().includes(q)||
       clients.find(c=>c.id===p.clientId)?.name.toLowerCase().includes(q)||
       (p.state?.form?.billingName||'').toLowerCase().includes(q)||
       jobSearchText(p,meta).includes(q);
-    const matchStatus=currentFilter==='all'||meta.status===currentFilter;
+    const matchStatus=currentFilter==='all'||!!needing||meta.status===currentFilter;
     return matchQ&&matchStatus;
   });
 
@@ -1973,19 +2001,24 @@ function getFilteredSortedProjects(){
   return filtered;
 }
 
-function renderProjects(){
+function renderProjects(){ keepNotifFocus(drawProjects); }
+function drawProjects(){
   const projects=getProjects();
   const el=document.getElementById('projects-list');
   const clients=getClients();
   const filtered=getFilteredSortedProjects();
 
+  // "Needs you" also lists what isn't a project yet (a new email's question).
+  const loose=currentFilter==='needs'?notifs.needs.filter(n=>!n.projectId):[];
+  const looseHtml=loose.length?`<div class="nt-panel" style="margin-top:0">${loose.map(n=>notifCard(n,{who:true})).join('')}</div>`:'';
   if(!filtered.length){
-    el.innerHTML=`<div class="empty-state"><div class="icon">📋</div><h3>No jobs found</h3><p>${(document.getElementById('search-input')?.value||'').trim()||currentFilter!=='all'?'Try adjusting your filters.':'Create a new estimate to get started.'}</p></div>`;
+    el.innerHTML=looseHtml||`<div class="empty-state"><div class="icon">📋</div><h3>No jobs found</h3><p>${(document.getElementById('search-input')?.value||'').trim()||currentFilter!=='all'?'Try adjusting your filters.':'Create a new estimate to get started.'}</p></div>`;
     updateStats(projects);
+    if(jobPageVisible())renderJobPage();
     return;
   }
 
-  el.innerHTML=filtered.map(p=>{
+  el.innerHTML=looseHtml+filtered.map(p=>{
     const meta=getJobMeta(p.id);
     const cl=clients.find(c=>c.id===p.clientId);
     const clientName=cl?cl.name:(p.state?.form?.billingName||'—');
@@ -1995,7 +2028,7 @@ function renderProjects(){
     const docType=p.docType||'estimate';
 
     return `<div class="job-row" onclick="openJobPage('${p.id}')">
-      <div class="job-client" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${clientName}">${clientName}${jobDescOf(p)?`<div style="font-size:11px;font-weight:400;color:var(--muted);overflow:hidden;text-overflow:ellipsis">${escapeHtml(jobDescOf(p))}</div>`:''}</div>
+      <div class="job-client" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${clientName}">${clientName}${projectNotifDot(p.id)}${jobDescOf(p)?`<div style="font-size:11px;font-weight:400;color:var(--muted);overflow:hidden;text-overflow:ellipsis">${escapeHtml(jobDescOf(p))}</div>`:''}</div>
       <div class="job-number" style="font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis">${p.estNo||'—'}</div>
       <div onclick="event.stopPropagation()">
         <select class="status-badge ${STATUS_CLASS[meta.status]||'s-send'}" onchange="quickStatusChange('${p.id}',this)" style="width:100%">
@@ -2049,7 +2082,7 @@ function quickStatusChange(id, sel){
   // back to "Send Estimate"), it would otherwise just vanish from the
   // list with no explanation. Snap back to "All" so the move is visible
   // and obviously succeeded, instead of looking like the job got lost.
-  if(currentFilter!=='all'&&currentFilter!==sel.value){
+  if(currentFilter!=='all'&&currentFilter!=='needs'&&currentFilter!==sel.value){
     const allBtn=document.querySelector('.filter-pill[data-status="all"]');
     if(allBtn){ setStatusFilter('all',allBtn); return; }
   }
@@ -2847,6 +2880,9 @@ function openJobPage(id){
   const from=document.querySelector('.tab-content.active')?.id?.replace(/^tab-/,'');
   if(from&&from!=='job-page')jobPageReturn=from;
   jobPageId=id;
+  const fresh=newsForProject(id);
+  jobPageNews=new Set(fresh.map(n=>n.key));
+  markNewsRead(fresh);
   document.querySelectorAll('.tab-content').forEach(el=>el.classList.remove('active'));
   document.getElementById('tab-job-page').classList.add('active');
   document.querySelectorAll('.nav-item').forEach(el=>el.classList.toggle('active',!!el.getAttribute('onclick')?.includes("'projects'")));
@@ -2862,7 +2898,8 @@ function closeJobPage(){
 // Sizes are saved at full precision (e.g. 20.833333333333332 ft): show at most 3 decimals.
 function jpDim(v,ft){ const n=+(parseFloat(v)||0).toFixed(3); return ft?(n+' ft'):(n+'"'); }
 function jpSqft(w,wFt,h,hFt){ const a=nonNeg(w)*(wFt?12:1), b=nonNeg(h)*(hFt?12:1); return a*b/144; }
-function renderJobPage(){
+function renderJobPage(){ keepNotifFocus(drawJobPage); }
+function drawJobPage(){
   const el=document.getElementById('job-page');
   const p=getProjects().find(x=>x.id===jobPageId);
   if(!el)return;
@@ -2974,6 +3011,7 @@ function renderJobPage(){
       <button class="pay-record-btn" onclick="openExpenseListModal('${pid}')">💸 Expenses</button>
       <button class="pay-record-btn" onclick="copyJobToNewEstimate('${pid}')">⧉ Copy as new</button>
     </div>
+    ${jobPageNotifs(id)}
     <div class="cp-stats">
       <div class="cp-stat"><b>${fmt(total)}</b><span>Total</span></div>
       <div class="cp-stat"><b style="color:var(--green)">${fmt(paid)}</b><span>Paid</span></div>
@@ -3966,7 +4004,7 @@ function saveJobMeta(){
   // Same reasoning as quickStatusChange: don't let a status change make the
   // job silently vanish because it no longer matches the filter you're
   // currently viewing.
-  if(currentFilter!=='all'&&currentFilter!==newStatus){
+  if(currentFilter!=='all'&&currentFilter!=='needs'&&currentFilter!==newStatus){
     const allBtn=document.querySelector('.filter-pill[data-status="all"]');
     if(allBtn){ setStatusFilter('all',allBtn); return; }
   }
@@ -4335,6 +4373,11 @@ function combineChanges(path,older,newer){
     if(!newer.patch)return newer;
     return older.patch?{patch:{...older.patch,...newer.patch}}:{...older,...newer.patch};
   }
+  if(base==='/notifications'){
+    const states={...older.states};
+    Object.entries(newer.states||{}).forEach(([k,s])=>{ states[k]={...states[k],...s}; });
+    return {states};
+  }
   if(base==='/projects'&&!newer.state&&older.state){
     // A stored-PDF update folded into an estimate save still waiting to go.
     return {...older,exportedPdfs:{...(older.exportedPdfs||{}),...(newer.exportedPdfs||{})}};
@@ -4531,6 +4574,8 @@ function applyChangeLocally(local,e){
     local.meta[projectId]=applyJobMetaChange(local.meta[projectId],change);
   }else if(base==='/pricing'){
     local.pricing=b.patch?{...local.pricing,...b.patch}:{...b};
+  }else if(base==='/notifications'){
+    Object.entries(b.states||{}).forEach(([k,s])=>{ local.notifStates[k]={...local.notifStates[k],...s}; });
   }
 }
 
@@ -4559,13 +4604,12 @@ async function pullFromServerOnLoad(){
     if(res.status===401){ onAuthExpired(); return; }
     if(!res.ok)throw new Error('Server returned '+res.status);
     const data=await res.json();
-    const oldMeta=getMeta();
     // The server's copy plus this device's own changes it may not include
     // yet: ones still waiting to be sent, ones on their way, and ones that
     // landed after this sync started. (Before, an edit made during a sync
     // vanished from the screen, and the next edit made the loss permanent.)
     recentPushes=recentPushes.filter(r=>Date.now()-r.doneAt<120000);
-    const local={clients:data.clients||[],projects:data.projects||[],meta:data.jobMeta||{},pricing:data.pricing||{}};
+    const local={clients:data.clients||[],projects:data.projects||[],meta:data.jobMeta||{},pricing:data.pricing||{},notifStates:data.notifStates||{}};
     [...Object.values(readOutbox()),...pushesInFlight.values(),...recentPushes.filter(r=>r.doneAt>=pullStart-2000)]
       .sort((a,b)=>a.stamp-b.stamp).forEach(e=>applyChangeLocally(local,e));
     // Each part saved on its own, so a full browser storage can't leave this
@@ -4576,6 +4620,8 @@ async function pullFromServerOnLoad(){
     if(Object.keys(local.pricing).length)put(PRICING_KEY,local.pricing);
     // Before the lists are drawn, so a newly accepted estimate shows at once.
     put(ACCEPT_KEY,data.estimateAcceptances||{});
+    put(NOTIF_KEY,{proofs:data.proofResponses||{},agent:data.agentNotifications||[],states:local.notifStates});
+    buildNotifs();
     if(failed.length&&!storageFullWarned){
       storageFullWarned=true;
       showToast('⚠️','This device\'s storage is full','Some of the latest data couldn\'t be saved on this device, so parts of the Dashboard may be out of date here. Your changes still go to the server. Clearing old site data in this browser fixes it.',{color:'var(--red)',duration:20000});
@@ -4585,213 +4631,75 @@ async function pullFromServerOnLoad(){
     if(typeof renderSales==='function')renderSales();
     if(typeof renderClients==='function')renderClients();
     if(typeof renderReports==='function')renderReports();
-    checkForNewClientResponses(data.proofResponses||{});
-    checkForNewCardPayments(oldMeta,data.jobMeta||{});
-    checkForNewAcceptances(data.estimateAcceptances||{});
     refreshReminders();
+    announceNotifs();
   }catch(err){
     console.warn('Cloud sync failed — using whatever is already on this device:',err);
     updateSyncIndicator(false);
   }
 }
 
-// ── Client-response notifications — a client approving or requesting
-// changes happens on a page this device never touched, so there's no
-// other way to find out except checking what the server has on next
-// sync. "Acknowledged" tracks the LATEST response timestamp per job
-// that's already been seen, so re-opening the same response twice
-// doesn't notify twice, but a NEW response on a job you'd already
-// cleared still correctly notifies again.
-const PROOF_ACK_KEY='inkable_proof_response_ack';
-function getAcknowledgedResponses(){
-  try{ return JSON.parse(localStorage.getItem(PROOF_ACK_KEY)||'{}'); }catch(e){ return {}; }
-}
-function acknowledgeResponse(projectId,responseAt){
-  const ack=getAcknowledgedResponses();
-  ack[projectId]=responseAt;
-  localStorage.setItem(PROOF_ACK_KEY,JSON.stringify(ack));
-}
-let newClientResponses=[];
-let activeReminders=[];
-// Which answers this device has already announced with a pop-up.
-const PROOF_ALERTED_KEY='inkable_proof_response_alerted';
-function checkForNewClientResponses(proofResponses){
-  let ack=getAcknowledgedResponses();
-  let alerted=readJSONKey(PROOF_ALERTED_KEY,null);
-  if(!alerted){
-    // First sync on this device (new phone, cleared browser): answers that
-    // already exist count as seen, so old ones don't flood the bell. A device
-    // that already had a bell keeps its unread ones, just without pop-ups.
-    const freshDevice=localStorage.getItem(PROOF_ACK_KEY)===null;
-    alerted={};
-    Object.entries(proofResponses).forEach(([pid,r])=>{ if(r.responseAt){ alerted[pid]=r.responseAt; if(freshDevice)ack[pid]=r.responseAt; } });
-    try{ if(freshDevice)localStorage.setItem(PROOF_ACK_KEY,JSON.stringify(ack)); }catch(e){}
-  }
-  const projects=getProjects();
-  const clients=getClients();
-  newClientResponses=Object.entries(proofResponses)
-    .filter(([projectId,r])=>r.responseAt&&ack[projectId]!==r.responseAt)
-    .map(([projectId,r])=>{
-      const p=projects.find(pr=>pr.id===projectId);
-      const cl=p?clients.find(c=>c.id===p.clientId):null;
-      return{
-        projectId,response:r.response,responseNote:r.responseNote,responseAt:r.responseAt,
-        clientName:cl?cl.name:'',estNo:p?.estNo||'',jobName:p?.name||'',
-      };
-    })
-    .sort((a,b)=>new Date(b.responseAt)-new Date(a.responseAt));
-  // A pop-up for each answer this device hasn't announced yet (once each).
-  newClientResponses.forEach(n=>{
-    if(alerted[n.projectId]===n.responseAt)return;
-    alerted[n.projectId]=n.responseAt;
-    const approved=n.response==='approved';
-    const who=n.clientName||n.jobName||'A client';
-    const note=n.responseNote?`: "${n.responseNote.length>140?n.responseNote.slice(0,140)+'…':n.responseNote}"`:'';
-    showToast(approved?'✅':'✎',approved?'Proof approved':'Changes requested',
-      escapeHtml(`${who}${n.estNo?' ('+n.estNo+')':''}${note}`),
-      {color:approved?'var(--green)':'var(--amber)',duration:10000,onClick:()=>openNotifResponse(n.projectId,n.responseAt)});
-  });
-  try{ localStorage.setItem(PROOF_ALERTED_KEY,JSON.stringify(alerted)); }catch(e){}
-  renderNotificationBell();
-}
-
-// ── Card payment alerts — Stripe payments are recorded by the server, so
-// this device only learns about them on a sync. Each one gets a toast once
-// (per device) and stays in the bell until clicked. The very first run
-// just remembers what already exists, so turning this on doesn't alert
-// on every old payment.
-const CARD_SEEN_KEY='inkable_card_payments_seen';
-const CARD_UNREAD_KEY='inkable_card_payments_unread';
+// ── Notifications ─────────────────────────────────────────────────────
+// One list, the same on every device. "needs" = waiting on the owner (agent
+// questions, changes a client asked for, reminders): each stays until it's
+// answered, handled or snoozed. "news" = something happened (paid, signed,
+// approved): reading it clears the count and it stays in the history.
+// Everything except the agent's own messages is worked out from the jobs;
+// only what the owner did with each one (by key) is saved, on the server.
+// The bell shows a short version; each project shows its own.
+const NOTIF_KEY='inkable_notifications', NOTIF_ALERTED_KEY='inkable_notif_alerted';
+const NEWS_UNREAD_DAYS=14, NEWS_HISTORY_DAYS=60, SNOOZE_DAYS=3;
 function readJSONKey(key,fallback){
   try{ const v=localStorage.getItem(key); return v?JSON.parse(v):fallback; }catch(e){ return fallback; }
 }
-let newCardPayments=readJSONKey(CARD_UNREAD_KEY,[]);
-function checkForNewCardPayments(oldMeta,newMeta){
-  const all=[];
-  Object.keys(newMeta).forEach(pid=>{
-    (newMeta[pid].payments||[]).forEach(pm=>{ if(pm&&pm.stripeSessionId)all.push({...pm,projectId:pid}); });
-  });
-  const firstRun=localStorage.getItem(CARD_SEEN_KEY)===null;
-  const seen=new Set(readJSONKey(CARD_SEEN_KEY,[]));
-  const fresh=firstRun?[]:all.filter(pm=>!seen.has(pm.stripeSessionId));
-  all.forEach(pm=>seen.add(pm.stripeSessionId));
-  try{ localStorage.setItem(CARD_SEEN_KEY,JSON.stringify([...seen])); }catch(e){}
-  if(!fresh.length)return;
-
-  const projects=getProjects(), clients=getClients();
-  fresh.forEach(pm=>{
-    const proj=projects.find(p=>p.id===pm.projectId);
-    const cl=proj?clients.find(c=>c.id===proj.clientId):null;
-    const who=cl?cl.name:(proj?.estNo||'A client');
-    newCardPayments.unshift({projectId:pm.projectId,amount:pm.amount,method:pm.method,date:pm.date,
-      stripeSessionId:pm.stripeSessionId,who,estNo:proj?.estNo||''});
-    showToast('💳',`${fmt(pm.amount)} card payment`,`${who}${proj?.estNo?' ('+proj.estNo+')':''} — ${pm.method||'Card (Stripe)'}`,
-      {color:'var(--blue)',duration:10000,onClick:()=>openNotifCardPayment(pm.stripeSessionId)});
-
-    // Same "50% paid" signal as a payment typed in by hand.
-    if(proj){
-      const total=getProjectAmount(proj);
-      const paidAfter=getAmountPaid(pm.projectId);
-      const paidBefore=paidAfter-fresh.filter(f=>f.projectId===pm.projectId).reduce((t,f)=>t+(parseFloat(f.amount)||0),0);
-      const depPct=getJobDepositPct(proj), dep=depPct/100;
-      if(total>0&&paidBefore<total*dep-0.005&&paidAfter>=total*dep-0.005&&fresh.find(f=>f.projectId===pm.projectId)===pm){
-        showToast('💰','Deposit paid — ready to start the proof',`${who} (${proj.estNo||''}) has paid the ${depPct}% deposit.`,{color:'var(--amber)',duration:9000});
-      }
-    }
-  });
-  try{ localStorage.setItem(CARD_UNREAD_KEY,JSON.stringify(newCardPayments)); }catch(e){}
-  renderNotificationBell();
-  if(typeof renderSales==='function')renderSales();
-}
-// New estimate acceptances → toast + bell (once per device, like payments).
-const ACCEPT_SEEN_KEY='inkable_acceptances_seen';
-let newAcceptances=readJSONKey('inkable_acceptances_unread',[]);
-function checkForNewAcceptances(all){
-  const firstRun=localStorage.getItem(ACCEPT_SEEN_KEY)===null;
-  const seen=new Set(readJSONKey(ACCEPT_SEEN_KEY,[]));
-  const projects=getProjects(), clients=getClients();
-  Object.entries(all).forEach(([pid,a])=>{
-    const key=pid+'|'+a.at;
-    if(seen.has(key))return;
-    seen.add(key);
-    if(firstRun)return;
-    const proj=projects.find(p=>p.id===pid);
-    const cl=proj?clients.find(c=>c.id===proj.clientId):null;
-    const who=cl?cl.name:(a.name||'A client');
-    newAcceptances.unshift({projectId:pid,key,who,name:a.name,estNo:proj?.estNo||'',at:a.at,total:a.total});
-    showToast('✍️','Estimate accepted',`${escapeHtml(who)}${proj?.estNo?' ('+escapeHtml(proj.estNo)+')':''} accepted ${fmt(Number(a.total))}, signed "${escapeHtml(a.name)}".`,
-      {color:'var(--green)',duration:10000,onClick:()=>openNotifAcceptance(key)});
-  });
-  try{ localStorage.setItem(ACCEPT_SEEN_KEY,JSON.stringify([...seen])); localStorage.setItem('inkable_acceptances_unread',JSON.stringify(newAcceptances)); }catch(e){}
-  renderNotificationBell();
-}
-function openNotifAcceptance(key){
-  const item=newAcceptances.find(n=>n.key===key);
-  newAcceptances=newAcceptances.filter(n=>n.key!==key);
-  try{ localStorage.setItem('inkable_acceptances_unread',JSON.stringify(newAcceptances)); }catch(e){}
-  renderNotificationBell();
-  const dd=document.getElementById('notifDropdown'); if(dd)dd.style.display='none';
-  if(item&&getProjects().find(p=>p.id===item.projectId)){ switchTab('projects'); openJobModal(item.projectId); }
-}
-function openNotifCardPayment(sessionId){
-  const item=newCardPayments.find(n=>n.stripeSessionId===sessionId);
-  newCardPayments=newCardPayments.filter(n=>n.stripeSessionId!==sessionId);
-  try{ localStorage.setItem(CARD_UNREAD_KEY,JSON.stringify(newCardPayments)); }catch(e){}
-  renderNotificationBell();
-  const dd=document.getElementById('notifDropdown');
-  if(dd)dd.style.display='none';
-  if(item&&getProjects().find(p=>p.id===item.projectId)){
-    switchTab('projects');
-    openJobModal(item.projectId);
-  }
-}
+function getNotifData(){ return {proofs:{},agent:[],states:{},...readJSONKey(NOTIF_KEY,{})}; }
+function escAttr(s){ return escapeHtml(s).replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+let notifs={needs:[],news:[],history:[]};
+let notifSignature='';
 
 // Stale estimates and overdue balances are ongoing STATES, not one-time
-// events like a client response — there's nothing to "acknowledge." A job
-// shows up here for as long as it actually still matches, and clears
-// itself the moment its status moves or its balance is paid, recomputed
-// fresh every time this runs rather than tracked against a dismiss list.
-const EARLY_STATUSES=['send','art','prep','proof','awaiting'];
+// events: a job is here for as long as it actually still matches, and clears
+// itself the moment its status moves or its balance is paid.
+// Quote, artwork and proof wait on the client (the workflow's 3 days, counted
+// from the last status change); a job tagged On Hold is left alone.
 function computeReminders(){
-  const{staleEstimateDays,overdueBalanceDays,backupReminderDays}=getReminderSettings();
+  const{overdueBalanceDays,backupReminderDays}=getReminderSettings();
+  const quoteWait=Math.floor(Number(setting('quoteWaitDays'))||0), balanceWait=Math.floor(Number(setting('balanceWaitDays'))||0), proofWait=Math.floor(Number(setting('proofWaitDays'))||0);
   const now=new Date();
   const projects=getProjects();
   const clients=getClients();
   const reminders=[];
+  const nDays=n=>n+' day'+(n===1?'':'s');
 
   // Backup nudge — only once there's something worth backing up.
   if(projects.length){
     const last=getPricingData().lastBackupAt;
     const days=last?Math.floor((now-last)/86400000):null;
     if(days===null||days>=backupReminderDays){
-      reminders.push({type:'backup',projectId:'__backup',estNo:'Settings → Data',
-        message:days===null?'You haven\'t downloaded a backup yet':`Last backup was ${days} days ago — time for a new one`});
+      const message=days===null?'You haven\'t downloaded a backup yet':`Last backup was ${days} days ago — time for a new one`;
+      reminders.push({type:'backup',key:'backup',projectId:'__backup',estNo:'Settings → Data',message,short:message});
     }
   }
 
   projects.forEach(p=>{
-    if(getJobMeta(p.id).excluded)return; // consistent with exclusion everywhere else
     const meta=getJobMeta(p.id);
+    if(meta.excluded)return; // consistent with exclusion everywhere else
     const savedDate=new Date(p.savedAt);
     if(isNaN(savedDate))return;
-    const daysOld=Math.floor((now-savedDate)/(1000*60*60*24));
+    const daysOld=Math.floor((now-savedDate)/86400000);
     const cl=clients.find(c=>c.id===p.clientId);
     const who=cl?cl.name:(p.estNo||p.name||'This job');
+    const held=(meta.tags||[]).includes('hold');
+    const add=(type,key,at,short,message)=>reminders.push({type,key,at,short,message,projectId:p.id,estNo:p.estNo});
 
-    // Settings → Reminders: a proof waiting on the client N days (counted from
-    // when it went to "Awaiting Proof Approval"; replaces the general one below).
-    const proofWait=Math.floor(Number(setting('proofWaitDays'))||0);
-    const proofDays=meta.status==='awaiting'&&Number(meta.statusAt)>0?Math.floor((now-Number(meta.statusAt))/86400000):-1;
-    if(proofWait>0&&proofDays>=proofWait){
-      reminders.push({
-        type:'proof',projectId:p.id,estNo:p.estNo,
-        message:`${who}'s proof has waited ${proofDays} day${proofDays===1?'':'s'} for an answer`,
-      });
-    }else if(EARLY_STATUSES.includes(meta.status)&&daysOld>=staleEstimateDays){
-      reminders.push({
-        type:'stale',projectId:p.id,estNo:p.estNo,
-        message:`${who} has been sitting in "${STATUS_LABELS[meta.status]||meta.status}" for ${daysOld} days`,
-      });
+    const since=Math.max(Number(meta.statusAt)||0,savedDate.getTime()), waited=Math.floor((now-since)/86400000);
+    if(!held&&meta.status==='awaiting'&&proofWait>0){
+      const d=Number(meta.statusAt)>0?Math.floor((now-Number(meta.statusAt))/86400000):-1;
+      if(d>=proofWait)add('proof','proofwait|'+p.id+'|'+meta.statusAt,Number(meta.statusAt),`No answer on the proof for ${nDays(d)}`,`${who}'s proof has waited ${nDays(d)} for an answer`);
+    }else if(!held&&['send','art'].includes(meta.status)&&quoteWait>0&&waited>=quoteWait){
+      const art=meta.status==='art';
+      add(art?'art':'stale',(art?'artwait|':'quote|')+p.id+'|'+since,since,art?`No artwork for ${nDays(waited)}`:`No answer on the quote for ${nDays(waited)}`,
+        art?`${who} hasn't sent the artwork for ${nDays(waited)}`:`${who}'s quote has waited ${nDays(waited)} for an answer`);
     }
 
     // Settings → Reminders: an install coming up within N days (today included).
@@ -4800,112 +4708,259 @@ function computeReminders(){
       const until=Math.round((inst-new Date(now.getFullYear(),now.getMonth(),now.getDate()))/86400000);
       if(until>=0&&until<=instAhead){
         const at=meta.installTime?' at '+new Date(meta.installDate+'T'+meta.installTime+':00').toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'';
-        reminders.push({
-          type:'install',projectId:p.id,estNo:p.estNo,
-          message:`${who}: install ${until===0?'today':until===1?'tomorrow':'in '+until+' days'} (${inst.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}${at})`,
-        });
+        const text=`install ${until===0?'today':until===1?'tomorrow':'in '+until+' days'} (${inst.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}${at})`;
+        add('install','install|'+p.id+'|'+meta.installDate,inst.getTime(),'I'+text.slice(1),`${who}: ${text}`);
       }
     }
 
-    const total=getProjectAmount(p);
-    const balance=Math.max(0,total-getAmountPaid(p.id));
+    // The balance is due once the job is made: before that, nothing is late.
     // On net terms (Net 15/30…): only once the finished job's invoice is past due.
-    let t={days:0}, late=false;
-    if(balance>0.005){
-      let pt=''; try{ pt=JSON.parse(p.state?.form?.pricerData||'{}').payTerms||''; }catch(e){}
-      t=invoiceTermsFor(p.id,pt,meta);
-      late=t.days>0?meta.status==='done'&&now>=new Date(t.due.getFullYear(),t.due.getMonth(),t.due.getDate()+1):daysOld>=overdueBalanceDays;
-    }
-    if(late&&isJobCommitted(p.id)){
-      reminders.push({
-        type:'overdue',projectId:p.id,estNo:p.estNo,
-        message:t.days>0?`${who} has a ${fmt(balance)} balance past due since ${t.dueStr} (${t.label})`:`${who} has a ${fmt(balance)} balance outstanding, ${daysOld} days old`,
-      });
-    }
+    if(!['prod','done'].includes(meta.status)||!isJobCommitted(p.id))return;
+    const balance=Math.max(0,getProjectAmount(p)-getAmountPaid(p.id));
+    if(balance<=0.005)return;
+    let pt=''; try{ pt=JSON.parse(p.state?.form?.pricerData||'{}').payTerms||''; }catch(e){}
+    const t=invoiceTermsFor(p.id,pt,meta), done=meta.status==='done';
+    const late=t.days>0?done&&now>=new Date(t.due.getFullYear(),t.due.getMonth(),t.due.getDate()+1)
+      :done?(balanceWait>0&&waited>=balanceWait)||daysOld>=overdueBalanceDays:daysOld>=overdueBalanceDays;
+    if(!late)return;
+    const doneFor=done&&Number(meta.statusAt)>0?`, done ${waited<1?'today':nDays(waited)+' ago'}`:`, ${daysOld} days old`;
+    add('overdue','late|'+p.id+'|'+meta.status,since,t.days>0?`${fmt(balance)} past due since ${t.dueStr}`:`${fmt(balance)} still owed${doneFor}`,
+      t.days>0?`${who} has a ${fmt(balance)} balance past due since ${t.dueStr} (${t.label})`:`${who} has a ${fmt(balance)} balance outstanding${doneFor}`);
   });
   return reminders;
 }
+
+const NOTIF_LOOK={question:['❓',0],changes:['✎',1],todo:['📌',2],overdue:['💵',3],install:['🛠️',4],proof:['🖼️',5],stale:['⏳',6],art:['🎨',7],backup:['💾',9]};
+function buildNotifs(){
+  const {proofs,agent,states}=getNotifData();
+  const projects=getProjects(), byId=new Map(projects.map(p=>[p.id,p])), clients=new Map(getClients().map(c=>[c.id,c])), meta=getMeta();
+  const now=Date.now(), needs=[], news=[], history=[];
+  const whoOf=p=>{ const cl=p&&clients.get(p.clientId); return cl?cl.name:(p?.state?.form?.billingName||p?.estNo||p?.name||''); };
+  const item=(key,type,p,at,text,more)=>({key,type,projectId:p?p.id:'',estNo:p?.estNo||'',who:whoOf(p),at:Number(at)||0,text,...more});
+  const addNeed=n=>{ const s=states[n.key]||{}; if(!s.doneAt&&!(s.snoozeUntil>now))needs.push(n); };
+  const addNews=n=>{
+    if(now-n.at>NEWS_HISTORY_DAYS*864e5)return;
+    if(states[n.key]?.readAt||now-n.at>NEWS_UNREAD_DAYS*864e5)history.push(n);else news.push(n);
+  };
+
+  // From the AI agent
+  agent.forEach(a=>{
+    const p=byId.get(a.projectId), key='ag|'+a.id, answer=states[key]?.answer||a.answer;
+    const n=item(key,a.kind,p,a.at,a.body,{options:a.options||[],link:a.link||'',answer,agentSeen:a.agentSeen,agent:true});
+    n.who=n.who||a.client||'';
+    if(a.kind==='news'){ n.icon='📥'; addNews(n); }
+    else if(answer||states[key]?.doneAt){ if(now-n.at<=NEWS_HISTORY_DAYS*864e5)history.push(n); }
+    else addNeed(n);
+  });
+  // Clients: proof answers, signatures, card payments
+  Object.entries(proofs).forEach(([pid,r])=>{
+    const p=byId.get(pid); if(!p||!r.responseAt)return;
+    const at=new Date(r.responseAt).getTime();
+    if(r.response==='approved')addNews(item('proof|'+pid+'|'+r.responseAt,'approved',p,at,'Approved the proof',{icon:'✅'}));
+    else if(['revision','awaiting'].includes(meta[pid]?.status))addNeed(item('proof|'+pid+'|'+r.responseAt,'changes',p,at,'Asked for changes'+(r.responseNote?`: "${r.responseNote}"`:' on the proof')));
+  });
+  let accepted=readJSONKey(ACCEPT_KEY,{})||{};
+  Object.entries(accepted).forEach(([pid,a])=>{
+    const p=byId.get(pid); if(!p)return;
+    addNews(item('accept|'+pid+'|'+a.at,'accept',p,new Date(a.at).getTime(),`Accepted the estimate (${fmt(Number(a.total))}), signed "${a.name||''}"`,{icon:'✍️'}));
+  });
+  projects.forEach(p=>{
+    let sum=0;
+    (meta[p.id]?.payments||[]).forEach(pm=>{
+      const before=sum; sum+=parseFloat(pm?.amount)||0;
+      if(!pm||!pm.stripeSessionId)return;
+      // Payment ids carry the moment they were made; the date alone is the fallback.
+      const t=Number(/^pmt_(\d{13})_/.exec(pm.id||'')?.[1])||new Date(pm.date).getTime();
+      if(!(now-t<=NEWS_HISTORY_DAYS*864e5))return;
+      const total=getProjectAmount(p), dep=total*getJobDepositPct(p)/100;
+      const what=total>0&&sum>=total-0.005?' (paid in full)':dep>0&&before<dep-0.005&&sum>=dep-0.005?' (deposit is in)':'';
+      addNews(item('pay|'+pm.stripeSessionId,'pay',p,t,`Paid ${fmt(pm.amount)} by card${what}`,{icon:'💳'}));
+    });
+  });
+  computeReminders().forEach(r=>{
+    const p=byId.get(r.projectId);
+    addNeed(item(r.key,r.type,p,r.at||0,r.short,p?{}:{who:'Backup',estNo:r.estNo}));
+  });
+  needs.forEach(n=>{ n.icon=NOTIF_LOOK[n.type]?.[0]||'•'; n.rank=NOTIF_LOOK[n.type]?.[1]??8; });
+  history.forEach(n=>{ n.icon=n.icon||NOTIF_LOOK[n.type]?.[0]||'•'; });
+  needs.sort((a,b)=>a.rank-b.rank||a.at-b.at);
+  news.sort((a,b)=>b.at-a.at); history.sort((a,b)=>b.at-a.at);
+  notifs={needs,news,history};
+  return notifs;
+}
+// Called after anything that can change the list. Redraws the projects only
+// when the list really changed.
 function refreshReminders(){
-  activeReminders=computeReminders();
+  buildNotifs();
   renderNotificationBell();
+  const sig=JSON.stringify([notifs.needs,notifs.news]);
+  if(sig===notifSignature)return;
+  notifSignature=sig;
+  if(document.getElementById('tab-projects')?.classList.contains('active')||jobPageVisible())renderProjects();
+}
+// What the owner did, shown at once here and sent to the server.
+function saveNotifStates(states){
+  const d=getNotifData();
+  Object.entries(states).forEach(([k,s])=>{ d.states[k]={...d.states[k],...s}; });
+  try{ localStorage.setItem(NOTIF_KEY,JSON.stringify(d)); }catch(e){}
+  cloudPush('/notifications','POST',{states});
+  refreshReminders();
+}
+function markNewsRead(list){
+  if(list.length)saveNotifStates(Object.fromEntries(list.map(n=>[n.key,{readAt:Date.now()}])));
+}
+// One pop-up per sync at most, however much came in, and once per device.
+function announceNotifs(){
+  const all=[...notifs.needs.filter(n=>n.agent||n.type==='changes'),...notifs.news];
+  const alerted=readJSONKey(NOTIF_ALERTED_KEY,null), seen=new Set(alerted||[]);
+  const fresh=alerted?all.filter(n=>!seen.has(n.key)):[]; // first time on this device: nothing pops up
+  try{ localStorage.setItem(NOTIF_ALERTED_KEY,JSON.stringify([...new Set([...all.map(n=>n.key),...seen])].slice(0,500))); }catch(e){}
+  if(!fresh.length)return;
+  const one=fresh[0], color=fresh.some(n=>n.rank!=null)?'var(--amber)':'var(--green)';
+  if(fresh.length===1)showToast(one.icon,escapeHtml(one.who||'New notification'),escapeHtml(one.text.length>140?one.text.slice(0,140)+'…':one.text),{color,duration:10000,onClick:()=>openNotif(one.key)});
+  else showToast('🔔',fresh.length+' new notifications','Open the bell to see them.',{color,duration:10000,onClick:()=>{ const dd=document.getElementById('notifDropdown'); if(dd&&dd.style.display!=='block')setTimeout(toggleNotifDropdown,0); }});
 }
 
+// ── Drawing them ──
+let notifView='short';         // the bell: 'short' or 'history'
+let notifOpenKey='';           // the item opened inside the bell (one with no project)
+let jobPageNews=new Set();     // news that was new when this job was opened: read, but still shown on top
+let notifEditing='';           // an answered question being changed
+const notifDrafts={};          // answers being typed
+function notifTime(at){
+  if(!at)return '';
+  const d=new Date(at), same=d.toDateString()===new Date().toDateString();
+  return d.toLocaleString('en-US',same?{hour:'numeric',minute:'2-digit'}:{month:'short',day:'numeric'});
+}
+function findNotif(key){ return [...notifs.needs,...notifs.news,...notifs.history].find(n=>n.key===key); }
+// The full item, with its buttons (project list, job page, opened bell row).
+function notifCard(n,opts){
+  opts=opts||{};
+  const editing=notifEditing===n.key, need=notifs.needs.includes(n)||editing, unread=notifs.news.includes(n);
+  const btn=(act,label,extra)=>`<button class="pay-record-btn" onclick="event.stopPropagation();notifAct(this,'${act}')"${extra||''}>${label}</button>`;
+  let acts='';
+  if(need&&n.type==='question')acts=(n.options||[]).map((o,i)=>btn('option',escapeHtml(o),` data-i="${i}"`)).join('')
+    +`<span class="nt-type"><input class="nt-input" maxlength="2000" placeholder="${(n.options||[]).length?'Or type an answer':'Type your answer'}" value="${escAttr(notifDrafts[n.key]||'')}" oninput="notifDrafts[this.closest('[data-nkey]').dataset.nkey]=this.value" onkeydown="if(event.key==='Enter'){event.preventDefault();notifAct(this,'send')}"/>${btn('send','Send')}</span>`;
+  if(need&&n.type==='todo')acts=btn('done','✓ Done');
+  if(need&&n.type==='backup')acts=btn('backup','Open Settings');
+  if(need&&!editing)acts+=btn('snooze',`Remind me in ${SNOOZE_DAYS} days`,' style="color:var(--muted)"');
+  if(unread)acts=btn('read','✓ Got it');
+  if(n.link)acts+=`<a class="nt-link" href="${escAttr(n.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Open email ↗</a>`;
+  const answered=n.answer&&!editing?`<div class="nt-sub">You answered: "${escapeHtml(n.answer)}" · ${n.agentSeen?'the agent has read it':'the agent reads it on its next run'}${n.agentSeen?'':' '+btn('change','Change')}</div>`:'';
+  return `<div class="nt-card${need?' nt-need':unread?' nt-new':''}" data-nkey="${escAttr(n.key)}" onclick="event.stopPropagation()">
+    <div class="nt-text"><span>${n.icon}</span><div style="min-width:0">${opts.who&&n.who?`<b>${escapeHtml(n.who)}</b>${n.estNo?` <span class="nt-sub">${escapeHtml(n.estNo)}</span>`:''}<br>`:''}${escapeHtml(n.text)}${n.type==='install'||!n.at?'':` <span class="nt-sub">· ${notifTime(n.at)}</span>`}${answered}</div></div>
+    ${acts?`<div class="nt-acts">${acts}</div>`:''}
+  </div>`;
+}
+function notifAct(el,act){
+  const key=el.closest('[data-nkey]')?.dataset.nkey, n=findNotif(key), now=Date.now();
+  if(!n)return;
+  if(act==='backup'){ openNotifBackup(); return; }
+  if(act==='change'){ notifEditing=key; notifDrafts[key]=n.answer; renderProjects(); renderNotificationBell(); return; }
+  if(act==='option'||act==='send'){
+    const answer=(act==='option'?n.options[Number(el.dataset.i)]:notifDrafts[key]||'').trim();
+    if(!answer)return;
+    delete notifDrafts[key]; if(notifEditing===key){ notifEditing=''; notifSignature=''; }
+    saveNotifStates({[key]:{answer}});
+    showToast('✅','Answer saved','The agent reads it on its next run. To change it, open the bell and tap History.',{duration:5000});
+  }
+  else if(act==='snooze')saveNotifStates({[key]:{snoozeUntil:now+SNOOZE_DAYS*864e5}});
+  else if(act==='done')saveNotifStates({[key]:{doneAt:now}});
+  else if(act==='read')markNewsRead([n]);
+}
+function openNotifBackup(){
+  closeNotifDropdown();
+  openSettings();
+  const btn=[...document.querySelectorAll('.settings-tab')].find(b=>b.textContent.trim()==='Data');
+  switchSettingsTab('data',btn);
+}
+// From the bell or a pop-up: the job if there is one, otherwise the item opens in place.
+function openNotif(key){
+  const n=findNotif(key);
+  if(!n)return;
+  if(n.type==='backup'){ openNotifBackup(); return; }
+  if(n.projectId&&getProjects().some(p=>p.id===n.projectId)){ closeNotifDropdown(); openJobPage(n.projectId); return; }
+  if(notifs.news.includes(n))markNewsRead([n]);
+  notifOpenKey=notifOpenKey===key?'':key;
+  const dd=document.getElementById('notifDropdown');
+  if(dd&&dd.style.display!=='block')setTimeout(toggleNotifDropdown,0);else renderNotificationBell();
+}
+function needsForProject(id){ return notifs.needs.filter(n=>n.projectId===id); }
+function newsForProject(id){ return notifs.news.filter(n=>n.projectId===id); }
+// The dot on a project's row: orange needs you, blue is only news. The rest is inside the project.
+function projectNotifDot(id){
+  const need=needsForProject(id).length, fresh=newsForProject(id).length;
+  if(!need&&!fresh)return '';
+  const label=need?`${need} thing${need===1?'':'s'} need${need===1?'s':''} you`:`${fresh} new`;
+  return `<span class="nt-dot${need?' nt-need':''}" role="img" aria-label="${label}" title="${label}"></span>`;
+}
+// The job page: what's open, what's new, and this job's history (folded).
+// Opening the job is what marks its news as read.
+function jobPageNotifs(id){
+  const past=notifs.history.filter(n=>n.projectId===id), shown=n=>jobPageNews.has(n.key);
+  const open=[...needsForProject(id),...newsForProject(id),...past.filter(shown)], old=past.filter(n=>!shown(n));
+  if(!open.length&&!old.length)return '';
+  const editing=old.some(n=>n.key===notifEditing);
+  return `<div class="cp-section"><span>Notifications</span></div><div class="nt-panel" style="margin:0 0 18px">${open.map(n=>notifCard(n)).join('')||'<div class="nt-sub">Nothing waiting on you.</div>'}
+    ${old.length?`<details${editing?' open':''}><summary class="nt-sub">History (${old.length})</summary>${old.map(n=>notifCard(n)).join('')}</details>`:''}</div>`;
+}
+// A redraw must not lose the answer box someone is typing in.
+function keepNotifFocus(draw){
+  const a=document.activeElement, key=a?.classList?.contains('nt-input')?a.closest('[data-nkey]').dataset.nkey:null, box='#'+(a?.closest?.('#notifDropdown,#job-page,#projects-list')?.id||'projects-list')+' ', pos=key?a.selectionStart:0;
+  draw();
+  if(!key||a.isConnected)return;
+  const el=[...document.querySelectorAll(box+'.nt-input')].find(x=>x.closest('[data-nkey]').dataset.nkey===key);
+  if(el){ el.focus(); try{ el.setSelectionRange(pos,pos); }catch(e){} }
+}
+
+// ── The bell ──
 function renderNotificationBell(){
   const badge=document.getElementById('notifBadge');
-  const btn=document.getElementById('notifBellBtn');
-  if(!badge||!btn)return;
-  const total=newAcceptances.length+newCardPayments.length+newClientResponses.length+activeReminders.length;
-  if(total>0){
-    badge.textContent=total;
-    badge.style.display='flex';
-  }else{
-    badge.style.display='none';
-  }
+  if(!badge)return;
+  const total=notifs.needs.length+notifs.news.length;
+  badge.textContent=total>99?'99+':total;
+  badge.style.display=total?'flex':'none';
+  // "Needs you" filter above the projects, only while something does
+  const pill=document.getElementById('needsFilterPill'), n=new Set(notifs.needs.filter(x=>x.projectId).map(x=>x.projectId)).size+notifs.needs.filter(x=>!x.projectId).length;
+  if(pill){ pill.textContent=`Needs you (${n})`; pill.style.display=n||currentFilter==='needs'?'':'none'; }
+  const dd=document.getElementById('notifDropdown');
+  if(dd&&dd.style.display==='block')keepNotifFocus(()=>{ dd.innerHTML=notifView==='history'?bellHistoryHtml():bellShortHtml(); });
 }
+const BELL_NEEDS=4, BELL_NEWS=3;
+function bellRow(n,extra){
+  if(notifOpenKey===n.key&&!n.projectId)return notifCard(n,{who:true});
+  return `<div class="menu-item nt-row" data-nkey="${escAttr(n.key)}" onclick="event.stopPropagation();openNotif(this.dataset.nkey)"><span>${n.icon}</span><div>
+    <div class="nt-row-top"><b>${escapeHtml(n.who||'New email')}</b>${extra>0?`<span class="nt-more">+${extra}</span>`:''}</div><div class="nt-row-text">${escapeHtml(n.text)}</div></div></div>`;
+}
+// Short on purpose: one row per project, the rest is on the projects themselves.
+function bellShortHtml(){
+  const groups=[], seen=new Map();
+  notifs.needs.forEach(n=>{ if(n.projectId&&seen.has(n.projectId)){ seen.get(n.projectId).extra++; return; } const g={n,extra:0}; if(n.projectId)seen.set(n.projectId,g); groups.push(g); });
+  const moreNeeds=groups.length-BELL_NEEDS, moreNews=notifs.news.length-BELL_NEWS;
+  const open=groups.findIndex(g=>g.n.key===notifOpenKey); if(open>=BELL_NEEDS)groups.unshift(...groups.splice(open,1));
+  return (groups.length?`<div class="nt-head">Needs you</div>`+groups.slice(0,BELL_NEEDS).map(g=>bellRow(g.n,g.extra)).join(''):'')
+    +(moreNeeds>0?`<button class="nt-foot" onclick="event.stopPropagation();showNeedsYou()">See all ${groups.length}</button>`:'')
+    +(notifs.news.length?`<div class="nt-head"><span>New</span><button onclick="event.stopPropagation();markNewsRead(notifs.news)">Mark all read</button></div>`+notifs.news.slice(0,BELL_NEWS).map(n=>bellRow(n)).join('')+(moreNews>0?`<div class="nt-sub" style="padding:4px 12px">and ${moreNews} more, on their projects</div>`:''):'')
+    +(!groups.length&&!notifs.news.length?'<div style="padding:16px;font-size:12px;color:var(--muted);text-align:center">Nothing new</div>':'')
+    +(notifs.history.length?`<button class="nt-foot" onclick="event.stopPropagation();notifView='history';renderNotificationBell()">History</button>`:'');
+}
+function bellHistoryHtml(){
+  const list=notifs.history.slice(0,30);
+  return `<div class="nt-head"><span>History</span><button onclick="event.stopPropagation();notifView='short';renderNotificationBell()">← Back</button></div>`+(list.map(n=>notifCard(n,{who:true})).join('')||'<div class="nt-sub" style="padding:12px">Nothing yet.</div>');
+}
+function closeNotifDropdown(){ const dd=document.getElementById('notifDropdown'); if(dd)dd.style.display='none'; }
 function toggleNotifDropdown(){
   const dd=document.getElementById('notifDropdown');
   if(!dd)return;
-  const opening=dd.style.display==='none'||!dd.style.display;
-  if(opening){
-    const responseItems=newClientResponses.map(n=>{
-      const isApproved=n.response==='approved';
-      const who=n.clientName||n.jobName||'A client';
-      const label=isApproved?'approved the proof':'requested changes';
-      const dateStr=new Date(n.responseAt).toLocaleDateString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
-      return`<div class="menu-item" style="white-space:normal;line-height:1.4;padding:10px 12px" onclick="openNotifResponse('${n.projectId}','${n.responseAt}')">
-        <div style="font-size:12px;color:var(--text)"><b>${escapeHtml(who)}</b> ${isApproved?'✓':'✎'} ${label}</div>
-        <div style="font-size:10.5px;color:var(--muted)">${escapeHtml(n.estNo||'')} · ${dateStr}</div>
-        ${n.responseNote?`<div style="font-size:11px;color:var(--muted);margin-top:3px;font-style:italic">"${escapeHtml(n.responseNote)}"</div>`:''}
-      </div>`;
-    }).join('');
-    const cardItems=newCardPayments.map(n=>`<div class="menu-item" style="white-space:normal;line-height:1.4;padding:10px 12px" onclick="openNotifCardPayment('${n.stripeSessionId}')">
-        <div style="font-size:12px;color:var(--text)">💳 <b>${escapeHtml(n.who)}</b> paid ${fmt(n.amount)} by card</div>
-        <div style="font-size:10.5px;color:var(--muted)">${n.estNo||''} · ${n.date||''}</div>
-      </div>`).join('');
-    const acceptItems=newAcceptances.map(n=>`<div class="menu-item" style="white-space:normal;line-height:1.4;padding:10px 12px" onclick="openNotifAcceptance('${n.key}')">
-        <div style="font-size:12px;color:var(--text)">✍️ <b>${escapeHtml(n.who)}</b> accepted the estimate (${fmt(Number(n.total))})</div>
-        <div style="font-size:10.5px;color:var(--muted)">${n.estNo||''} · signed "${escapeHtml(n.name)}"</div>
-      </div>`).join('');
-    const reminderItems=activeReminders.map(r=>{
-      const icon={stale:'⏳',backup:'💾',install:'🛠️',proof:'🖼️'}[r.type]||'💵';
-      return`<div class="menu-item" style="white-space:normal;line-height:1.4;padding:10px 12px" onclick="openNotifReminder('${r.projectId}')">
-        <div style="font-size:12px;color:var(--text)">${icon} ${escapeHtml(r.message)}</div>
-        <div style="font-size:10.5px;color:var(--muted)">${escapeHtml(r.estNo||'')}</div>
-      </div>`;
-    }).join('');
-    dd.innerHTML=(acceptItems+cardItems+responseItems+reminderItems)||'<div style="padding:16px;font-size:12px;color:var(--muted2);text-align:center">Nothing new</div>';
-  }
+  const opening=dd.style.display!=='block';
   document.querySelectorAll('[id^="menu-"],#notifDropdown').forEach(el=>{if(el!==dd)el.style.display='none';});
   dd.style.display=opening?'block':'none';
+  if(opening){ notifView='short'; renderNotificationBell(); }
 }
-function openNotifReminder(projectId){
-  document.getElementById('notifDropdown').style.display='none';
-  if(projectId==='__backup'){
-    openSettings();
-    const btn=[...document.querySelectorAll('.settings-tab')].find(b=>b.textContent.trim()==='Data');
-    switchSettingsTab('data',btn);
-    return;
-  }
-  const proj=getProjects().find(p=>p.id===projectId);
-  if(proj){
-    switchTab('projects');
-    openJobModal(projectId);
-  }else{
-    alert('That job could not be found — it may have been deleted.');
-  }
-}
-function openNotifResponse(projectId,responseAt){
-  acknowledgeResponse(projectId,responseAt);
-  newClientResponses=newClientResponses.filter(n=>!(n.projectId===projectId&&n.responseAt===responseAt));
-  renderNotificationBell();
-  document.getElementById('notifDropdown').style.display='none';
-  const proj=getProjects().find(p=>p.id===projectId);
-  if(proj){
-    switchTab('projects');
-    openJobModal(projectId);
-  }else{
-    alert('That job could not be found — it may have been deleted.');
-  }
+function showNeedsYou(){
+  closeNotifDropdown();
+  switchTab('projects');
+  setStatusFilter('needs',document.getElementById('needsFilterPill'));
 }
 
 // ── Init ──────────────────────────────────────────────────────────────
@@ -5143,6 +5198,8 @@ const EXTRA_SETTINGS=[
   {key:'bizLogo',def:'',kind:'logo',tab:'business',group:'Branding',label:'Logo',help:'PNG or JPG, on the estimate PDF and the client page. Blank = built-in logo.'},
   // Reminders tab
   {key:'installReminderDays',def:1,kind:'int',tab:'reminders',group:'More reminders',label:'Upcoming install',help:'Remind me this many days before an install. 0 = off.',post:'days'},
+  {key:'quoteWaitDays',def:3,kind:'int',tab:'reminders',group:'More reminders',label:'Quote or artwork waiting on the client',help:'Remind me when a quote has no answer, or the artwork hasn\'t arrived, after this many days. 0 = off.',post:'days'},
+  {key:'balanceWaitDays',def:3,kind:'int',tab:'reminders',group:'More reminders',label:'Finished job not paid',help:'Remind me when a job has been Done this many days with money still owed. 0 = off.',post:'days'},
   {key:'proofWaitDays',def:3,kind:'int',tab:'reminders',group:'More reminders',label:'Proof waiting on the client',help:'Remind me when a proof has waited this many days for an answer. 0 = off.',post:'days'},
   {key:'taxFiling',def:'quarterly',kind:'select',tab:'reminders',group:'More reminders',label:'Sales tax filing',options:[['monthly','Monthly'],['quarterly','Quarterly'],['yearly','Yearly']]},
 ];
@@ -5335,7 +5392,6 @@ function getBusinessInfo(){
 function getReminderSettings(){
   const pd=getPricingData();
   return{
-    staleEstimateDays:pd.staleEstimateDays??7,
     overdueBalanceDays:pd.overdueBalanceDays??14,
     backupReminderDays:pd.backupReminderDays??30,
   };
@@ -5365,7 +5421,6 @@ function openSettings(){
     installSqftBasic:pd.installSqftBasic??50,
     installSqftStandard:pd.installSqftStandard??100,
     installSqftAdvanced:pd.installSqftAdvanced??20,
-    staleEstimateDays:pd.staleEstimateDays??7,
     overdueBalanceDays:pd.overdueBalanceDays??14,
     backupReminderDays:pd.backupReminderDays??30,
     processingFeeRate:pd.processingFeeRate??2.9,
@@ -6194,7 +6249,6 @@ function renderSettingsPanel(){
   set('settingInstallSqftBasic',s.installSqftBasic);
   set('settingInstallSqftStandard',s.installSqftStandard);
   set('settingInstallSqftAdvanced',s.installSqftAdvanced);
-  set('settingStaleEstimateDays',s.staleEstimateDays);
   set('settingOverdueBalanceDays',s.overdueBalanceDays);
   set('settingBackupReminderDays',s.backupReminderDays);
   set('settingProcessingFeeRate',s.processingFeeRate);
@@ -6309,7 +6363,6 @@ function saveSettings(){
   s.installSqftBasic=num('settingInstallSqftBasic',s.installSqftBasic??50);
   s.installSqftStandard=num('settingInstallSqftStandard',s.installSqftStandard??100);
   s.installSqftAdvanced=num('settingInstallSqftAdvanced',s.installSqftAdvanced??20);
-  s.staleEstimateDays=num('settingStaleEstimateDays',s.staleEstimateDays??7);
   s.overdueBalanceDays=num('settingOverdueBalanceDays',s.overdueBalanceDays??14);
   s.backupReminderDays=Math.max(1,num('settingBackupReminderDays',s.backupReminderDays??30));
   s.processingFeeRate=num('settingProcessingFeeRate',s.processingFeeRate??2.9);
@@ -9653,19 +9706,11 @@ function drawTotalsBlock(doc,W,M,y,d,onNewPage){
     <div class="settings-tab-panel" id="stab-reminders">
       <div class="settings-section-title">Reminders</div>
       <div style="font-size:11px;color:var(--muted);margin-bottom:16px;line-height:1.6">
-        Two independent clocks — a quiet estimate and an unpaid balance aren't the same kind of overdue, so each gets its own threshold. Both show up in the notification bell, and stay there for as long as the job actually still matches — pay the balance or move the estimate forward and it clears itself, nothing to dismiss by hand.
-      </div>
-      <div style="background:var(--dark);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:14px">
-        <div style="font-weight:700;font-size:13px;margin-bottom:8px">Stale estimate follow-up</div>
-        <div style="font-size:11px;color:var(--muted);margin-bottom:10px">Flag an estimate that's sat with no status movement for this many days.</div>
-        <div style="display:flex;align-items:center;gap:8px">
-          <input type="number" id="settingStaleEstimateDays" min="1" step="1" style="width:80px;background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:8px 10px;color:var(--text);font-size:12px;font-family:'DM Mono',monospace;outline:none"/>
-          <span style="font-size:12px;color:var(--muted)">days</span>
-        </div>
+        Reminders show in the bell and on the project itself, and clear themselves when the job moves on or the balance is paid. Jobs tagged On Hold don't get quote, artwork or proof reminders.
       </div>
       <div style="background:var(--dark);border:1px solid var(--border);border-radius:10px;padding:16px">
-        <div style="font-weight:700;font-size:13px;margin-bottom:8px">Overdue balance nudge</div>
-        <div style="font-size:11px;color:var(--muted);margin-bottom:10px">Flag a job with money still owed after this many days.</div>
+        <div style="font-weight:700;font-size:13px;margin-bottom:8px">Job in production, balance still owed</div>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:10px">Remind me when a job in production still has money owed this many days after its estimate.</div>
         <div style="display:flex;align-items:center;gap:8px">
           <input type="number" id="settingOverdueBalanceDays" min="1" step="1" style="width:80px;background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:8px 10px;color:var(--text);font-size:12px;font-family:'DM Mono',monospace;outline:none"/>
           <span style="font-size:12px;color:var(--muted)">days</span>

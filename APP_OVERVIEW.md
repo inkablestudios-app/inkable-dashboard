@@ -36,6 +36,11 @@ Written after a read-through of v2.38 on 2026-10-16. Keep this updated when the 
   Google Drive settings are blank there).
 - PDF files (estimate/invoice) are stored only in the database; the browser just remembers they exist.
 
+- **Notifications** (`buildNotifs` in `index.html`): payments, signatures, proof answers and reminders are worked out from
+  the jobs; the AI agent's messages are in the `notifications` table; what the owner did with each one (read, snoozed,
+  done, by key) is in `notif_state`, so every device agrees. The bell shows a short list, a project's row shows a dot
+  (orange = needs you, blue = news), and the details and answers are on the job page.
+
 ## Money
 - Job total = items + setup + hardware - discount, + 8.25% tax (unless tax-exempt),
   + card processing fee if that box is ticked. One routine (`priceJob`) does this for the pricer,

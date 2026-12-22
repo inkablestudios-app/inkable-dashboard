@@ -1,0 +1,85 @@
+// Notifications: one list shared by two devices, on the bell and on each
+// project; the agent asks, the owner answers, the agent reads the answer.
+import * as L from './pass-lib.mjs';
+const {check,sleep,startScenario,R}=L;
+const S=await L.bootServer(); const D=await L.bootDashboard(S), D2=await L.bootDashboard(S); const {E,d,$}=D;
+const DAY=864e5, items=()=>[...d.querySelectorAll('#lineItemsContainer .line-item')];
+E("addClient({name:'O\\'Hara <i>Pools</i>',email:'pools@example.com'})"); await sleep(40); const cid=E('getClients()[0].id');
+async function job(price){ const n=E('nextProjectNum()'); E(`openPricer(${n},'${cid}')`); await sleep(15); L.fillItem(D,items()[0],{desc:'Sign',mode:'flat',price}); L.fillJob(D,{setupMins:0}); E('recalc()'); $('pricerSaveBtn').click(); await sleep(90); E('closePricer()'); return E('getProjects()').find(p=>Number(p.projectNum)===Number(n)); }
+const meta=(id,m)=>E(`setJobMeta('${id}',{...getJobMeta('${id}'),...${JSON.stringify(m)}})`);
+const setAt=(id,status,days)=>S.pg.query('INSERT INTO job_meta (project_id,status,status_at) VALUES ($1,$2,$3) ON CONFLICT (project_id) DO UPDATE SET status=$2,status_at=$3',[id,status,Date.now()-days*DAY]);
+// recentPushes: this device's own saves are re-applied for two minutes, which would undo the dates set by hand below
+const sync=async X=>{ X.E('recentPushes=[]'); await X.E('pullFromServerOnLoad()'); await sleep(40); };
+const N=X=>JSON.parse(X.E('JSON.stringify(notifs)'));
+const need=(X,id,type)=>N(X).needs.filter(n=>n.projectId===id&&(!type||n.type===type));
+const toasts=X=>[...X.d.querySelectorAll('.toast')].map(t=>t.textContent.replace(/\s+/g,' ').trim());
+E("localStorage.setItem(PRICING_KEY,JSON.stringify({...getPricingData(),lastBackupAt:Date.now()}))"); await S.route('/api/pricing',{method:'POST',body:JSON.stringify({patch:{lastBackupAt:Date.now()}})});
+const a=await job(200), b=await job(300); await sync(D); await sync(D2);
+await S.route('/api/agent-key',{method:'POST'}).then(async r=>{ globalThis.key=(await r.json()).key; });
+const ag=async(method,path,body,k=globalThis.key)=>{ const r=await S.route('/api/agent'+path,{method,headers:{Authorization:'Bearer '+k},body:body&&JSON.stringify(body)}); return {http:r.status,...(await r.json())}; };
+
+startScenario('N1','Agent asks, owner answers, agent reads it');
+check((await ag('POST','',{action:'notify',requestId:'m1-area',kind:'question',text:'x'},'nope')).http===401,'no key: refused');
+const q={action:'notify',requestId:'m1-area',kind:'question',client:'Jordan <b>X</b>',text:'San Antonio. Take it <img src=x onerror=alert(1)> or pass?',options:["Take 'it'",'Pass'],link:'https://mail.google.com/mail/#all/1'};
+const r1=await ag('POST','',q), r2=await ag('POST','',q); check(r1.http===201&&r2.http===200&&r1.id===r2.id&&r2.alreadyExisted,'asking twice makes one question',JSON.stringify(r2));
+check((await ag('POST','',{...q,requestId:'m1-link',link:'https://evil.example/'})).http===400&&(await ag('POST','',{...q,requestId:'m1-link',link:'javascript:alert(1)'})).http===400,'only Gmail links');
+check((await ag('POST','',{...q,requestId:'m1-kind',kind:'zz'})).http===400&&(await ag('POST','',{...q,requestId:'m1-none',estNo:'EST-9'})).http===404,'bad kind or unknown job refused');
+const r3=await ag('POST','',{action:'notify',requestId:'m2-disc',kind:'question',estNo:a.estNo,text:'Discount?',options:['No']}); check(r3.estNo===a.estNo,'tied to its job');
+await sync(D); await sync(D2);
+check(N(D).needs.length===2&&N(D2).needs.length===2,'both devices show both',N(D).needs.length);
+check(toasts(D).length===1&&/2 new notifications/.test(toasts(D)[0]),'two came in: one pop-up',JSON.stringify(toasts(D)));
+E('toggleNotifDropdown()'); let dd=$('notifDropdown'); check(dd.style.display==='block'&&!dd.querySelector('img,i')&&dd.textContent.includes('<b>X</b>'),'agent and client text shown as plain text');
+dd.querySelector('.nt-row').click(); dd=$('notifDropdown'); const opts=[...dd.querySelectorAll('[data-i]')]; check(opts.length===2&&opts[0].textContent==="Take 'it'",'opens in the bell with its answers'); opts[0].click(); await sleep(60);
+check(N(D).needs.length===1,'answered: gone from "Needs you"'); check((await ag('GET','?notifications=open')).notifications.length===1,'one still open for the agent');
+let ans=(await ag('GET','?notifications=answered')).notifications; check(ans.length===1&&ans[0].answer==="Take 'it'",'agent gets the answer',JSON.stringify(ans));
+await sync(D2); check(N(D2).needs.length===1&&N(D2).history.some(n=>n.answer==="Take 'it'"),'other device: answered, in the history');
+D2.E("toggleNotifDropdown();notifView='history';renderNotificationBell()"); const ch=[...D2.d.querySelectorAll('#notifDropdown .nt-card button')].find(x=>x.textContent==='Change'); ch.click();
+const box=D2.d.querySelector('#notifDropdown .nt-input'); check(box&&box.value==="Take 'it'",'Change opens it with the old answer'); box.value='Pass'; box.dispatchEvent(new D2.w.Event('input',{bubbles:true})); box.closest('.nt-type').querySelector('button').click(); await sleep(60);
+ans=(await ag('GET','?notifications=answered')).notifications; check(ans[0].answer==='Pass','answer changed before the agent read it');
+await ag('POST','',{action:'answers-read',ids:[ans[0].id]}); check((await ag('GET','?notifications=answered')).notifications.length===0,'read: not given again');
+await S.route('/api/notifications',{method:'POST',body:JSON.stringify({states:{['ag|'+ans[0].id]:{answer:'Late'}}})}); await sync(D2);
+check(N(D2).history.find(n=>n.key==='ag|'+ans[0].id).answer==='Pass'&&N(D2).history.find(n=>n.key==='ag|'+ans[0].id).agentSeen,'too late to change once the agent read it');
+
+startScenario('N2','On the project itself');
+E("switchTab('projects')"); const pills=()=>[...d.querySelectorAll('#projects-list .nt-dot')]; check(pills().length===1&&pills()[0].closest('.job-row').textContent.includes(a.estNo)&&pills()[0].classList.contains('nt-need'),'only the project that has something shows an orange dot');
+check(!$('projects-list').textContent.includes('Discount?'),'no details on the list'); pills()[0].click(); check(E('jobPageVisible()')&&$('job-page').textContent.includes('Discount?'),'the details are inside the project');
+const inp=d.querySelector('#job-page .nt-input'); inp.value='5% off'; inp.dispatchEvent(new D.w.Event('input',{bubbles:true})); await sync(D); check(d.querySelector('#job-page .nt-input').value==='5% off','a sync keeps what is being typed'); E('closeJobPage()');
+E('showNeedsYou()'); check(d.querySelectorAll('#projects-list .job-row').length===1,'"Needs you" shows only that project');
+E(`openJobPage('${a.id}')`); d.querySelector('#job-page .nt-type button').click(); await sleep(60); E("switchTab('projects')"); check(pills().length===0,'answered: the dot is gone'); check((await ag('GET','?notifications=answered')).notifications[0].answer==='5% off','typed answer reaches the agent');
+E("setStatusFilter('all',document.querySelector('.filter-pill[data-status=all]'))");
+
+startScenario('N3','Reminders: 3 days, snooze, hold, late payment');
+await setAt(b.id,'awaiting',2); await sync(D); check(need(D,b.id).length===0,'proof waiting 2 days: nothing');
+await setAt(b.id,'awaiting',4); await sync(D); check(need(D,b.id,'proof').length===1,'4 days: reminder');
+E(`openJobPage('${b.id}')`); [...$('job-page').querySelectorAll('.nt-acts button')].find(x=>/Remind me/.test(x.textContent)).click(); await sleep(60); check(need(D,b.id).length===0,'snoozed'); E('closeJobPage()');
+await sync(D2); check(need(D2,b.id).length===0,'snoozed on the other device too');
+await S.pg.query("UPDATE notif_state SET snooze_until=1"); await sync(D2); check(need(D2,b.id).length===1,'comes back when the snooze ends');
+await S.pg.query("UPDATE job_meta SET tags='[\"hold\"]'::jsonb WHERE project_id=$1",[b.id]); await sync(D2); check(need(D2,b.id).length===0,'On Hold: left alone');
+await S.pg.query("UPDATE job_meta SET tags='[]'::jsonb WHERE project_id=$1",[b.id]);
+await S.pg.query("UPDATE projects SET saved_at=$1",[new Date(Date.now()-30*DAY).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})]);
+await setAt(b.id,'art',2); await sync(D); check(need(D,b.id).length===0,'artwork: counted from the status change, not from the estimate'); await setAt(b.id,'art',3); await sync(D); check(need(D,b.id,'art').length===1,'artwork missing 3 days');
+await setAt(b.id,'approved',9); await sync(D); check(need(D,b.id).length===0,'approved, not made yet: balance is not late');
+await setAt(b.id,'done',2); await S.pg.query("UPDATE projects SET saved_at=$1 WHERE id=$2",[new Date(Date.now()-5*DAY).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}),b.id]); await sync(D); check(need(D,b.id).length===0,'done 2 days ago, unpaid: not yet');
+await setAt(b.id,'done',3); await sync(D); check(need(D,b.id,'overdue').length===1,'done 3 days ago, unpaid: late'); E('showNeedsYou()'); check($('projects-list').textContent.includes(b.estNo),'"Needs you" includes a Done job'); E("setStatusFilter('all',document.querySelector('.filter-pill[data-status=all]'))");
+
+startScenario('N4','News: read once, kept in the history');
+d.querySelectorAll('.toast').forEach(t=>t.remove());
+const pay=(sid,ago)=>JSON.stringify([{id:'pmt_'+(Date.now()-ago*DAY)+'_1',amount:100,method:'Card (Stripe)',date:'Dec 1, 2026',stripeSessionId:sid}]);
+await setAt(a.id,'prep',0); await S.pg.query('UPDATE job_meta SET payments=$2::jsonb WHERE project_id=$1',[a.id,pay('cs_n',0)]); await sync(D); await sync(D2);
+check(pills().some(x=>!x.classList.contains('nt-need')&&x.closest('.job-row').textContent.includes(a.estNo)),'news only: blue dot'); check(N(D).news.length===1&&/Paid \$100\.00 by card/.test(N(D).news[0].text),'payment is news',JSON.stringify(N(D).news)); check(toasts(D).length===1&&/O'Hara <i>Pools<\/i>/.test(toasts(D)[0]),'one pop-up, name as text',JSON.stringify(toasts(D)));
+await sync(D); check(toasts(D).length===1,'announced once');
+E('toggleNotifDropdown();toggleNotifDropdown()'); E('closeNotifDropdown();toggleNotifDropdown()'); [...$('notifDropdown').querySelectorAll('.nt-row')].at(-1).click(); await sleep(60); check(E('jobPageVisible()')&&N(D).news.length===0&&N(D).history.some(n=>n.type==='pay'),'opening it: job opens, read, kept in the history'); check(/Paid \$100/.test([...$('job-page').querySelectorAll('.nt-panel>.nt-card')].map(x=>x.textContent).join()),'still on top while that job is open'); E('closeJobPage()');
+await sync(D2); check(N(D2).news.length===0,'read on the other device too');
+await S.pg.query('UPDATE job_meta SET payments=$2::jsonb WHERE project_id=$1',[a.id,pay('cs_old',20)]); await sync(D); check(N(D).news.length===0&&N(D).history.some(n=>n.key==='pay|cs_old'),'20-day-old payment never counts as new');
+await S.pg.query("INSERT INTO proof_shares (token,project_id,response,response_note,response_at) VALUES ('tkn',$1,'changes','Bigger <u>logo</u>',NOW()) ON CONFLICT (project_id) DO UPDATE SET response='changes',response_note='Bigger <u>logo</u>',response_at=NOW()",[a.id]); await setAt(a.id,'revision',0); await sync(D);
+check(need(D,a.id,'changes').length===1&&!d.querySelector('#projects-list u'),'changes requested needs you'); meta(a.id,{status:'proof'}); E('refreshReminders()'); check(need(D,a.id,'changes').length===0,'clears when the status moves on');
+
+startScenario('N5','Offline, and the agent takes one back');
+const r5=await ag('POST','',{action:'notify',requestId:'m5-todo',kind:'todo',estNo:a.estNo,text:'Needs a layout'}); await sync(D); await sync(D2);
+D.w.fetch=async()=>{ throw new Error('offline'); }; E(`saveNotifStates({'ag|${r5.id}':{doneAt:Date.now()}})`); E("saveNotifStates({'x|1':{readAt:5}})"); await sleep(40); check(need(D,a.id,'todo').length===0,'done while offline: gone here');
+D.w.fetch=S.route; await sync(D); check(need(D,a.id,'todo').length===0&&(await S.pg.query('SELECT COUNT(*) n FROM notif_state WHERE key IN ($1,$2)',['ag|'+r5.id,'x|1'])).rows[0].n==2,'both changes delivered when back online'); await sync(D2); check(need(D2,a.id,'todo').length===0,'and gone on the other device');
+const r6=await ag('POST','',{action:'notify',requestId:'m6-q',kind:'question',text:'Old?'}); await ag('POST','',{action:'close-notification',id:r6.id}); await sync(D); check(!N(D).needs.some(n=>n.key==='ag|'+r6.id),'withdrawn question is gone');
+await S.route('/api/projects?id='+a.id,{method:'DELETE'}); await sync(D); check(!N(D).needs.concat(N(D).news,N(D).history).some(n=>n.projectId===a.id||n.text==='Discount?'),'deleting a job removes its notifications');
+for(let i=0;i<130;i++)await ag('POST','',{action:'notify',requestId:'flood-'+i,kind:'todo',text:'t'+i}); check((await S.pg.query("SELECT COUNT(*) n FROM notifications WHERE id<>'x' AND body LIKE 't%'")).rows[0].n<=100,'at most 100 open at once'); await sync(D);
+E('toggleNotifDropdown()'); if($('notifDropdown').style.display!=='block')E('toggleNotifDropdown()'); check($('notifDropdown').querySelectorAll('.nt-row').length<=7,'the bell stays short',$('notifDropdown').querySelectorAll('.nt-row').length);
+console.log(`\nNOTIFICATIONS  CHECKS ${R.checks}  PASSED ${R.passed}  FAILED ${R.fails.length}`); console.log('errors',D.errs.slice(0,3),D2.errs.slice(0,3),S.serverLog.slice(0,3)); process.exit();

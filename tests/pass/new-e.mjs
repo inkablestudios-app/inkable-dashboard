@@ -37,11 +37,11 @@ at(later(2)); check(rem(b.id).length===0,'waiting 2 days: nothing yet (3-day def
 at(later(4)); let r2=rem(b.id); check(r2.length===1&&r2[0].type==='proof'&&/proof has waited 4 days for an answer/.test(r2[0].message),'waiting 4 days: proof reminder',JSON.stringify(r2));
 // 20 days: also past the general "sitting" reminder (7 days) — only the proof one shows
 at(later(20)); r2=rem(b.id); check(r2.length===1&&r2[0].type==='proof'&&/20 days/.test(r2[0].message),'20 days: one reminder (the proof one), not two',JSON.stringify(r2.map(x=>x.type)));
-await setX({proofWaitDays:0}); r2=rem(b.id); check(r2.length===1&&r2[0].type==='stale','proof reminder off: the general one is back',JSON.stringify(r2.map(x=>x.type)));
+await setX({proofWaitDays:0}); r2=rem(b.id); check(r2.length===0,'proof reminder off: nothing',JSON.stringify(r2.map(x=>x.type)));
 await setX({proofWaitDays:3});
 // the bell list shows names as text
 E('refreshReminders()'); E('toggleNotifDropdown()'); await sleep(10);
-const dd=$('notifDropdown'); check(/🖼️ <b>Bold<\/b> Signs Co's proof has waited 20 days/.test(dd.textContent)&&!dd.querySelector('b'),'bell list: proof icon, client name shown as text',dd.textContent.slice(0,300));
+const dd=$('notifDropdown'); check(/🖼️\s*<b>Bold<\/b> Signs CoNo answer on the proof for 20 days/.test(dd.textContent)&&!dd.querySelector('b b'),'bell list: proof icon, client name shown as text',dd.textContent.slice(0,300));
 E('toggleNotifDropdown()');
 // the client answers (status moves on): no more proof reminder
 meta(b.id,{status:'approved'}); check(rem(b.id,'proof').length===0,'after the client approves: gone');

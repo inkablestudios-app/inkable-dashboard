@@ -17,4 +17,5 @@ Later tests, same setup:
 - `new-f.mjs`: the job page does everything (send to client, install, tags, notes, calls & emails, Back).
 - `new-g.mjs`: the tester's list (Dec 20).
 - `new-h.mjs`: retest fixes (Copy as new defaults, minimum on old jobs, counter).
+- `notifications.mjs`: the notifications (two devices, bell, project dot, reminders, the agent's questions and answers).
 - `agent-api.mjs`: the AI agent's address (set `REAL_AUTH=1` with the real `_shared/auth.js` to also check that its key opens nothing else).

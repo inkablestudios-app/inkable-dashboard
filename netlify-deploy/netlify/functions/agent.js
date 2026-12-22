@@ -6,7 +6,8 @@ import { jobDepositPct, depositAmount, nextPayment, paidSoFar } from "./_shared/
 
 // The AI agent's door into the app: no browser needed. See AGENT_API.md.
 // It can price a job, save a new estimate, look jobs up, add a note, and move
-// a job to "Awaiting Artwork" once its deposit is in. It can't set a price,
+// a job to "Awaiting Artwork" once its deposit is in, and tell or ask the owner
+// something in the Dashboard's notifications (and read the answer). It can't set a price,
 // change or delete a job, record money, touch Settings or contact a client.
 
 const reply = (data, status = 200) => Response.json(data, { status });
@@ -133,6 +134,46 @@ function jobOut(req, settings, r) {
     clientOpenedLink: !!r.first_viewed_at, proofAnswer: r.response || null, proofNote: r.response_note || "", clientLink: linkFor(req, r.token) };
 }
 
+// ── Notifications: what the agent tells or asks Nick ──
+const noteOut = n => ({ id: n.id, kind: n.kind, estNo: n.est_no || null, client: n.client, text: n.body, options: n.options || [], link: n.link,
+  createdAt: n.created_at, answer: n.answer || null, answeredAt: n.answered_at || null });
+async function noteRows(which) {
+  return db.sql`
+    SELECT n.*, p.est_no FROM notifications n LEFT JOIN projects p ON p.id = n.project_id LEFT JOIN notif_state s ON s.key = 'ag|' || n.id
+    WHERE n.closed_at IS NULL AND n.kind <> 'news'
+      AND (CASE WHEN ${which}::text = 'answered' THEN n.answer IS NOT NULL AND n.agent_seen_at IS NULL
+           ELSE n.answer IS NULL AND COALESCE(s.done_at, 0) = 0 END)
+    ORDER BY n.created_at LIMIT 200`;
+}
+async function notify(body) {
+  const requestId = clean(body.requestId, 300);
+  if (requestId.length < 6) return reply({ error: "requestId is required: the email's message id plus what it's about, so a retry can't ask twice." }, 400);
+  const kind = clean(body.kind, 20), text = clean(body.text, 600);
+  if (!["question", "todo", "news"].includes(kind)) return reply({ error: "kind must be question, todo or news." }, 400);
+  if (!text) return reply({ error: "text is required." }, 400);
+  if (body.options !== undefined && !Array.isArray(body.options)) return reply({ error: "options must be a list of short answers." }, 400);
+  const options = kind === "question" ? [...new Set((body.options || []).map(o => clean(o, 40)).filter(Boolean))].slice(0, 4) : [];
+  const link = clean(body.link, 500);
+  if (link && !/^https:\/\/mail\.google\.com\/[^\s"'<>]*$/.test(link)) return reply({ error: "link can only be a Gmail address (https://mail.google.com/…)." }, 400);
+  let projectId = null;
+  const estNo = clean(body.estNo, 40).toLowerCase();
+  if (estNo) {
+    const [p] = await db.sql`SELECT id FROM projects WHERE LOWER(est_no) = ${estNo}`;
+    if (!p) return reply({ error: "No job with that estimate number. Leave estNo out if it isn't a job yet." }, 404);
+    projectId = p.id;
+  }
+  const id = shortHash("note:" + requestId);
+  const made = await db.sql`
+    INSERT INTO notifications (id, project_id, kind, client, body, options, link)
+    SELECT ${id}, ${projectId}, ${kind}, ${clean(body.client, 120)}, ${text}, ${JSON.stringify(options)}::jsonb, ${link}
+    WHERE (SELECT COUNT(*) FROM notifications n LEFT JOIN notif_state s ON s.key = 'ag|' || n.id
+           WHERE n.closed_at IS NULL AND n.kind <> 'news' AND n.answer IS NULL AND COALESCE(s.done_at, 0) = 0) < 100
+    ON CONFLICT (id) DO NOTHING RETURNING id`;
+  const [n] = await db.sql`SELECT n.*, p.est_no FROM notifications n LEFT JOIN projects p ON p.id = n.project_id WHERE n.id = ${id}`;
+  if (!n) return reply({ error: "Nick already has 100 open notifications. Stop and tell Nick another way." }, 429);
+  return reply({ status: "notified", alreadyExisted: !made.length, ...noteOut(n) }, made.length ? 201 : 200);
+}
+
 export default async (req) => {
   try {
     if (!(await isAgent(req))) return reply({ error: "Unauthorized" }, 401);
@@ -143,6 +184,8 @@ export default async (req) => {
         const rows = await jobRows(email ? "email" : est ? "estNo" : "open", email || est);
         return reply({ jobs: rows.map(r => jobOut(req, settings, r)) });
       }
+      const notes = q.get("notifications");
+      if (notes === "answered" || notes === "open") return reply({ notifications: (await noteRows(notes)).map(noteOut) });
       return reply({ catalog: catalog(settings) });
     }
     if (req.method !== "POST") return reply({ error: "Method not allowed" }, 405);
@@ -159,6 +202,17 @@ export default async (req) => {
         : reply({ status: "priced", saved: false, ...priceOut(b) });
     }
     if (body.action === "create-estimate") return await createEstimate(req, body);
+
+    if (body.action === "notify") return await notify(body);
+    if (body.action === "answers-read" || body.action === "close-notification") {
+      const ids = (Array.isArray(body.ids) ? body.ids : [body.id]).map(x => clean(x, 60)).filter(Boolean).slice(0, 200);
+      if (!ids.length) return reply({ error: "ids is required." }, 400);
+      const list = JSON.stringify(ids);
+      const rows = body.action === "answers-read"
+        ? await db.sql`UPDATE notifications SET agent_seen_at = NOW() WHERE jsonb_exists(${list}::jsonb, id) AND answer IS NOT NULL RETURNING id`
+        : await db.sql`UPDATE notifications SET closed_at = NOW() WHERE jsonb_exists(${list}::jsonb, id) AND answer IS NULL RETURNING id`;
+      return reply({ status: body.action === "answers-read" ? "read" : "closed", ids: rows.map(r => r.id) });
+    }
 
     if (body.action === "add-note" || body.action === "awaiting-artwork") {
       const [r] = await jobRows("estNo", clean(body.estNo, 40).toLowerCase());
@@ -184,7 +238,7 @@ export default async (req) => {
         RETURNING project_id`;
       return done.length ? reply({ status: "art", estNo: r.est_no }) : reply({ error: "The status changed meanwhile. Look the job up again." }, 409);
     }
-    return reply({ error: "Unknown action. Use price, create-estimate, add-note or awaiting-artwork." }, 400);
+    return reply({ error: "Unknown action. Use price, create-estimate, add-note, awaiting-artwork, notify, answers-read or close-notification." }, 400);
   } catch (err) {
     console.error("agent function error:", err);
     return reply({ error: "Something went wrong in the app. Nothing was sent to anyone; it's safe to try again with the same requestId." }, 500);

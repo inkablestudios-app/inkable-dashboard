@@ -3,9 +3,9 @@ import { netlify, ownConfigured, ownQuery, ensureOwnSchema, usingOwnDb } from ".
 
 // Copies everything from Netlify Database to our own database (INKABLE_DB_URL)
 // in one go: clients, jobs, job details and payments, settings, the login
-// password, the client links and the AI agent's key. Netlify Database is only read, never changed,
+// password, the client links the AI agent's key, and the notifications. Netlify Database is only read, never changed,
 // so it stays as a fallback. Refused if the new database already has data.
-const TABLES = ["clients", "projects", "job_meta", "pricing_settings", "app_auth", "proof_shares", "agent_key"]; // parents first
+const TABLES = ["clients", "projects", "job_meta", "pricing_settings", "app_auth", "proof_shares", "agent_key", "notifications", "notif_state"]; // parents first
 const CHUNK = 25; // rows per insert (jobs can carry stored PDFs)
 
 async function counts(query) {

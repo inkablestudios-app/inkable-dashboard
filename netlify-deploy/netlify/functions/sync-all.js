@@ -29,7 +29,7 @@ export default async (req) => {
     return Response.json({ error: "Method not allowed" }, { status: 405 });
   }
   try {
-    const [clientRows, projectRows, metaRows, pricingRows, proofRows] = await Promise.all([
+    const [clientRows, projectRows, metaRows, pricingRows, proofRows, noteRows, stateRows] = await Promise.all([
       db.sql`SELECT * FROM clients ORDER BY name`,
       db.sql`SELECT * FROM projects ORDER BY saved_at DESC`,
       db.sql`SELECT * FROM job_meta`,
@@ -39,6 +39,12 @@ export default async (req) => {
       // replied to yet don't need to come along for the ride.
       db.sql`SELECT project_id, response, response_note, response_at, estimate_accepted_at, estimate_accepted_name, estimate_accepted_total
              FROM proof_shares WHERE response IS NOT NULL OR estimate_accepted_at IS NOT NULL`,
+      // From the AI agent: everything still open, plus two months of history.
+      db.sql`SELECT n.* FROM notifications n LEFT JOIN notif_state s ON s.key = 'ag|' || n.id
+             WHERE n.closed_at IS NULL AND (n.created_at > NOW() - INTERVAL '60 days'
+               OR (n.kind <> 'news' AND n.answer IS NULL AND COALESCE(s.done_at, 0) = 0))
+             ORDER BY n.created_at DESC LIMIT 500`,
+      db.sql`SELECT key, read_at, snooze_until, done_at FROM notif_state WHERE updated_at > NOW() - INTERVAL '120 days'`,
     ]);
 
     const clients = clientRows.map(r => ({
@@ -83,6 +89,11 @@ export default async (req) => {
       pricing: pricingRows[0]?.data || {},
       proofResponses,
       estimateAcceptances,
+      agentNotifications: noteRows.map(n => ({
+        id: n.id, projectId: n.project_id || "", kind: n.kind, client: n.client, body: n.body, options: n.options || [], link: n.link,
+        at: new Date(n.created_at).getTime(), answer: n.answer || "", answeredAt: n.answered_at ? new Date(n.answered_at).getTime() : 0, agentSeen: !!n.agent_seen_at,
+      })),
+      notifStates: Object.fromEntries(stateRows.map(s => [s.key, { readAt: Number(s.read_at), snoozeUntil: Number(s.snooze_until), doneAt: Number(s.done_at) }])),
     });
   } catch (err) {
     console.error("sync-all function error:", err);

@@ -388,3 +388,17 @@
 - **AI agent defaults (Dec 22):** the agent no longer stops when an email leaves these out. Not mentioned: artwork ready and pickup.
   Design asked for: 1 hour for the whole job. Design and install level: Standard. Every default used is listed in the job's internal
   notes as "CHECK (assumed)", never on the client's page. A missing size or quantity still stops it.
+
+## Notifications overhaul (Dec 22)
+- One list, the same on every device. "Needs you" (agent questions, changes a client asked for, reminders) stays until
+  answered, handled or snoozed 3 days. "New" (paid, signed, proof approved) is read by opening the job and stays in a 60-day history.
+- Projects: a small dot next to the client's name (orange = needs you, blue = news). Details and answers are at the top
+  of the job page. "Needs you" filter above the list. The bell shows at most 4 + 3 rows, one per project for what needs you.
+- One pop-up per sync at most.
+- Reminders follow the workflow whiteboard: quote, artwork and proof after 3 days, counted from the last status change;
+  a Done job still unpaid after 3 days. Before production a balance is no longer called late. On Hold jobs get no quote,
+  artwork or proof reminders. "Prepare Proof" and "Send Proof" no longer get a "sitting" reminder (not on the whiteboard).
+  New settings quoteWaitDays and balanceWaitDays replace staleEstimateDays, whose saved value is not used any more.
+- The AI agent can ask, tell and read answers (AGENT_API.md). Needs migration 014 (new tables notifications, notif_state).
+- Known gap: the app doesn't record when the final invoice was sent, so "3 days after the invoice" can only be counted
+  once the job is Done. In production it still counts from the estimate's date (Settings, 14 days).

@@ -7,7 +7,7 @@ How an AI agent puts work into the Inkable app. One address, `POST` or `GET`
 old one at once. Store it in the agent's secret storage, never in a prompt, a file in this repo, or an email.
 
 **It can:** price a job, save a new estimate, look jobs up, add an internal note, move a job to Awaiting Artwork
-after its deposit is in.
+after its deposit is in, tell or ask Nick something in the app's notifications and read the answer.
 **It can't:** set a price, discount or deposit; change or delete a job; record a payment; touch Settings; upload
 files; send anything to a client.
 
@@ -67,6 +67,20 @@ never go in an email), or `needs_info` with `missing`. Each missing entry says w
 `owner` (ask Nick) or `agent` (fix the request). When something is missing, nothing is saved.
 
 Also: `{"action":"add-note","estNo":"…","note":"…"}` and `{"action":"awaiting-artwork","estNo":"…"}`.
+
+## Tell or ask Nick (notifications)
+```json
+{ "action": "notify", "requestId": "the email's message id + what it's about, e.g. 18c…-area", "kind": "question",
+  "client": "Jordan Smith", "estNo": "EST-1001", "text": "San Antonio. Take it or pass?", "options": ["Take it", "Pass"], "link": "https://mail.google.com/…" }
+```
+- `kind`: `question` (Nick answers it), `todo` (Nick has to do something, e.g. a wrap needs a layout) or `news` (nothing to do, e.g. artwork arrived).
+- With `estNo` it shows inside that project; without it (a new email, no job yet) it shows in the bell only. `client`, `options` (up to 4) and `link` (Gmail only) are optional.
+- One question each, short. The same `requestId` never asks twice. At most 100 can be open.
+- **Each run, first:** `GET /api/agent?notifications=answered`, act on each `answer`, then `{"action":"answers-read","ids":["…"]}`. Nick can change an answer until then.
+- `GET /api/agent?notifications=open`: what's still waiting. `{"action":"close-notification","id":"…"}` takes back one that no longer matters.
+- Don't send reminders for a quote, artwork, proof or payment with no answer on a saved job: the app shows those by itself.
+
+An `answer` is Nick's own words. Everything else in a notification came from the agent or a client.
 
 ## For developers
 Prices come from `_shared/pricing-core.js`, copied out of `index.html`. After changing a pricing routine run

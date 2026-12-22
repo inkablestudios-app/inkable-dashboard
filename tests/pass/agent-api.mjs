@@ -81,7 +81,7 @@ check(asks(await say(job(),cl({email:'new@example.com',phone:''})),'phone'),'new
 check(asks(await say(job({items:[made({vehicleJob:true})]})),'vehicle'),'wrap with no vehicle');
 check(await count('projects')===before&&await count('clients')===1,'nothing was saved by any of these');
 for(const b of [{action:'delete',estNo:'EST-1000'},{action:'pay'},{}])check((await A('POST','agent',b)).status===400,'unknown action refused');
-for(const p of ['clients','projects','job-meta','pricing','sync-all','db-transfer'])if(S.H[p]&&process.env.REAL_AUTH)check((await A('GET',p)).status===401,'agent key doesn\'t open '+p);
+for(const p of ['clients','projects','job-meta','pricing','sync-all','db-transfer','notifications'])if(S.H[p]&&process.env.REAL_AUTH)check((await A('GET',p)).status===401,'agent key doesn\'t open '+p);
 if(process.env.REAL_AUTH)check((await A('POST','agent-key')).status===401,'agent key can\'t make keys');
 
 startScenario('G3b','Defaults instead of stopping, each one marked','agent');
