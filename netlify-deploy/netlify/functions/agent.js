@@ -25,7 +25,7 @@ const priceOut = b => ({
   breakdown: { items: b.summary.lineItems, setup: b.summary.setupTotal, design: b.summary.designTotal, install: b.summary.totalInstall, rush: b.summary.rushTotal,
     discount: b.summary.disc, minimumChargeAdjustment: b.summary.minChargeAdj, tax: b.summary.tax, cardFee: b.summary.processingFee },
   internal: { yourCost: b.cost, marginPct: b.marginPct, note: "For Nick only. Never put this in an email to the client." },
-  warnings: b.warnings,
+  warnings: b.warnings, assumptions: b.assumptions,
 });
 
 // The client's contact details: from their profile, else from the request.
@@ -79,7 +79,7 @@ async function createEstimate(req, body) {
     client = await saveClient(who);
     const desc = clean(body.job.description, 200);
     const deadline = clean(body.job.deadline, 200), extra = clean(body.internalNote, 2000);
-    const notes = [`[AI agent, ${shopDate()}] Made this estimate. Not sent to the client.`, deadline && "Client's deadline: " + deadline, ...b.warnings, extra].filter(Boolean).join("\n");
+    const notes = [`[AI agent, ${shopDate()}] Made this estimate. Not sent to the client.`, ...b.assumptions.map(a => "CHECK (assumed): " + a), deadline && "Client's deadline: " + deadline, ...b.warnings, extra].filter(Boolean).join("\n");
     // Take the next number; if someone takes it in between, try the one after.
     for (let i = 0; i < 5 && !job; i++) {
       const nums = numbersFrom(settings, await db.sql`SELECT est_no, project_num FROM projects`);

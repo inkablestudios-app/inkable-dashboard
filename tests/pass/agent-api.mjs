@@ -72,15 +72,37 @@ const asks=(r,f)=>r.status==='needs_info'&&r.missing.some(m=>m.field.includes(f)
 check(asks(await say(job({items:[made({unitPrice:5})]})),'unitPrice'),'a price from the agent'); check(asks(await say({...job(),discount:10}),'discount'),'a discount');
 check(asks(await say(job({items:[made({material:'Gold leaf'})]})),'material'),'unknown material'); check(asks(await say(job({items:[made({width:0})]})),'width'),'no width');
 check(asks(await say(job({items:[made({width:'24'})]})),'width'),'text instead of a number'); check(asks(await say(job({items:[made({qty:1.5})]})),'qty'),'half a piece');
-check(asks(await say(job({items:[{type:'saved',name:'Tent',qty:1}]})),'name'),'other-shop item with no saved price'); check(asks(await say(job({designNeeded:true})),'designNeeded'),'design time missing');
+check(asks(await say(job({items:[{type:'saved',name:'Tent',qty:1}]})),'name'),'other-shop item with no saved price');
 check(asks(await say(job({designNeeded:true,items:[made({designMinutes:95,designLevel:'basic'})]})),'designMinutes'),'design time not in 15-minute steps');
-check(asks(await say(job({installNeeded:true})),'installLevel'),'install level missing'); check(asks(await say(job({items:[]})),'items'),'no items'); check(asks(await say(null),'job'),'no job');
+check(asks(await say(job({installNeeded:true,items:[made({installLevel:'hard'})]})),'installLevel'),'made-up install level');
+check(asks(await say(job({designNeeded:true,items:[made({designLevel:'hard'})]})),'designLevel'),'made-up design level'); check(asks(await say(job({items:[made({designMinutes:60})]})),'designMinutes'),'design time with no design asked for');
+check(asks(await say(job({designNeeded:'yes'})),'designNeeded'),'text instead of true/false'); check(asks(await say(job({items:[]})),'items'),'no items'); check(asks(await say(null),'job'),'no job');
 check(asks(await say(job(),cl({email:'new@example.com',phone:''})),'phone'),'new client with no phone'); check(asks(await say(job(),cl({email:'nope'})),'email'),'bad email');
 check(asks(await say(job({items:[made({vehicleJob:true})]})),'vehicle'),'wrap with no vehicle');
 check(await count('projects')===before&&await count('clients')===1,'nothing was saved by any of these');
 for(const b of [{action:'delete',estNo:'EST-1000'},{action:'pay'},{}])check((await A('POST','agent',b)).status===400,'unknown action refused');
 for(const p of ['clients','projects','job-meta','pricing','sync-all','db-transfer'])if(S.H[p]&&process.env.REAL_AUTH)check((await A('GET',p)).status===401,'agent key doesn\'t open '+p);
 if(process.env.REAL_AUTH)check((await A('POST','agent-key')).status===401,'agent key can\'t make keys');
+
+startScenario('G3b','Defaults instead of stopping, each one marked','agent');
+{ const price=j=>A('POST','agent',{action:'price',job:j}), same=async(short,full,what,marks)=>{ const x=await price(short), y=await price(full);
+    check(x.status==='priced'&&y.status==='priced'&&near(x.total,y.total),what+': same price as spelling it out',JSON.stringify([x,y]));
+    check(x.assumptions?.length===marks.length&&marks.every((m,i)=>m.test(x.assumptions[i])),what+': marked',JSON.stringify(x.assumptions)); check(y.assumptions?.length===0,what+': nothing marked when it was given',JSON.stringify(y.assumptions)); };
+  const big={width:10,height:8,unit:'ft'}, bare=(o={})=>{ const j=job(o); for(const k of ['designNeeded','installNeeded'])if(!(k in o))delete j[k]; return j; };
+  await same(bare({items:[made(big)]}),job({items:[made(big)]}),'not mentioned',[/artwork ready/,/pickup/]);
+  await same(job({installNeeded:true,items:[made(big)]}),job({installNeeded:true,items:[made({...big,installLevel:'standard'})]}),'install level',[/install level set to Standard/]);
+  await same(job({designNeeded:true,items:[made(big),made(big)]}),job({designNeeded:true,items:[made({...big,designMinutes:60,designLevel:'standard'}),made(big)]}),'design hour, once per job',[/Item 1: design time set to 1 hour, standard/]);
+  await same(job({designNeeded:true,items:[made({...big,designMinutes:90})]}),job({designNeeded:true,items:[made({...big,designMinutes:90,designLevel:'standard'})]}),'design level only',[/design level set to Standard/]);
+  await same(job({designNeeded:true,items:[{type:'saved',name:'Business cards (500)',qty:2}]}),job({designNeeded:true,items:[{type:'saved',name:'Business cards (500)',qty:2,designMinutes:60,designLevel:'standard'}]}),'design on a saved item',[/1 hour/]);
+  check(asks(await price(bare({items:[made({width:undefined})]})),'width'),'a missing size still goes to the client');
+  check(asks(await price(bare({items:[made({installLevel:'basic'})]})),'installNeeded'),'an install level is never silently priced as pickup');
+  const n0=await count('projects'), r=await A('POST','agent',{action:'create-estimate',requestId:'defaults-1',client:cl(),job:bare({designNeeded:true,items:[{type:'saved',name:'Business cards (500)',qty:2}]})});
+  check(r.status==='created'&&r.assumptions.length===2,'saved with defaults',JSON.stringify(r));
+  await E('pullFromServerOnLoad()'); await sleep(60); const p=E(`getProjects().find(p=>p.estNo==='${r.estNo}')`), notes=E(`getJobMeta('${p.id}').notes`);
+  check((notes.match(/CHECK \(assumed\)/g)||[]).length===2&&/1 hour/.test(notes)&&/pickup/.test(notes),'internal notes list each default',notes);
+  E(`editInPricer('${p.id}')`); await sleep(40); check(near(E('gatherPricerPDFData().total'),r.total),'pricer shows the same total'); E('pricerCleanState=pricerSnapshot();closePricer()');
+  const pg=await (await S.route('/api/proof-public?token='+r.clientLink.split('token=')[1])).text(); check(!/assumed|CHECK/.test(pg),'the client never sees the marks');
+  await S.pg.query('DELETE FROM projects WHERE est_no=$1',[r.estNo]); check(await count('projects')===n0,'test estimate removed'); await E('pullFromServerOnLoad()'); }
 
 startScenario('G4','Retries and existing clients','agent');
 const one={action:'create-estimate',requestId:'same-message',client:cl({phone:'999',name:'Someone Else'}),job:job()};

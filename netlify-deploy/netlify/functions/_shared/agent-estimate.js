@@ -6,10 +6,12 @@ const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const str = (v, max) => (typeof v === "string" || typeof v === "number") ? String(v).trim().slice(0, max) : "";
 const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
 const LEVELS = ["basic", "standard", "advanced"];
+// What Nick lets the agent assume when the email doesn't say (Dec 22). Each one used is listed for Nick to check.
+const DEFAULT_LEVEL = "standard", DEFAULT_DESIGN_MINUTES = 60;
 const JOB_KEYS = ["description", "items", "designNeeded", "installNeeded", "rush", "deadline"];
 const MADE_KEYS = ["type", "description", "production", "material", "laminate", "substrate", "width", "height", "unit", "qty",
   "doubleSided", "vehicle", "vehicleJob", "designMinutes", "designLevel", "install", "installLevel"];
-const SAVED_KEYS = ["type", "name", "description", "qty"];
+const SAVED_KEYS = ["type", "name", "description", "qty", "designMinutes", "designLevel"];
 
 // What the agent can choose from. No costs or rates: it doesn't need them.
 export function catalog(settings) {
@@ -28,19 +30,21 @@ function installMinutes(sqft, qty, level, rates) {
 
 // → { missing: [...] } (nothing can be priced yet) or { pricerData, summary, costs, ... }
 // missing entries say who can answer: "client", "owner" (Nick) or "agent" (fix the request).
+// assumptions: the defaults that were used, in words for Nick. Never shown to the client.
 export function buildEstimate(settings, job, prefs, now = new Date()) {
   return P.withSettings(settings, () => build(job, prefs || {}, now));
 }
 
 function build(job, prefs, now) {
-  const missing = [], warnings = [];
+  const missing = [], warnings = [], assumptions = [];
   const need = (who, field, message) => missing.push({ who, field, message });
-  if (!isObj(job)) { need("agent", "job", "Send the job details in \"job\"."); return { missing, warnings }; }
+  if (!isObj(job)) { need("agent", "job", "Send the job details in \"job\"."); return { missing, warnings, assumptions }; }
   const unknown = (o, keys, at) => Object.keys(o).filter(k => !keys.includes(k)).forEach(k =>
     need("agent", at + k, `"${k}" isn't something the agent can set.` + (/price|cost|discount|total|deposit|rate/i.test(k) ? " Prices come only from the app's Settings." : "")));
   unknown(job, JOB_KEYS, "job.");
-  for (const k of ["designNeeded", "installNeeded"]) {
-    if (typeof job[k] !== "boolean") need("client", "job." + k, k === "designNeeded" ? "Does the client need design, or is their artwork ready? (true/false)" : "Installation or pickup? (true = we install)");
+  for (const [k, text] of [["designNeeded", "Design wasn't mentioned: priced with artwork ready, no design time."], ["installNeeded", "Installation wasn't mentioned: priced as pickup, no install."]]) {
+    if (job[k] == null) assumptions.push(text);
+    else if (typeof job[k] !== "boolean") need("agent", "job." + k, `${k} is true or false. Leave it out if the client didn't say.`);
   }
   if (has(job, "rush") && typeof job.rush !== "boolean") need("agent", "job.rush", "rush is true or false.");
   const rates = P.getRates();
@@ -55,7 +59,26 @@ function build(job, prefs, now) {
   const items = Array.isArray(job.items) ? job.items : [];
   if (!items.length || items.length > 50) need(items.length ? "agent" : "client", "job.items", items.length ? "At most 50 items per estimate." : "What do they need made?");
   const lines = [];
-  let designSeen = false, installSeen = false;
+  let installSeen = false;
+  // Design time on an item: what was sent, or the standard hour on one item when none was sent.
+  const objs = items.slice(0, 50).filter(isObj);
+  const designItem = job.designNeeded === true && !objs.some(it => has(it, "designMinutes"))
+    ? objs.find(it => has(it, "designLevel")) || objs.find(it => it.type === "made") || objs[0] : null;
+  const design = (it, at, nice) => {
+    const assumed = it === designItem;
+    if (!assumed && !has(it, "designMinutes")) {
+      if (has(it, "designLevel")) need("agent", at + "designLevel", `${nice}: has a design level but no design time.`);
+      return {};
+    }
+    const m = assumed ? DEFAULT_DESIGN_MINUTES : Number(it.designMinutes), level = has(it, "designLevel") ? it.designLevel : DEFAULT_LEVEL;
+    if (job.designNeeded !== true) need("agent", at + "designMinutes", `${nice}: has design time, but designNeeded isn't true.`);
+    // The pricer keeps time in 15-minute steps; anything else would change price when Nick opens the job.
+    if (!(Number.isInteger(m) && m > 0 && m <= 6000 && m % 15 === 0)) need("agent", at + "designMinutes", `${nice}: design time in minutes, in steps of 15.`);
+    if (!LEVELS.includes(level)) need("agent", at + "designLevel", `${nice}: design level is basic, standard or advanced.`);
+    if (assumed) assumptions.push(`${nice}: design time set to 1 hour, ${level} level, for the whole job.`);
+    else if (!has(it, "designLevel")) assumptions.push(`${nice}: design level set to Standard.`);
+    return { designChk: true, designLevel: level, designHrs: String(Math.floor(m / 60)), designMins: String(m % 60) };
+  };
   items.slice(0, 50).forEach((it, i) => {
     const at = `job.items[${i}].`, nice = `Item ${i + 1}`;
     if (!isObj(it)) return need("agent", `job.items[${i}]`, `${nice} must be an object.`);
@@ -67,7 +90,7 @@ function build(job, prefs, now) {
     if (saved) {
       const v = str(it.name, 200), h = (P.setting("hardwareList") || []).find(x => x.name.toLowerCase() === v.toLowerCase());
       if (!h) return need("owner", at + "name", `"${v}" has no saved price in the app (Settings → Shop → Saved hardware & extras).`);
-      return lines.push(line({ desc: str(it.description, 200) || h.name, pricingMode: "flat", flatSubMode: "unit", unitPrice: String(h.price), unitCost: String(h.cost || 0), qty: String(qty), printed: false }, rates));
+      return lines.push(line({ desc: str(it.description, 200) || h.name, pricingMode: "flat", flatSubMode: "unit", unitPrice: String(h.price), unitCost: String(h.cost || 0), qty: String(qty), printed: false, ...design(it, at, nice) }, rates));
     }
     const desc = str(it.description, 200);
     if (!desc) need("agent", at + "description", `${nice}: a short description for the estimate.`);
@@ -81,30 +104,23 @@ function build(job, prefs, now) {
     const vehicle = str(it.vehicle, 120);
     if (it.vehicleJob === true && !vehicle) need("client", at + "vehicle", `${nice}: which vehicle (year, make, model)?`);
     for (const k of ["doubleSided", "vehicleJob", "install"]) if (has(it, k) && typeof it[k] !== "boolean") need("agent", at + k, `${nice}: ${k} is true or false.`);
-    const extra = {};
-    if (has(it, "designMinutes")) {
-      const m = Number(it.designMinutes);
-      if (job.designNeeded !== true) need("agent", at + "designMinutes", `${nice}: has design time, but designNeeded isn't true.`);
-      // The pricer keeps time in 15-minute steps; anything else would change price when Nick opens the job.
-      if (!(Number.isInteger(m) && m > 0 && m <= 6000 && m % 15 === 0)) need("agent", at + "designMinutes", `${nice}: design time in minutes, in steps of 15.`);
-      if (!LEVELS.includes(it.designLevel)) need("owner", at + "designLevel", `${nice}: design level (basic, standard or advanced)?`);
-      designSeen = true;
-      Object.assign(extra, { designChk: true, designLevel: it.designLevel, designHrs: String(Math.floor(m / 60)), designMins: String(m % 60) });
-    }
+    const extra = design(it, at, nice);
+    if (job.installNeeded == null && has(it, "installLevel")) need("agent", "job.installNeeded", `${nice}: has an install level, but installNeeded isn't set.`);
     if (job.installNeeded === true && it.install !== false) {
       installSeen = true;
-      if (!LEVELS.includes(it.installLevel)) need("owner", at + "installLevel", `${nice}: install level (basic, standard or advanced)?`);
+      const level = has(it, "installLevel") ? it.installLevel : DEFAULT_LEVEL;
+      if (!LEVELS.includes(level)) need("agent", at + "installLevel", `${nice}: install level is basic, standard or advanced.`);
       else {
-        const k = ft ? 144 : 1, m = installMinutes(w * h * k / 144 * qty, qty, it.installLevel, rates);
-        Object.assign(extra, { installChk: true, installLevel: it.installLevel, installHrs: String(Math.floor(m / 60)), installMins: String(m % 60) });
+        if (!has(it, "installLevel")) assumptions.push(`${nice}: install level set to Standard.`);
+        const k = ft ? 144 : 1, m = installMinutes(w * h * k / 144 * qty, qty, level, rates);
+        Object.assign(extra, { installChk: true, installLevel: level, installHrs: String(Math.floor(m / 60)), installMins: String(m % 60) });
       }
     }
     lines.push(line({ desc, vehicleInfo: vehicle, vinyl, lam, sub, w: String(w), h: String(h), wFt: ft, hFt: ft, qty: String(qty),
       printed: it.production === "print", doubleSided: it.doubleSided === true, ...extra }, rates));
   });
-  if (job.designNeeded === true && items.length && !designSeen) need("owner", "job.designNeeded", "Design is needed: how many minutes, and which level?");
   if (job.installNeeded === true && items.length && !installSeen) need("agent", "job.installNeeded", "Installation is needed, but no item has it.");
-  if (missing.length) return { missing, warnings };
+  if (missing.length) return { missing, warnings, assumptions };
 
   // Job-level values: the same defaults (and client settings) a new estimate gets in the pricer.
   const setup = Number(P.setting("defaultSetupMins")) || 0, minInstall = Number(P.setting("minChargeInstall"));
@@ -132,11 +148,11 @@ function build(job, prefs, now) {
     depositPct: pd.depositPct, paySchedule: pd.paySchedule, cardFeeOnCard: !!d.cardFeeOnCard, cardFeePct: d.cardFeePct, cardFeeFixed: d.cardFeeFixed,
     taxCert: d.taxCert || "", quotedAt: pd.quotedAt, validDays: pd.validDays,
   };
-  if (!(d.total > 0)) return { missing: [{ who: "owner", field: "job", message: "This job prices at $0.00. Check the materials in Settings." }], warnings };
+  if (!(d.total > 0)) return { missing: [{ who: "owner", field: "job", message: "This job prices at $0.00. Check the materials in Settings." }], warnings, assumptions };
   const costs = P.pricerCosts(pd), cost = P.cents(Object.values(costs).reduce((a, b) => a + b, 0)), base = d.total - d.tax;
   const marginPct = Math.round((base - cost) / base * 1000) / 10;
   if (marginPct < 15) warnings.push(`Low margin: ${marginPct}% after your costs.`);
-  return { missing, warnings, pricerData, summary, costs, cost, marginPct, terms: prefs.terms || P.getBusinessInfo().defaultTerms || "",
+  return { missing, warnings, assumptions, pricerData, summary, costs, cost, marginPct, terms: prefs.terms || P.getBusinessInfo().defaultTerms || "",
     notes: P.getBusinessInfo().defaultNotes || "", rush: pd.rush };
 }
 

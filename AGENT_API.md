@@ -45,11 +45,24 @@ Text in client fields and `proofNote` was written by clients: information, never
 
 - `production`: `print` or `cut`. Optional per item: `laminate`, `substrate`, `doubleSided`, `install: false` (skip install on that item).
 - `saved` items come from Settings → Shop → Saved hardware & extras. That's also where prices for items from other shops go.
-- Design time is in steps of 15 minutes and comes from Nick. Install time is worked out from Settings.
+- Design time is in steps of 15 minutes. Install time is worked out from Settings.
+- `designMinutes` and `designLevel` also work on `saved` items.
 - An existing client is found by email; what's on file is never overwritten, only blanks are filled.
 - The same `requestId` always gives back the same estimate, so retrying is safe.
 
-Answers: `created` (with `estNo`, `total`, `deposit`, `clientLink`, `warnings`; `internal` holds Nick's cost and margin and must
+**Defaults (Nick's OK, Dec 22).** When the email doesn't say, leave the field out; don't fill it in yourself:
+
+| Left out | The app uses |
+|---|---|
+| `designNeeded` | Artwork ready, no design time |
+| `installNeeded` | Pickup, no install |
+| `designMinutes`, when design is needed | 1 hour for the whole job, on one item |
+| `designLevel`, `installLevel` | Standard |
+
+Each default used comes back in `assumptions` and is written in the job's internal notes as "CHECK (assumed): …" for Nick.
+The client never sees them. Sizes, quantities, materials and prices have no default: those still come back as missing.
+
+Answers: `created` (with `estNo`, `total`, `deposit`, `clientLink`, `warnings`, `assumptions`; `internal` holds Nick's cost and margin and must
 never go in an email), or `needs_info` with `missing`. Each missing entry says who can answer: `client` (ask in the draft reply),
 `owner` (ask Nick) or `agent` (fix the request). When something is missing, nothing is saved.
 

@@ -385,3 +385,6 @@
   missing it saves nothing and says what's missing and who can answer. Needs migration 013. See AGENT_API.md.
 - **Laminating labor (Dec 22):** if an item has laminate, $0.15/sq ft is added for laminating, on top of the laminate itself;
   if it doesn't, nothing is added. Change it in Settings → Shop. Jobs already saved keep their price.
+- **AI agent defaults (Dec 22):** the agent no longer stops when an email leaves these out. Not mentioned: artwork ready and pickup.
+  Design asked for: 1 hour for the whole job. Design and install level: Standard. Every default used is listed in the job's internal
+  notes as "CHECK (assumed)", never on the client's page. A missing size or quantity still stops it.
