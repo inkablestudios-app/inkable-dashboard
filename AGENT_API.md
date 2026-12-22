@@ -71,10 +71,12 @@ Also: `{"action":"add-note","estNo":"…","note":"…"}` and `{"action":"awaitin
 ## Tell or ask Nick (notifications)
 ```json
 { "action": "notify", "requestId": "the email's message id + what it's about, e.g. 18c…-area", "kind": "question",
-  "client": "Jordan Smith", "estNo": "EST-1001", "text": "San Antonio. Take it or pass?", "options": ["Take it", "Pass"], "link": "https://mail.google.com/…" }
+  "client": "Jordan Smith", "estNo": "EST-1001", "text": "Wants 4 yard signs in San Antonio.", "options": ["Take it", "Pass"], "link": "https://mail.google.com/…" }
 ```
 - `kind`: `question` (Nick answers it), `todo` (Nick has to do something, e.g. a wrap needs a layout) or `news` (nothing to do, e.g. artwork arrived).
 - With `estNo` it shows inside that project; without it (a new email, no job yet) it shows in the bell only. `client`, `options` (up to 4) and `link` (Gmail only) are optional.
+- **Wording:** `text` only says what the client wants or what happened, e.g. "Asks for a price break on the second van." Never end it with
+  "What should I tell them?" or similar (the app removes it). Put the likely answers in `options`; Nick likes those buttons.
 - One question each, short. The same `requestId` never asks twice. At most 100 can be open.
 - **Each run, first:** `GET /api/agent?notifications=answered`, act on each `answer`, then `{"action":"answers-read","ids":["…"]}`. Nick can change an answer until then.
 - `ownerReplies: true` means Nick pressed "I'll reply myself": don't draft anything for that email and don't ask about it again. If a draft is

@@ -149,7 +149,9 @@ async function noteRows(which) {
 async function notify(body) {
   const requestId = clean(body.requestId, 300);
   if (requestId.length < 6) return reply({ error: "requestId is required: the email's message id plus what it's about, so a retry can't ask twice." }, 400);
-  const kind = clean(body.kind, 20), text = clean(body.text, 600);
+  const kind = clean(body.kind, 20), said = clean(body.text, 600);
+  // Nick wants only what the client asks for, without "What should I tell them?" after it.
+  const text = said.replace(/(^|[.!?]\s+)(so,?\s+)?(what|how) (should|do|can) (i|we) (tell|say|answer|reply|respond)\b[^.!?]*\?\s*$/i, "$1").trim() || said;
   if (!["question", "todo", "news"].includes(kind)) return reply({ error: "kind must be question, todo or news." }, 400);
   if (!text) return reply({ error: "text is required." }, 400);
   if (body.options !== undefined && !Array.isArray(body.options)) return reply({ error: "options must be a list of short answers." }, 400);

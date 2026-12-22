@@ -54,6 +54,9 @@ let opened=''; const openWas=D.w.open; D.w.open=u=>{ opened=u; }; E(`openJobPage
 check(opened==='https://mail.google.com/mail/#all/7','opens the email'); check(need(D,a.id).length===0&&/replying to this one yourself/.test($('job-page').textContent),'question closed, kept in the history');
 const own=(await ag('GET','?notifications=answered')).notifications; check(own.find(x=>x.id===r7.id).ownerReplies===true&&own.filter(x=>x.ownerReplies).length===1,'agent is told not to draft, for that one only',JSON.stringify(own)); E('closeJobPage()');
 
+{ const w1=await ag('POST','',{action:'notify',requestId:'m8-word',kind:'question',text:'Asks for a price break on the second van. What should I tell them?'}), w2=await ag('POST','',{action:'notify',requestId:'m9-word',kind:'question',text:'Asks how should we install it. Take it or pass?'});
+check(w1.text==='Asks for a price break on the second van.'&&w2.text==='Asks how should we install it. Take it or pass?','no "What should I tell them?" at the end',w1.text+' / '+w2.text); await ag('POST','',{action:'close-notification',ids:[w1.id,w2.id]}); }
+
 startScenario('N3','Reminders: 3 days, snooze, hold, late payment');
 await setAt(b.id,'awaiting',2); await sync(D); check(need(D,b.id).length===0,'proof waiting 2 days: nothing');
 await setAt(b.id,'awaiting',4); await sync(D); check(need(D,b.id,'proof').length===1,'4 days: reminder');
