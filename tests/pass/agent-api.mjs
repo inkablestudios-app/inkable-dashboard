@@ -56,27 +56,15 @@ for(const j of cases){
 check(await count('clients')===1,'one client for five jobs'); 
 E(`openJobModal(getProjects()[0].id)`); await sleep(40); check(d.body.textContent.includes('[AI agent,')||[...d.querySelectorAll('textarea')].some(t=>t.value.includes('[AI agent,')),'job page says the agent made it');
 
-startScenario('G2b','"If you laminate" price','agent');
+startScenario('G2b','Laminating labor: only if the item has laminate','agent');
 { const O='Oraguard 210 Over-Laminate', V='Orajet 3165 (4 Mil Intermediate Calendered)', big={width:10,height:8,unit:'ft'};
-  const price=async j=>A('POST','agent',{action:'price',job:j});
-  const bare=await price(job({items:[made({material:V,...big})]})), lam=await price(job({items:[made({material:V,laminate:O,...big})]}));
-  check(bare.ifLaminated&&near(bare.ifLaminated.total,lam.total),'equals the real laminated price',JSON.stringify([bare.ifLaminated,lam.total]));
-  const L0=E("Number(getLaminate()['"+O+"'])*getRates().markup"), diff=lam.breakdown.items[0].matTotal-bare.breakdown.items[0].matTotal;
-  check(Math.abs(diff-(L0+0.15)*80)<0.02,'laminate + $0.15/sqft',diff+' vs '+(L0+0.15)*80);
-  check(!lam.ifLaminated,'not offered when already laminated');
-  check(!(await price(job({items:[made({material:'Fellers Black Label Banner',...big})]}))).ifLaminated,'not offered on banners');
-  check(!(await price(job({items:[made({production:'cut',material:'Oracal 651 Intermediate Cal',...big})]}))).ifLaminated,'not offered on cut vinyl');
-  const mix=await price(job({items:[made({material:V,...big}),made({material:'Fellers Black Label Banner',...big})]})), mixL=await price(job({items:[made({material:V,laminate:O,...big}),made({material:'Fellers Black Label Banner',...big})]}));
-  check(near(mix.ifLaminated.total,mixL.total),'mixed job: only the print changes');
-  const r=await A('POST','agent',{action:'create-estimate',requestId:'lam-option-1',client:cl(),job:job({items:[made({material:V,...big})]})});
-  const pg=await (await S.route('/api/proof-public?token='+r.clientLink.split('token=')[1])).json(); check(near(pg.estimateSummary.lamOption.total,r.ifLaminated.total),'client page gets it');
-  await E('pullFromServerOnLoad()'); await sleep(60); const id=E(`getProjects().find(p=>p.estNo==='${r.estNo}').id`);
-  E(`editInPricer('${id}')`); await sleep(40); check($('lpLamOption')?.textContent.includes(E(`fmt(${r.ifLaminated.total})`)),'pricer preview shows it');
-  $('pricerSaveBtn').click(); await sleep(80); check(near(E(`getProjects().find(p=>p.id==='${id}').state.form.estimateSummary.lamOption.total`),r.ifLaminated.total),'same after a Dashboard save'); E('pricerCleanState=pricerSnapshot();closePricer()');
-  // a job saved before laminating labor existed keeps its price
-  E(`(()=>{const l=getProjects(),p=l.find(x=>x.id==='${id}');const pd=JSON.parse(p.state.form.pricerData);delete pd.rates.lamLaborRate;pd.lines[0].lam='${O}';pd.lines[0].lamCost=1;pd.lines[0].lamMk=2;window.__o={state:{form:{pricerData:JSON.stringify(pd)}}};})()`);
-  check(near(E('gatherPricerPDFDataFromSaved(__o).lineData[0].matTotal'),bare.breakdown.items[0].matTotal+160),'older jobs don\'t get the new labor');
-  E("(()=>{const d=JSON.parse(localStorage.getItem(PRICING_KEY));d.lamOffer='';localStorage.setItem(PRICING_KEY,JSON.stringify(d));})()"); check(E(`laminateOption(getProjects().find(p=>p.id==='${id}'))`)===null,'can be turned off'); await E('pullFromServerOnLoad()');
+  const price=async o=>(await A('POST','agent',{action:'price',job:job({items:[made({material:V,...big,...o})]})})).breakdown.items[0].matTotal;
+  const r=E('getRates()'), v=E(`getVinyl()['${V}']`), l=E(`getLaminate()['${O}']`);
+  const bare=await price({}), lam=await price({laminate:O});
+  check(near(bare,((v+r.printCost)*r.markup+r.printLaborRate)*80),'no laminate: nothing added',bare);
+  check(near(lam,((v+r.printCost+l)*r.markup+r.printLaborRate+0.15)*80),'laminate: its price + $0.15/sqft',lam);
+  const old=lab=>E(`gatherPricerPDFDataFromSaved({state:{form:{pricerData:JSON.stringify({rates:(()=>{const x=rateSnapshot();${lab?'':'delete x.lamLaborRate;'}return x;})(),lines:[{vinyl:'${V}',vinylCost:1,lam:'${O}',lamCost:1,printed:true,w:'10',h:'8',wFt:true,hFt:true,qty:'1'}]})}}}).lineData[0].matTotal`);
+  check(near(old(true)-old(false),12),'a job saved before this keeps its price',old(true)+' '+old(false));
 }
 startScenario('G3','Refuses instead of guessing','agent');
 const before=await count('projects'); const say=async(j,c=cl(),extra={})=>A('POST','agent',{action:'create-estimate',requestId:'bad-'+Math.random(),client:c,job:j,...extra});

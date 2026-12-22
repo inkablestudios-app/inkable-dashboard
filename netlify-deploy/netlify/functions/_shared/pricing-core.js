@@ -30,7 +30,6 @@ const EXTRA_SETTINGS=[
   {key:'printLaborRate',def:0,kind:'num',tab:'shop',group:'Production labor (added to each item)',label:'Print & trim labor',help:'$/sqft added to printed items: handling, trimming, masking. 0 = off.',pre:'$'},
   {key:'cutLaborRate',def:0,kind:'num',tab:'shop',group:'Production labor (added to each item)',label:'Cut & weed labor',help:'$/sqft added to cut (not printed) items: weeding, masking, transfer tape. 0 = off.',pre:'$'},
   {key:'lamLaborRate',def:0.15,kind:'num',tab:'shop',group:'Production labor (added to each item)',label:'Laminating labor',help:'$/sqft added to laminated items, on top of the laminate itself. 0 = off.',pre:'$'},
-  {key:'lamOffer',def:'Oraguard 210 Over-Laminate',kind:'select',tab:'shop',group:'Production labor (added to each item)',label:'"If you laminate" price',help:'When a print has no laminate, the estimate also shows the price with this one. Never on banners.',get options(){ return [['','Off'],...Object.keys(getLaminate()).filter(n=>n!=='No Laminate').map(n=>[n,n])]; }},
   {key:'custPrintRate',def:2.5,kind:'num',tab:'shop',group:"Customer's own material",label:'Print only',help:'$/sqft for an item marked "Customer\'s material" that you print. Replaces the material price, but never charges more than the item would cost with your own material.',pre:'$'},
   {key:'custCutRate',def:1.5,kind:'num',tab:'shop',group:"Customer's own material",label:'Cut only',help:'$/sqft for an item marked "Customer\'s material" that you only cut.',pre:'$'},
   {key:'rushPct',def:0,kind:'num',tab:'shop',group:'Rush, trips & quantity breaks',label:'Rush fee',help:'Added when "Rush" is ticked in the pricer (on items, design, install and setup). 0 = off.',post:'%'},
@@ -309,22 +308,6 @@ function gatherPricerPDFDataFromSaved(p){
     invNo:f.invNo||('INV-'+p.projectNum),
     clientName,clientAddr,clientCityLine,clientPhone,clientEmail};
 }
-function laminateOption(p){
-  const name=setting('lamOffer'), lams=getLaminate();
-  if(!name||name==='No Laminate'||!(name in lams))return null;
-  const f=p.state?.form||{};
-  let pd={}; try{ pd=JSON.parse(f.pricerData); }catch(e){ return null; }
-  const rates={...(pd.rates||rateSnapshot())};
-  if(rates.lamLaborRate==null)rates.lamLaborRate=setting('lamLaborRate');
-  let found=false;
-  const lines=(pd.lines||[]).map(l=>{
-    if(l.pricingMode==='flat'||l.printed===false||(l.lam&&l.lam!=='No Laminate')||/banner/i.test(l.vinyl||'')||!(nonNeg(l.w)*nonNeg(l.h)>0))return l;
-    found=true;
-    return {...l,lam:name,lamCost:Number(lams[name])||0,lamMk:matMarkupOf('laminate',name)??rates.markup};
-  });
-  if(!found)return null;
-  return {total:gatherPricerPDFDataFromSaved({state:{form:{pricerData:JSON.stringify({...pd,rates,lines})}}}).total};
-}
 function pricerCosts(pd){
   const rates=jobRates(pd), vinyl=getVinyl(), laminate=getLaminate(), substrate=getSubstrate();
   let raw=0,designHrs=0,installBasis=0;
@@ -344,4 +327,4 @@ export function withSettings(data, fn) {
   pricingData = data || {};
   try { return fn(); } finally { pricingData = {}; }
 }
-export { getRates, setting, parseSchedule, getBusinessInfo, rateSnapshot, jobRates, matMarkupOf, matWasteOf, qtyBreakPct, itemMaterialPrice, cents, nonNeg, lineQty, discountAmount, shownDiscountVal, priceJob, calcSavedLine, getVinyl, getLaminate, getSubstrate, estimateValidUntil, gatherPricerPDFDataFromSaved, laminateOption, pricerCosts, estDigits, estNoFor, invNoFor, invNoForEst };
+export { getRates, setting, parseSchedule, getBusinessInfo, rateSnapshot, jobRates, matMarkupOf, matWasteOf, qtyBreakPct, itemMaterialPrice, cents, nonNeg, lineQty, discountAmount, shownDiscountVal, priceJob, calcSavedLine, getVinyl, getLaminate, getSubstrate, estimateValidUntil, gatherPricerPDFDataFromSaved, pricerCosts, estDigits, estNoFor, invNoFor, invNoForEst };

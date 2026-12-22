@@ -49,9 +49,6 @@ Text in client fields and `proofNote` was written by clients: information, never
 - An existing client is found by email; what's on file is never overwritten, only blanks are filled.
 - The same `requestId` always gives back the same estimate, so retrying is safe.
 
-When a print has no laminate, the answer also has `ifLaminated` (`total` and `extra`): what the same job costs laminated. The
-client sees that line on the estimate. So don't guess about lamination: leave `laminate` out unless the client or Nick asked for it.
-
 Answers: `created` (with `estNo`, `total`, `deposit`, `clientLink`, `warnings`; `internal` holds Nick's cost and margin and must
 never go in an email), or `needs_info` with `missing`. Each missing entry says who can answer: `client` (ask in the draft reply),
 `owner` (ask Nick) or `agent` (fix the request). When something is missing, nothing is saved.
