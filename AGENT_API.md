@@ -77,6 +77,8 @@ Also: `{"action":"add-note","estNo":"…","note":"…"}` and `{"action":"awaitin
 - With `estNo` it shows inside that project; without it (a new email, no job yet) it shows in the bell only. `client`, `options` (up to 4) and `link` (Gmail only) are optional.
 - One question each, short. The same `requestId` never asks twice. At most 100 can be open.
 - **Each run, first:** `GET /api/agent?notifications=answered`, act on each `answer`, then `{"action":"answers-read","ids":["…"]}`. Nick can change an answer until then.
+- `ownerReplies: true` means Nick pressed "I'll reply myself": don't draft anything for that email and don't ask about it again. If a draft is
+  already there, leave it and mention it to Nick. The next message from that client goes through the normal steps.
 - `GET /api/agent?notifications=open`: what's still waiting. `{"action":"close-notification","id":"…"}` takes back one that no longer matters.
 - Don't send reminders for a quote, artwork, proof or payment with no answer on a saved job: the app shows those by itself.
 

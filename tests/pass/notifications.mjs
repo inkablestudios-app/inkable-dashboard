@@ -48,6 +48,12 @@ E('showNeedsYou()'); check(d.querySelectorAll('#projects-list .job-row').length=
 E(`openJobPage('${a.id}')`); d.querySelector('#job-page .nt-type button').click(); await sleep(60); E("switchTab('projects')"); check(pills().length===0,'answered: the dot is gone'); check((await ag('GET','?notifications=answered')).notifications[0].answer==='5% off','typed answer reaches the agent');
 E("setStatusFilter('all',document.querySelector('.filter-pill[data-status=all]'))");
 
+startScenario('N2b','"I\'ll reply myself"');
+const r7=await ag('POST','',{action:'notify',requestId:'m7-own',kind:'question',estNo:a.estNo,text:'Unhappy client. What do I say?',link:'https://mail.google.com/mail/#all/7'}); await sync(D);
+let opened=''; const openWas=D.w.open; D.w.open=u=>{ opened=u; }; E(`openJobPage('${a.id}')`); const mine=[...$('job-page').querySelectorAll('.nt-acts button')].find(x=>/I'll reply myself/.test(x.textContent)); mine.click(); await sleep(60); D.w.open=openWas;
+check(opened==='https://mail.google.com/mail/#all/7','opens the email'); check(need(D,a.id).length===0&&/replying to this one yourself/.test($('job-page').textContent),'question closed, kept in the history');
+const own=(await ag('GET','?notifications=answered')).notifications; check(own.find(x=>x.id===r7.id).ownerReplies===true&&own.filter(x=>x.ownerReplies).length===1,'agent is told not to draft, for that one only',JSON.stringify(own)); E('closeJobPage()');
+
 startScenario('N3','Reminders: 3 days, snooze, hold, late payment');
 await setAt(b.id,'awaiting',2); await sync(D); check(need(D,b.id).length===0,'proof waiting 2 days: nothing');
 await setAt(b.id,'awaiting',4); await sync(D); check(need(D,b.id,'proof').length===1,'4 days: reminder');

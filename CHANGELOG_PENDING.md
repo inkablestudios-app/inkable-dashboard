@@ -399,6 +399,7 @@
   a Done job still unpaid after 3 days. Before production a balance is no longer called late. On Hold jobs get no quote,
   artwork or proof reminders. "Prepare Proof" and "Send Proof" no longer get a "sitting" reminder (not on the whiteboard).
   New settings quoteWaitDays and balanceWaitDays replace staleEstimateDays, whose saved value is not used any more.
+- Agent questions have an "I'll reply myself" button: closes the question, opens the email, and tells the agent not to draft.
 - The AI agent can ask, tell and read answers (AGENT_API.md). Needs migration 014 (new tables notifications, notif_state).
 - Known gap: the app doesn't record when the final invoice was sent, so "3 days after the invoice" can only be counted
   once the job is Done. In production it still counts from the estimate's date (Settings, 14 days).

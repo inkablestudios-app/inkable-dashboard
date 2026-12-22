@@ -135,8 +135,9 @@ function jobOut(req, settings, r) {
 }
 
 // ── Notifications: what the agent tells or asks Nick ──
+const REPLY_MYSELF = "I'll reply myself"; // the Dashboard's button saves exactly this (index.html)
 const noteOut = n => ({ id: n.id, kind: n.kind, estNo: n.est_no || null, client: n.client, text: n.body, options: n.options || [], link: n.link,
-  createdAt: n.created_at, answer: n.answer || null, answeredAt: n.answered_at || null });
+  createdAt: n.created_at, answer: n.answer || null, ownerReplies: n.answer === REPLY_MYSELF, answeredAt: n.answered_at || null });
 async function noteRows(which) {
   return db.sql`
     SELECT n.*, p.est_no FROM notifications n LEFT JOIN projects p ON p.id = n.project_id LEFT JOIN notif_state s ON s.key = 'ag|' || n.id

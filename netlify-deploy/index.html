@@ -4825,6 +4825,7 @@ function announceNotifs(){
 let notifView='short';         // the bell: 'short' or 'history'
 let notifOpenKey='';           // the item opened inside the bell (one with no project)
 let jobPageNews=new Set();     // news that was new when this job was opened: read, but still shown on top
+const REPLY_MYSELF='I\'ll reply myself'; // the agent's address looks for exactly this answer (agent.js)
 let notifEditing='';           // an answered question being changed
 const notifDrafts={};          // answers being typed
 function notifTime(at){
@@ -4840,13 +4841,13 @@ function notifCard(n,opts){
   const btn=(act,label,extra)=>`<button class="pay-record-btn" onclick="event.stopPropagation();notifAct(this,'${act}')"${extra||''}>${label}</button>`;
   let acts='';
   if(need&&n.type==='question')acts=(n.options||[]).map((o,i)=>btn('option',escapeHtml(o),` data-i="${i}"`)).join('')
-    +`<span class="nt-type"><input class="nt-input" maxlength="2000" placeholder="${(n.options||[]).length?'Or type an answer':'Type your answer'}" value="${escAttr(notifDrafts[n.key]||'')}" oninput="notifDrafts[this.closest('[data-nkey]').dataset.nkey]=this.value" onkeydown="if(event.key==='Enter'){event.preventDefault();notifAct(this,'send')}"/>${btn('send','Send')}</span>`;
+    +`<span class="nt-type"><input class="nt-input" maxlength="2000" placeholder="${(n.options||[]).length?'Or type an answer':'Type your answer'}" value="${escAttr(notifDrafts[n.key]||'')}" oninput="notifDrafts[this.closest('[data-nkey]').dataset.nkey]=this.value" onkeydown="if(event.key==='Enter'){event.preventDefault();notifAct(this,'send')}"/>${btn('send','Send')}</span>${btn('myself','✉ '+REPLY_MYSELF,` title="Closes the question${n.link?' and opens the email':''}. The agent won't write a draft for it."`)}`;
   if(need&&n.type==='todo')acts=btn('done','✓ Done');
   if(need&&n.type==='backup')acts=btn('backup','Open Settings');
   if(need&&!editing)acts+=btn('snooze',`Remind me in ${SNOOZE_DAYS} days`,' style="color:var(--muted)"');
   if(unread)acts=btn('read','✓ Got it');
   if(n.link)acts+=`<a class="nt-link" href="${escAttr(n.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Open email ↗</a>`;
-  const answered=n.answer&&!editing?`<div class="nt-sub">You answered: "${escapeHtml(n.answer)}" · ${n.agentSeen?'the agent has read it':'the agent reads it on its next run'}${n.agentSeen?'':' '+btn('change','Change')}</div>`:'';
+  const answered=n.answer&&!editing?`<div class="nt-sub">${n.answer===REPLY_MYSELF?'You\'re replying to this one yourself':`You answered: "${escapeHtml(n.answer)}"`} · ${n.agentSeen?'the agent has read it':'the agent reads it on its next run'}${n.agentSeen?'':' '+btn('change','Change')}</div>`:'';
   return `<div class="nt-card${need?' nt-need':unread?' nt-new':''}" data-nkey="${escAttr(n.key)}" onclick="event.stopPropagation()">
     <div class="nt-text"><span>${n.icon}</span><div style="min-width:0">${opts.who&&n.who?`<b>${escapeHtml(n.who)}</b>${n.estNo?` <span class="nt-sub">${escapeHtml(n.estNo)}</span>`:''}<br>`:''}${escapeHtml(n.text)}${n.type==='install'||!n.at?'':` <span class="nt-sub">· ${notifTime(n.at)}</span>`}${answered}</div></div>
     ${acts?`<div class="nt-acts">${acts}</div>`:''}
@@ -4856,13 +4857,17 @@ function notifAct(el,act){
   const key=el.closest('[data-nkey]')?.dataset.nkey, n=findNotif(key), now=Date.now();
   if(!n)return;
   if(act==='backup'){ openNotifBackup(); return; }
-  if(act==='change'){ notifEditing=key; notifDrafts[key]=n.answer; renderProjects(); renderNotificationBell(); return; }
-  if(act==='option'||act==='send'){
-    const answer=(act==='option'?n.options[Number(el.dataset.i)]:notifDrafts[key]||'').trim();
+  if(act==='change'){ notifEditing=key; notifDrafts[key]=n.answer===REPLY_MYSELF?'':n.answer; renderProjects(); renderNotificationBell(); return; }
+  if(act==='option'||act==='send'||act==='myself'){
+    const answer=(act==='myself'?REPLY_MYSELF:act==='option'?n.options[Number(el.dataset.i)]:notifDrafts[key]||'').trim();
     if(!answer)return;
     delete notifDrafts[key]; if(notifEditing===key){ notifEditing=''; notifSignature=''; }
     saveNotifStates({[key]:{answer}});
-    showToast('✅','Answer saved','The agent reads it on its next run. To change it, open the bell and tap History.',{duration:5000});
+    if(act==='myself'){
+      if(n.link)window.open(n.link,'_blank','noopener');
+      showToast('✉','This one is yours','The agent won\'t write a draft for it. To change that, open the bell and tap History.',{duration:5000});
+    }
+    else showToast('✅','Answer saved','The agent reads it on its next run. To change it, open the bell and tap History.',{duration:5000});
   }
   else if(act==='snooze')saveNotifStates({[key]:{snoozeUntil:now+SNOOZE_DAYS*864e5}});
   else if(act==='done')saveNotifStates({[key]:{doneAt:now}});
