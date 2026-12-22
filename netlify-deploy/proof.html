@@ -248,6 +248,7 @@
       summary.processingFeeOn && summary.processingFee > 0 ? ['Card Processing Fee', summary.processingFee] : null,
     ].filter(Boolean).map(([lbl, amt, sub]) => `<div class="pp-row"><span>${esc(lbl)}${sub ? `<small>${esc(sub)}</small>` : ''}</span><span>${fmtMoney(amt)}</span></div>`).join('');
     const after = [];
+    if(summary.lamOption && mustAccept(data)) after.push(`If you laminate, the price will be: ${fmtMoney(summary.lamOption.total)}. Tell us before you accept if you want it.`);
     if(summary.cardFeeOnCard) after.push(`Paying by card adds a ${summary.cardFeePct}%${summary.cardFeeFixed > 0 ? ' + ' + fmtMoney(summary.cardFeeFixed) : ''} card fee.`);
     if(Array.isArray(summary.paySchedule) && summary.paySchedule.length > 1)
       after.push('Payments: ' + summary.paySchedule.map(p => `${p}% (${fmtMoney(Math.round(summary.total * p) / 100)})`).join(' · '));

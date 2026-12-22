@@ -38,7 +38,7 @@ export default async function more(P){
   { const s=sc('B02'); const before=E(`getExpenses('${s.pid}')`).filter(e=>e.category==='materials').reduce((a,e)=>a+e.amount,0);
     E(`editInPricer('${s.pid}')`); await sleep(15); U.type(items()[0].querySelector('.li-qty'),8); $('pricerSaveBtn').click(); await sleep(90); E('closePricer()');
     const p=E(`getProjects().find(p=>p.id==='${s.pid}')`);
-    check(near(+p.state.form.estimateSummary.lineItems[0].matTotal,58.8),'new price saved (qty 8 → $58.80 for the decals)',p.state.form.estimateSummary.lineItems[0].matTotal);
+    check(near(+p.state.form.estimateSummary.lineItems[0].matTotal,62.4),'new price saved (qty 8 → $62.40 for the decals)',p.state.form.estimateSummary.lineItems[0].matTotal);
     const after=E(`getExpenses('${s.pid}')`).filter(e=>e.category==='materials').reduce((a,e)=>a+e.amount,0);
     if(near(after,before)) note('logic',`Re-pricing a saved job does not update its recorded costs: B02 went from 4 to 8 decals (price $29.40 → $58.80) but "Materials" cost stayed ${fmt$(before)} (should be ${fmt$(before*2)}). Profit in Sales/Reports is overstated until the cost is fixed by hand.`);
     check(!near(after,before),'materials cost follows the new quantity',`${before} → ${after}`); }

@@ -29,6 +29,8 @@ const EXTRA_SETTINGS=[
   // Shop tab
   {key:'printLaborRate',def:0,kind:'num',tab:'shop',group:'Production labor (added to each item)',label:'Print & trim labor',help:'$/sqft added to printed items: handling, trimming, masking. 0 = off.',pre:'$'},
   {key:'cutLaborRate',def:0,kind:'num',tab:'shop',group:'Production labor (added to each item)',label:'Cut & weed labor',help:'$/sqft added to cut (not printed) items: weeding, masking, transfer tape. 0 = off.',pre:'$'},
+  {key:'lamLaborRate',def:0.15,kind:'num',tab:'shop',group:'Production labor (added to each item)',label:'Laminating labor',help:'$/sqft added to laminated items, on top of the laminate itself. 0 = off.',pre:'$'},
+  {key:'lamOffer',def:'Oraguard 210 Over-Laminate',kind:'select',tab:'shop',group:'Production labor (added to each item)',label:'"If you laminate" price',help:'When a print has no laminate, the estimate also shows the price with this one. Never on banners.',get options(){ return [['','Off'],...Object.keys(getLaminate()).filter(n=>n!=='No Laminate').map(n=>[n,n])]; }},
   {key:'custPrintRate',def:2.5,kind:'num',tab:'shop',group:"Customer's own material",label:'Print only',help:'$/sqft for an item marked "Customer\'s material" that you print. Replaces the material price, but never charges more than the item would cost with your own material.',pre:'$'},
   {key:'custCutRate',def:1.5,kind:'num',tab:'shop',group:"Customer's own material",label:'Cut only',help:'$/sqft for an item marked "Customer\'s material" that you only cut.',pre:'$'},
   {key:'rushPct',def:0,kind:'num',tab:'shop',group:'Rush, trips & quantity breaks',label:'Rush fee',help:'Added when "Rush" is ticked in the pricer (on items, design, install and setup). 0 = off.',post:'%'},
@@ -63,7 +65,7 @@ const EXTRA_SETTINGS=[
   {key:'proofWaitDays',def:3,kind:'int',tab:'reminders',group:'More reminders',label:'Proof waiting on the client',help:'Remind me when a proof has waited this many days for an answer. 0 = off.',post:'days'},
   {key:'taxFiling',def:'quarterly',kind:'select',tab:'reminders',group:'More reminders',label:'Sales tax filing',options:[['monthly','Monthly'],['quarterly','Quarterly'],['yearly','Yearly']]},
 ];
-const RATES_ADDED_OFF={printLaborRate:0,cutLaborRate:0,rushPct:0,tripBase:0,tripPerMile:0,tripFreeMiles:0,qtyBreaks:[],feeFixed:0};
+const RATES_ADDED_OFF={printLaborRate:0,cutLaborRate:0,lamLaborRate:0,rushPct:0,tripBase:0,tripPerMile:0,tripFreeMiles:0,qtyBreaks:[],feeFixed:0};
 const DEFAULT_BUSINESS={bizEmail:'inkablestudios@gmail.com',bizPhone:'',bizInstagram:'@inkablehtx',defaultNotes:'',defaultTerms:''};
 const PRICER_COST_CATS=[['materials','Materials'],['design','Design Labor'],['install','Install Labor'],['setup','Setup'],['hardware','Hardware']];
 function getRates(src){
@@ -89,7 +91,7 @@ function getRates(src){
     taxRate:pd.taxRate??8.25,
     depositPct:pd.depositPct??50,
     estimateValidDays:pd.estimateValidDays??30,
-    printLaborRate:pd.printLaborRate??0, cutLaborRate:pd.cutLaborRate??0,
+    printLaborRate:pd.printLaborRate??0, cutLaborRate:pd.cutLaborRate??0, lamLaborRate:pd.lamLaborRate??0.15,
     custPrintRate:pd.custPrintRate??2.5, custCutRate:pd.custCutRate??1.5,
     rushPct:pd.rushPct??0, tripBase:pd.tripBase??0, tripPerMile:pd.tripPerMile??0, tripFreeMiles:pd.tripFreeMiles??0,
     qtyBreaks:Array.isArray(pd.qtyBreaks)?pd.qtyBreaks:[], feeFixed:pd.feeFixed??0,
@@ -115,7 +117,7 @@ function rateSnapshot(r){
     installBasic:r.installLevels.basic.rate,installStandard:r.installLevels.standard.rate,installAdvanced:r.installLevels.advanced.rate,
     installSqftBasic:r.installLevels.basic.sqftPerHr,installSqftStandard:r.installLevels.standard.sqftPerHr,installSqftAdvanced:r.installLevels.advanced.sqftPerHr,
     processingFeeRate:r.processingFeeRate,myCostDesign:r.myCostDesign,myCostInstall:r.myCostInstall,myCostSetup:r.myCostSetup,
-    printLaborRate:r.printLaborRate,cutLaborRate:r.cutLaborRate,custPrintRate:r.custPrintRate,custCutRate:r.custCutRate,
+    printLaborRate:r.printLaborRate,cutLaborRate:r.cutLaborRate,lamLaborRate:r.lamLaborRate,custPrintRate:r.custPrintRate,custCutRate:r.custCutRate,
     rushPct:r.rushPct,tripBase:r.tripBase,tripPerMile:r.tripPerMile,tripFreeMiles:r.tripFreeMiles,qtyBreaks:r.qtyBreaks,feeFixed:r.feeFixed};
 }
 function jobRates(pd){ return pd&&pd.rates?getRates({...getPricingData(),...RATES_ADDED_OFF,...pd.rates}):getRates(); }
@@ -127,11 +129,12 @@ function itemMaterialPrice(o,rates){
   const media=o.sqft*sides*(1+(o.vWaste||0)/100), board=o.subSqft*(1+(o.sWaste||0)/100);
   const ink=o.printed?rates.printCost:0;
   const raw=(o.cust?0:o.vCost)*media+o.lCost*media+ink*media+o.sCost*board;
-  const own=o.vCost*media*o.vMk+ink*media*rates.markup+o.lCost*media*o.lMk+o.sCost*board*o.sMk+(o.printed?rates.printLaborRate:rates.cutLaborRate)*o.sqft*sides;
+  const lamLabor=o.lam?(rates.lamLaborRate||0)*o.sqft*sides:0;
+  const own=lamLabor+o.vCost*media*o.vMk+ink*media*rates.markup+o.lCost*media*o.lMk+o.sCost*board*o.sMk+(o.printed?rates.printLaborRate:rates.cutLaborRate)*o.sqft*sides;
   // Customer's material: the print-only / cut-only rate, but never more than
   // the same item made with your own material.
   const price=o.cust
-    ?Math.min(own,(o.printed?rates.custPrintRate:rates.custCutRate)*o.sqft*sides+o.lCost*media*o.lMk+o.sCost*board*o.sMk)
+    ?Math.min(own,(o.printed?rates.custPrintRate:rates.custCutRate)*o.sqft*sides+lamLabor+o.lCost*media*o.lMk+o.sCost*board*o.sMk)
     :own;
   const breakPct=qtyBreakPct(o.qty,rates.qtyBreaks);
   return {price:price*(1-breakPct/100),raw,breakPct};
@@ -217,7 +220,7 @@ function calcSavedLine(line, fallbackJobType, rates, vinyl, laminate, substrate)
     const kept=line.vinylCost!=null;
     const mkOf=(own,cat,name)=>own!=null&&own!==''?Number(own):(kept?rates.markup:(matMarkupOf(cat,name)??rates.markup));
     const wasteOf=(own,cat,name)=>own!=null&&own!==''?Number(own):(kept?0:(matWasteOf(cat,name)??0));
-    const ip=itemMaterialPrice({sqft,subSqft,vCost,lCost,sCost,printed:isPrinted,cust:!!line.custMat,sides:line.doubleSided?2:1,
+    const ip=itemMaterialPrice({sqft,subSqft,vCost,lCost,sCost,lam:!!line.lam&&line.lam!=='No Laminate',printed:isPrinted,cust:!!line.custMat,sides:line.doubleSided?2:1,
       vMk:mkOf(line.vinylMk,'vinyl',line.vinyl),lMk:mkOf(line.lamMk,'laminate',line.lam),sMk:mkOf(line.subMk,'substrate',line.sub),
       vWaste:wasteOf(line.vinylWaste,'vinyl',line.vinyl),sWaste:wasteOf(line.subWaste,'substrate',line.sub),qty},rates);
     rawMatCost=ip.raw; matTotal=ip.price; breakPct=ip.breakPct;
@@ -306,6 +309,22 @@ function gatherPricerPDFDataFromSaved(p){
     invNo:f.invNo||('INV-'+p.projectNum),
     clientName,clientAddr,clientCityLine,clientPhone,clientEmail};
 }
+function laminateOption(p){
+  const name=setting('lamOffer'), lams=getLaminate();
+  if(!name||name==='No Laminate'||!(name in lams))return null;
+  const f=p.state?.form||{};
+  let pd={}; try{ pd=JSON.parse(f.pricerData); }catch(e){ return null; }
+  const rates={...(pd.rates||rateSnapshot())};
+  if(rates.lamLaborRate==null)rates.lamLaborRate=setting('lamLaborRate');
+  let found=false;
+  const lines=(pd.lines||[]).map(l=>{
+    if(l.pricingMode==='flat'||l.printed===false||(l.lam&&l.lam!=='No Laminate')||/banner/i.test(l.vinyl||'')||!(nonNeg(l.w)*nonNeg(l.h)>0))return l;
+    found=true;
+    return {...l,lam:name,lamCost:Number(lams[name])||0,lamMk:matMarkupOf('laminate',name)??rates.markup};
+  });
+  if(!found)return null;
+  return {total:gatherPricerPDFDataFromSaved({state:{form:{pricerData:JSON.stringify({...pd,rates,lines})}}}).total};
+}
 function pricerCosts(pd){
   const rates=jobRates(pd), vinyl=getVinyl(), laminate=getLaminate(), substrate=getSubstrate();
   let raw=0,designHrs=0,installBasis=0;
@@ -325,4 +344,4 @@ export function withSettings(data, fn) {
   pricingData = data || {};
   try { return fn(); } finally { pricingData = {}; }
 }
-export { getRates, setting, parseSchedule, getBusinessInfo, rateSnapshot, jobRates, matMarkupOf, matWasteOf, qtyBreakPct, itemMaterialPrice, cents, nonNeg, lineQty, discountAmount, shownDiscountVal, priceJob, calcSavedLine, getVinyl, getLaminate, getSubstrate, estimateValidUntil, gatherPricerPDFDataFromSaved, pricerCosts, estDigits, estNoFor, invNoFor, invNoForEst };
+export { getRates, setting, parseSchedule, getBusinessInfo, rateSnapshot, jobRates, matMarkupOf, matWasteOf, qtyBreakPct, itemMaterialPrice, cents, nonNeg, lineQty, discountAmount, shownDiscountVal, priceJob, calcSavedLine, getVinyl, getLaminate, getSubstrate, estimateValidUntil, gatherPricerPDFDataFromSaved, laminateOption, pricerCosts, estDigits, estNoFor, invNoFor, invNoForEst };

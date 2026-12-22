@@ -191,7 +191,7 @@ export function expected(sc,rates,mats){
       sqft=inches(it.w,it.wFt)*inches(it.h,it.hFt)/144*qty;
       const subSqft=it.subW!=null?inches(it.subW,it.subWFt)*inches(it.subH,it.subHFt)/144*qty:sqft;
       const v=mats.vinyl[it.vinyl]??0, l=mats.laminate[it.lam||'No Laminate']??0, s=it.sub&&it.sub!=='None'?(mats.substrate[it.sub]??0):0;
-      cost=(v+l+(it.printed!==false?rates.printCost:0))*sqft+s*subSqft; price=cost*rates.markup;
+      cost=(v+l+(it.printed!==false?rates.printCost:0))*sqft+s*subSqft; price=cost*rates.markup+(it.lam&&it.lam!=='No Laminate'?(rates.lamLaborRate||0)*sqft:0);
     }
     let dsg=0,ins=0;
     if(it.design){ const h=(+it.design.hrs||0)+(+it.design.mins||0)/60; dsg=h*rates.design[it.design.level||'standard']; designBasis+=h*rates.myCostDesign; }
@@ -222,7 +222,7 @@ export function expected(sc,rates,mats){
 }
 export function ratesOf(E){
   const r=E('getRates()');
-  return {markup:r.markup,printCost:r.printCost,setupRate:r.setupRate,myCostSetup:r.myCostSetup,myCostDesign:r.myCostDesign,myCostInstall:r.myCostInstall,
+  return {markup:r.markup,printCost:r.printCost,lamLaborRate:r.lamLaborRate,setupRate:r.setupRate,myCostSetup:r.myCostSetup,myCostDesign:r.myCostDesign,myCostInstall:r.myCostInstall,
     design:{basic:r.designLevels.basic.rate,standard:r.designLevels.standard.rate,advanced:r.designLevels.advanced.rate},
     install:{basic:r.installLevels.basic.rate,standard:r.installLevels.standard.rate,advanced:r.installLevels.advanced.rate},
     taxRate:r.taxRate,feeRate:r.processingFeeRate,depositPct:r.depositPct};

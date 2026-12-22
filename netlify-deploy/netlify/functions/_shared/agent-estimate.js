@@ -131,6 +131,7 @@ function build(job, prefs, now) {
     processingFee: d.processingFee, processingFeeOn: d.processingFeeOn, minChargeAdj: d.minChargeAdj || 0,
     depositPct: pd.depositPct, paySchedule: pd.paySchedule, cardFeeOnCard: !!d.cardFeeOnCard, cardFeePct: d.cardFeePct, cardFeeFixed: d.cardFeeFixed,
     taxCert: d.taxCert || "", quotedAt: pd.quotedAt, validDays: pd.validDays,
+    lamOption: P.laminateOption({ state: { form: { pricerData } } }),
   };
   if (!(d.total > 0)) return { missing: [{ who: "owner", field: "job", message: "This job prices at $0.00. Check the materials in Settings." }], warnings };
   const costs = P.pricerCosts(pd), cost = P.cents(Object.values(costs).reduce((a, b) => a + b, 0)), base = d.total - d.tax;

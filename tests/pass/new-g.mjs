@@ -57,7 +57,7 @@ L.fillItem(D,items()[0],{desc:'A-frame panel',vinyl:'Orajet 3165 (4 Mil Intermed
 const one=g().lineData[0].matTotal;
 items()[0].querySelector('.li-double-chk').click(); E('recalc()');
 const r=E('getRates()'), sub=E('getSubstrate()').Coroplast, sq=6;
-const faces=(0.41+0.15+0.42)*r.markup*sq, board=sub*r.markup*sq;
+const faces=(0.41+0.15+0.42)*r.markup*sq+0.15*sq, board=sub*r.markup*sq;
 check(near(one,cent(faces+board))&&near(g().lineData[0].matTotal,cent(2*faces+board)),'double-sided: print + laminate twice, the board once',one+' → '+g().lineData[0].matTotal);
 check(/\(double-sided\)/.test(g().lineData[0].desc),'estimate line says "(double-sided)"');
 p=await save(); check(JSON.parse(p.state.form.pricerData).lines[0].doubleSided===true,'saved with the job');

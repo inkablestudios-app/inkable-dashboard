@@ -24,6 +24,7 @@ const priceOut = b => ({
   total: b.summary.total, deposit: depositAmount(b.summary, (b.summary.paySchedule || [])[0] ?? b.summary.depositPct), depositPct: (b.summary.paySchedule || [])[0] ?? b.summary.depositPct,
   breakdown: { items: b.summary.lineItems, setup: b.summary.setupTotal, design: b.summary.designTotal, install: b.summary.totalInstall, rush: b.summary.rushTotal,
     discount: b.summary.disc, minimumChargeAdjustment: b.summary.minChargeAdj, tax: b.summary.tax, cardFee: b.summary.processingFee },
+  ...(b.summary.lamOption ? { ifLaminated: { total: b.summary.lamOption.total, extra: Math.round((b.summary.lamOption.total - b.summary.total) * 100) / 100 } } : {}),
   internal: { yourCost: b.cost, marginPct: b.marginPct, note: "For Nick only. Never put this in an email to the client." },
   warnings: b.warnings,
 });

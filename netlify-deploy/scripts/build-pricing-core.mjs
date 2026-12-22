@@ -13,7 +13,7 @@ const html = fs.readFileSync(path.join(root, "index.html"), "utf8").split("\n");
 const CONSTS = ["DEFAULT_VINYL", "DEFAULT_LAMINATE", "DEFAULT_SUBSTRATE", "EXTRA_SETTINGS", "RATES_ADDED_OFF", "DEFAULT_BUSINESS", "PRICER_COST_CATS"];
 const FUNCS = ["getRates", "setting", "parseSchedule", "getBusinessInfo", "rateSnapshot", "jobRates", "matMarkupOf", "matWasteOf",
   "qtyBreakPct", "itemMaterialPrice", "cents", "nonNeg", "lineQty", "discountAmount", "shownDiscountVal", "priceJob", "calcSavedLine",
-  "getVinyl", "getLaminate", "getSubstrate", "estimateValidUntil", "gatherPricerPDFDataFromSaved", "pricerCosts",
+  "getVinyl", "getLaminate", "getSubstrate", "estimateValidUntil", "gatherPricerPDFDataFromSaved", "laminateOption", "pricerCosts",
   "estDigits", "estNoFor", "invNoFor", "invNoForEst"];
 
 // A top-level declaration: one line, or up to the closing bracket in column 1.

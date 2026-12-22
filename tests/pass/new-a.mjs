@@ -50,7 +50,7 @@ await matSet('substrate','Coroplast',{mk:3.5,waste:5});
 { await job(()=>{ item(0,{desc:'banner',vinyl:'Fellers Black Label Banner',w:8,wFt:true,h:3,hFt:true}); item(1,{desc:'wrap',vinyl:'3M IJ175C Cast Vinyl',lam:'3M 8508 Over-Laminate',w:10,wFt:true,h:5,hFt:true}); item(2,{desc:'sign',vinyl:'Orajet 3165 (4 Mil Intermediate Calendered)',w:24,h:18,sub:'Coroplast'}); });
   const x=g();
   check(near(x.lineData[0].matTotal,cent(0.22*24*4+0.15*24*2.5+0.5*24)),'banner: material at its own ×4, print at shop ×2.5, labor not marked up',x.lineData[0].matTotal);
-  check(near(x.lineData[1].matTotal,cent((0.86+0.57+0.15)*50*1.1*2.5+0.5*50)),'wrap film: +10% waste on film, laminate and ink; labor on the real 50 sqft',x.lineData[1].matTotal);
+  check(near(x.lineData[1].matTotal,cent((0.86+0.57+0.15)*50*1.1*2.5+(0.5+0.15)*50)),'wrap film: +10% waste on film, laminate and ink; labor on the real 50 sqft',x.lineData[1].matTotal);
   check(near(x.lineData[2].matTotal,cent((0.41+0.15)*3*2.5+0.65*3*1.05*3.5+0.5*3)),'coroplast: its own ×3.5 and 5% waste',x.lineData[2].matTotal);
   const c1=E("calcLine(document.querySelectorAll('.line-item')[1])"); check(near(c1.rawMatCost,(0.86+0.57+0.15)*55),'your cost includes the waste',c1.rawMatCost);
   close(); }

@@ -5099,7 +5099,7 @@ function getRates(src){
     taxRate:pd.taxRate??8.25,
     depositPct:pd.depositPct??50,
     estimateValidDays:pd.estimateValidDays??30,
-    printLaborRate:pd.printLaborRate??0, cutLaborRate:pd.cutLaborRate??0,
+    printLaborRate:pd.printLaborRate??0, cutLaborRate:pd.cutLaborRate??0, lamLaborRate:pd.lamLaborRate??0.15,
     custPrintRate:pd.custPrintRate??2.5, custCutRate:pd.custCutRate??1.5,
     rushPct:pd.rushPct??0, tripBase:pd.tripBase??0, tripPerMile:pd.tripPerMile??0, tripFreeMiles:pd.tripFreeMiles??0,
     qtyBreaks:Array.isArray(pd.qtyBreaks)?pd.qtyBreaks:[], feeFixed:pd.feeFixed??0,
@@ -5111,6 +5111,8 @@ const EXTRA_SETTINGS=[
   // Shop tab
   {key:'printLaborRate',def:0,kind:'num',tab:'shop',group:'Production labor (added to each item)',label:'Print & trim labor',help:'$/sqft added to printed items: handling, trimming, masking. 0 = off.',pre:'$'},
   {key:'cutLaborRate',def:0,kind:'num',tab:'shop',group:'Production labor (added to each item)',label:'Cut & weed labor',help:'$/sqft added to cut (not printed) items: weeding, masking, transfer tape. 0 = off.',pre:'$'},
+  {key:'lamLaborRate',def:0.15,kind:'num',tab:'shop',group:'Production labor (added to each item)',label:'Laminating labor',help:'$/sqft added to laminated items, on top of the laminate itself. 0 = off.',pre:'$'},
+  {key:'lamOffer',def:'Oraguard 210 Over-Laminate',kind:'select',tab:'shop',group:'Production labor (added to each item)',label:'"If you laminate" price',help:'When a print has no laminate, the estimate also shows the price with this one. Never on banners.',get options(){ return [['','Off'],...Object.keys(getLaminate()).filter(n=>n!=='No Laminate').map(n=>[n,n])]; }},
   {key:'custPrintRate',def:2.5,kind:'num',tab:'shop',group:"Customer's own material",label:'Print only',help:'$/sqft for an item marked "Customer\'s material" that you print. Replaces the material price, but never charges more than the item would cost with your own material.',pre:'$'},
   {key:'custCutRate',def:1.5,kind:'num',tab:'shop',group:"Customer's own material",label:'Cut only',help:'$/sqft for an item marked "Customer\'s material" that you only cut.',pre:'$'},
   {key:'rushPct',def:0,kind:'num',tab:'shop',group:'Rush, trips & quantity breaks',label:'Rush fee',help:'Added when "Rush" is ticked in the pricer (on items, design, install and setup). 0 = off.',post:'%'},
@@ -5277,11 +5279,11 @@ function rateSnapshot(r){
     installBasic:r.installLevels.basic.rate,installStandard:r.installLevels.standard.rate,installAdvanced:r.installLevels.advanced.rate,
     installSqftBasic:r.installLevels.basic.sqftPerHr,installSqftStandard:r.installLevels.standard.sqftPerHr,installSqftAdvanced:r.installLevels.advanced.sqftPerHr,
     processingFeeRate:r.processingFeeRate,myCostDesign:r.myCostDesign,myCostInstall:r.myCostInstall,myCostSetup:r.myCostSetup,
-    printLaborRate:r.printLaborRate,cutLaborRate:r.cutLaborRate,custPrintRate:r.custPrintRate,custCutRate:r.custCutRate,
+    printLaborRate:r.printLaborRate,cutLaborRate:r.cutLaborRate,lamLaborRate:r.lamLaborRate,custPrintRate:r.custPrintRate,custCutRate:r.custCutRate,
     rushPct:r.rushPct,tripBase:r.tripBase,tripPerMile:r.tripPerMile,tripFreeMiles:r.tripFreeMiles,qtyBreaks:r.qtyBreaks,feeFixed:r.feeFixed};
 }
 // Jobs saved before a rate existed were priced without it: missing = off.
-const RATES_ADDED_OFF={printLaborRate:0,cutLaborRate:0,rushPct:0,tripBase:0,tripPerMile:0,tripFreeMiles:0,qtyBreaks:[],feeFixed:0};
+const RATES_ADDED_OFF={printLaborRate:0,cutLaborRate:0,lamLaborRate:0,rushPct:0,tripBase:0,tripPerMile:0,tripFreeMiles:0,qtyBreaks:[],feeFixed:0};
 // A saved job's own rates. Jobs saved before rates were kept per job use today's.
 function jobRates(pd){ return pd&&pd.rates?getRates({...getPricingData(),...RATES_ADDED_OFF,...pd.rates}):getRates(); }
 // The rates the open pricer works with: the job's own while editing a saved job.
@@ -5299,11 +5301,12 @@ function itemMaterialPrice(o,rates){
   const media=o.sqft*sides*(1+(o.vWaste||0)/100), board=o.subSqft*(1+(o.sWaste||0)/100);
   const ink=o.printed?rates.printCost:0;
   const raw=(o.cust?0:o.vCost)*media+o.lCost*media+ink*media+o.sCost*board;
-  const own=o.vCost*media*o.vMk+ink*media*rates.markup+o.lCost*media*o.lMk+o.sCost*board*o.sMk+(o.printed?rates.printLaborRate:rates.cutLaborRate)*o.sqft*sides;
+  const lamLabor=o.lam?(rates.lamLaborRate||0)*o.sqft*sides:0;
+  const own=lamLabor+o.vCost*media*o.vMk+ink*media*rates.markup+o.lCost*media*o.lMk+o.sCost*board*o.sMk+(o.printed?rates.printLaborRate:rates.cutLaborRate)*o.sqft*sides;
   // Customer's material: the print-only / cut-only rate, but never more than
   // the same item made with your own material.
   const price=o.cust
-    ?Math.min(own,(o.printed?rates.custPrintRate:rates.custCutRate)*o.sqft*sides+o.lCost*media*o.lMk+o.sCost*board*o.sMk)
+    ?Math.min(own,(o.printed?rates.custPrintRate:rates.custCutRate)*o.sqft*sides+lamLabor+o.lCost*media*o.lMk+o.sCost*board*o.sMk)
     :own;
   const breakPct=qtyBreakPct(o.qty,rates.qtyBreaks);
   return {price:price*(1-breakPct/100),raw,breakPct};
@@ -6451,7 +6454,7 @@ function calcSavedLine(line, fallbackJobType, rates, vinyl, laminate, substrate)
     const kept=line.vinylCost!=null;
     const mkOf=(own,cat,name)=>own!=null&&own!==''?Number(own):(kept?rates.markup:(matMarkupOf(cat,name)??rates.markup));
     const wasteOf=(own,cat,name)=>own!=null&&own!==''?Number(own):(kept?0:(matWasteOf(cat,name)??0));
-    const ip=itemMaterialPrice({sqft,subSqft,vCost,lCost,sCost,printed:isPrinted,cust:!!line.custMat,sides:line.doubleSided?2:1,
+    const ip=itemMaterialPrice({sqft,subSqft,vCost,lCost,sCost,lam:!!line.lam&&line.lam!=='No Laminate',printed:isPrinted,cust:!!line.custMat,sides:line.doubleSided?2:1,
       vMk:mkOf(line.vinylMk,'vinyl',line.vinyl),lMk:mkOf(line.lamMk,'laminate',line.lam),sMk:mkOf(line.subMk,'substrate',line.sub),
       vWaste:wasteOf(line.vinylWaste,'vinyl',line.vinyl),sWaste:wasteOf(line.subWaste,'substrate',line.sub),qty},rates);
     rawMatCost=ip.raw; matTotal=ip.price; breakPct=ip.breakPct;
@@ -7572,7 +7575,7 @@ function calcLine(el){
     const pCost=isPrinted?rates.printCost:0;
 
     // Your cost (for margin and recorded costs) and the price, from the same routine as saved jobs.
-    const ip=itemMaterialPrice({sqft,subSqft,vCost,lCost,sCost,printed:isPrinted,cust,sides,vMk,lMk,sMk,vWaste,sWaste,qty},rates);
+    const ip=itemMaterialPrice({sqft,subSqft,vCost,lCost,sCost,lam:!!lamName&&lamName!=='No Laminate',printed:isPrinted,cust,sides,vMk,lMk,sMk,vWaste,sWaste,qty},rates);
     rawMatCost=ip.raw; matTotal=ip.price; breakPct=ip.breakPct;
   }
 
@@ -7796,6 +7799,7 @@ function renderLivePreview(d){
   if(d.disc>0)discRow=`<div class="lp-row discount"><span>Discount${d.dtype==='pct'?' ('+d.dval+'%)':''}</span><span>${fmt(-(d.disc))}</span></div>`;
   if(d.minChargeApplied&&d.minChargeAdj>0)discRow+=`<div class="lp-row"><span>Minimum Job Charge Adjustment</span><span>+${fmt(d.minChargeAdj)}</span></div>`;
 
+  const lamOpt=laminateOption({state:{form:{pricerData:JSON.stringify(collectPricerData())}}});
   card.innerHTML=`
     <div class="lp-header">
       <div>
@@ -7817,6 +7821,7 @@ function renderLivePreview(d){
       <div class="lp-row"><span>Tax ${d.taxExempt?'(Exempt)':'('+(d.taxRate??8.25)+'%)'}</span><span>${d.taxExempt?'$0.00':fmt(d.tax)}</span></div>
       ${d.processingFeeOn&&d.processingFee>0?`<div class="lp-row"><span>Card Processing Fee</span><span>${fmt(d.processingFee)}</span></div>`:''}
       <div class="lp-total-row"><span>Total</span><span class="val">${fmt(d.total)}</span></div>
+      ${lamOpt?`<div class="lp-row" id="lpLamOption"><span>If you laminate, the price will be</span><span>${fmt(lamOpt.total)}</span></div>`:''}
     </div>
   `;
 }
@@ -8019,6 +8024,7 @@ function savePricerProject(){
       cardFeeOnCard:!!d.cardFeeOnCard,cardFeePct:d.cardFeePct,cardFeeFixed:d.cardFeeFixed,taxCert:d.taxCert||'',
       quotedAt:JSON.parse(state.form.pricerData).quotedAt,
       validDays:JSON.parse(state.form.pricerData).validDays,
+      lamOption:laminateOption(entry),
     };
   }catch(err){
     console.warn('Could not build the client-facing estimate summary for this job:',err);
@@ -8567,6 +8573,26 @@ function gatherPricerPDFDataFromSaved(p){
     clientName,clientAddr,clientCityLine,clientPhone,clientEmail};
 }
 
+// "If you laminate, the price will be: $X": the same job with the laminate from
+// Settings on every print that has none. Banners, cut vinyl and flat-price
+// items stay as they are. null = nothing to offer.
+function laminateOption(p){
+  const name=setting('lamOffer'), lams=getLaminate();
+  if(!name||name==='No Laminate'||!(name in lams))return null;
+  const f=p.state?.form||{};
+  let pd={}; try{ pd=JSON.parse(f.pricerData); }catch(e){ return null; }
+  const rates={...(pd.rates||rateSnapshot())};
+  if(rates.lamLaborRate==null)rates.lamLaborRate=setting('lamLaborRate');
+  let found=false;
+  const lines=(pd.lines||[]).map(l=>{
+    if(l.pricingMode==='flat'||l.printed===false||(l.lam&&l.lam!=='No Laminate')||/banner/i.test(l.vinyl||'')||!(nonNeg(l.w)*nonNeg(l.h)>0))return l;
+    found=true;
+    return {...l,lam:name,lamCost:Number(lams[name])||0,lamMk:matMarkupOf('laminate',name)??rates.markup};
+  });
+  if(!found)return null;
+  return {total:gatherPricerPDFDataFromSaved({state:{form:{pricerData:JSON.stringify({...pd,rates,lines})}}}).total};
+}
+
 // "View Estimate / View Invoice": the numbers frozen when the job was saved
 // (the same ones Sales, the client page and Stripe use), not today's rates —
 // an invoice made months later used to show a different total. Only jobs
@@ -8582,7 +8608,7 @@ function savedPDFData(p){
   return{...d,lineData,totalMat:lineData.reduce((a,l)=>a+l.matTotal,0),
     setupTotal:n(s.setupTotal),designTotal:n(s.designTotal),totalInstall:n(s.totalInstall),hardwareTotal:n(s.hardwareTotal),
     hardwareOnly:s.hardwareOnly!=null?n(s.hardwareOnly):undefined,subsTotal:n(s.subsTotal),rushTotal:n(s.rushTotal),rushPct:n(s.rushPct),tripTotal:n(s.tripTotal),
-    cardFeeOnCard:!!s.cardFeeOnCard,cardFeePct:n(s.cardFeePct),cardFeeFixed:n(s.cardFeeFixed),paySchedule:s.paySchedule||[],taxCert:s.taxCert||d.taxCert||'',
+    cardFeeOnCard:!!s.cardFeeOnCard,cardFeePct:n(s.cardFeePct),cardFeeFixed:n(s.cardFeeFixed),paySchedule:s.paySchedule||[],lamOption:s.lamOption||null,taxCert:s.taxCert||d.taxCert||'',
     sub:n(s.sub),dtype:s.dtype||'none',dval:n(s.dval),disc:n(s.disc),taxable:n(s.taxable),tax:n(s.tax),total:n(s.total),
     taxExempt:!!s.taxExempt,minChargeAdj,minChargeApplied:minChargeAdj>0.005,
     processingFee:n(s.processingFee),processingFeeOn:!!s.processingFeeOn};
@@ -8634,7 +8660,7 @@ async function generateSavedPDF(projectId,type){
     const W=612,H=792,M=40;
     const d=savedPDFData(p); // the saved (frozen) numbers
     d.payments=getPayments(projectId);
-    if(type==='invoice')prepInvoice(d,projectId);
+    if(type==='invoice'){ prepInvoice(d,projectId); d.lamOption=null; }
 
     if(type==='invoice') drawInvoicePDF(doc,W,H,M,d);
     else drawEstimatePDF(doc,W,H,M,d);
@@ -8656,6 +8682,7 @@ function generatePricerPDF(type){
     const d=gatherPricerPDFData();
     d.payments=pricerState.editingId?getPayments(pricerState.editingId):[];
     if(type==='invoice')prepInvoice(d,pricerState.editingId);
+    else d.lamOption=laminateOption({state:{form:{pricerData:JSON.stringify(collectPricerData())}}});
 
     if(type==='invoice') drawInvoicePDF(doc,W,H,M,d);
     else drawEstimatePDF(doc,W,H,M,d);
@@ -9212,6 +9239,7 @@ function drawTotalsBlock(doc,W,M,y,d,onNewPage){
   doc.setFillColor(0,0,0);
   doc.rect(TX,y,TOTALS_W,BAR_H,'F');
   const afterBar=[];
+  if(d.lamOption)afterBar.push(`If you laminate, the price will be: ${fmt(d.lamOption.total)}`);
   if(d.cardFeeOnCard)afterBar.push(`Paying by card adds a ${d.cardFeePct}%${d.cardFeeFixed>0?' + '+fmt(d.cardFeeFixed):''} card fee.`);
   if(Array.isArray(d.paySchedule)&&d.paySchedule.length>1)afterBar.push('Payments: '+d.paySchedule.map((p,i)=>`${p}% (${fmt(cents(d.total*p/100))})`).join(' · '));
   doc.setFont('helvetica','bold');doc.setFontSize(13);doc.setTextColor(255,255,255);

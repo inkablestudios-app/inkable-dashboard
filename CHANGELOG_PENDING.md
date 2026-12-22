@@ -383,3 +383,7 @@
   look jobs up, add an internal note, and move a job to "Awaiting Artwork" once the deposit is in, all without a browser.
   It uses its own limited key (Settings → Data → AI agent access). Prices always come from Settings; when something is
   missing it saves nothing and says what's missing and who can answer. Needs migration 013. See AGENT_API.md.
+- **"If you laminate" price (Dec 22):** an estimate with an unlaminated print also shows what the job costs laminated (pricer,
+  estimate PDF, client page, AI agent). Not on banners, cut vinyl or flat-price items. The laminate used is picked in
+  Settings → Shop. New "Laminating labor", $0.15/sq ft, is added to every laminated item, on top of the laminate.
+  Jobs already saved keep their price.
