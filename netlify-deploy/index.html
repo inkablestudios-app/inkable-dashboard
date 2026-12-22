@@ -6060,11 +6060,11 @@ function switchSettingsTab(name,btn){
   document.querySelectorAll('.settings-tab-panel').forEach(p=>p.classList.remove('active'));
   btn.classList.add('active');
   document.getElementById('stab-'+name).classList.add('active');
-  if(name==='data')showDbMoveBox();
+  if(name==='data'){ showDbMoveBox(); showAgentBox(); }
 }
 // Moving to our own database (Neon): shown only once INKABLE_DB_URL is set
 // in Netlify. One button copies everything; until then nothing changes.
-const DB_TABLE_NAMES={clients:'clients',projects:'jobs',job_meta:'job details & payments',pricing_settings:'settings',app_auth:'login',proof_shares:'client links'};
+const DB_TABLE_NAMES={clients:'clients',projects:'jobs',job_meta:'job details & payments',pricing_settings:'settings',app_auth:'login',proof_shares:'client links',agent_key:'AI agent key'};
 async function showDbMoveBox(){
   const box=document.getElementById('dbMoveBox'); if(!box)return;
   let st=null;
@@ -6091,6 +6091,36 @@ async function moveToNewDb(){
     await pullFromServerOnLoad();
     showDbMoveBox();
   }catch(e){ btn.disabled=false; out.style.color='var(--red)'; out.textContent='Not moved: '+e.message; }
+}
+
+// AI agent access: a separate, limited key so an AI agent can price jobs and
+// save new estimates without a browser (see AGENT_API.md). Only the server
+// knows its fingerprint; the key itself is shown once, right after it's made.
+async function agentKeyCall(method){
+  const res=await fetch(CLOUD_API_BASE+'/agent-key',{method,headers:{'Authorization':'Bearer '+localStorage.getItem(AUTH_TOKEN_KEY)}});
+  const r=await res.json().catch(()=>({}));
+  if(!res.ok)throw new Error(r.error||('Server returned '+res.status));
+  return r;
+}
+async function showAgentBox(newKey){
+  const box=document.getElementById('agentBox'); if(!box)return;
+  let st;
+  try{ st=await agentKeyCall('GET'); }catch(e){ box.innerHTML='<div style="font-size:11px;color:var(--muted)">AI agent access can\'t be checked right now.</div>'; return; }
+  const when=t=>t?new Date(t).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'never';
+  box.innerHTML=`<div style="font-weight:700;font-size:13px;margin-bottom:4px">AI agent access: ${st.on?'<span style="color:var(--green)">on</span>':'off'}</div>
+    <div style="font-size:11px;color:var(--muted);line-height:1.5;margin-bottom:10px">Lets your AI agent price jobs and save new estimates at your Settings prices, without opening the Dashboard. It can't set prices, change or delete jobs, record payments, or send anything to a client.${st.on?` Key made ${escapeHtml(when(st.createdAt))}, last used ${escapeHtml(when(st.lastUsedAt))}.`:''}</div>
+    ${newKey?`<div style="font-size:11px;color:var(--amber);margin-bottom:6px">Copy this key now. It won't be shown again. Treat it like a password: don't paste it in a chat or an email.</div>
+      <input id="agentKeyOut" readonly value="${escapeAttr(newKey)}" onclick="this.select()" style="width:100%;box-sizing:border-box;background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:8px 10px;color:var(--text);font-size:11px;font-family:'DM Mono',monospace;margin-bottom:10px"/>`:''}
+    <button class="btn btn-ghost" onclick="makeAgentKey(${st.on})">${st.on?'Replace key':'Create key'}</button>
+    ${st.on?`<button class="btn btn-ghost" style="border-color:var(--red);color:var(--red);margin-left:6px" onclick="turnOffAgent()">Turn off</button>`:''}`;
+}
+async function makeAgentKey(replacing){
+  if(replacing&&!confirm('Make a new key? The old one stops working right away.'))return;
+  try{ const r=await agentKeyCall('POST'); await showAgentBox(r.key); }catch(e){ alert('Could not make the key: '+e.message); }
+}
+async function turnOffAgent(){
+  if(!confirm('Turn off AI agent access? Its key stops working right away. Estimates it already made stay.'))return;
+  try{ await agentKeyCall('DELETE'); await showAgentBox(); }catch(e){ alert('Could not turn it off: '+e.message); }
 }
 
 function toggleSettingsAccordion(id){
@@ -9589,6 +9619,7 @@ function drawTotalsBlock(doc,W,M,y,d,onNewPage){
       </div>
 
       <div id="dbMoveBox" style="display:none;background:var(--dark);border:1px solid var(--blue);border-radius:10px;padding:16px;margin-bottom:16px"></div>
+      <div id="agentBox" style="background:var(--dark);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:16px"></div>
 
       <div style="background:var(--dark);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:16px">
         <div style="font-weight:700;font-size:13px;margin-bottom:4px">Re-price open estimates at today's rates</div>

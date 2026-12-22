@@ -47,5 +47,9 @@ export const MIGRATIONS = [
   {
     "name": "012_client_prefs_migration",
     "sql": "-- Per-client pricing and billing settings (tax-exempt + certificate, discount,\n-- deposit, payment terms, estimate terms), as one JSON object.\nALTER TABLE clients ADD COLUMN IF NOT EXISTS prefs JSONB DEFAULT '{}'::jsonb;\n"
+  },
+  {
+    "name": "013_agent_key_migration",
+    "sql": "-- The AI agent's own key (only a fingerprint of it is stored). One row: making\n-- a new key replaces the old one, deleting the row turns the agent off.\nCREATE TABLE IF NOT EXISTS agent_key (\n  id INTEGER PRIMARY KEY DEFAULT 1,\n  key_hash TEXT NOT NULL,\n  created_at TIMESTAMPTZ DEFAULT NOW(),\n  last_used_at TIMESTAMPTZ,\n  CONSTRAINT agent_key_single_row CHECK (id = 1)\n);\n"
   }
 ];

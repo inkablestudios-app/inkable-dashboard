@@ -18,6 +18,9 @@ Written after a read-through of v2.38 on 2026-10-16. Keep this updated when the 
   Our own database gets the migrations from `_shared/migrations.js` (rebuild it with
   `node scripts/build-migrations.mjs` after adding a migration).
   Everything except the client page and the Stripe webhook requires the Dashboard login.
+  The AI agent's address (`/api/agent`) uses its own limited key instead (AGENT_API.md). It prices with
+  `_shared/pricing-core.js`, a copy of the pricing routines in `index.html`: after changing one, run
+  `node scripts/build-pricing-core.mjs`.
 
 ## Where data lives
 - The **database** is the real copy: clients, projects (estimates), job_meta (status, notes, payments,

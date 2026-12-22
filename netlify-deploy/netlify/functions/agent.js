@@ -1,0 +1,194 @@
+import crypto from "node:crypto";
+import { db } from "./_shared/db.js";
+import { isAgent } from "./_shared/agent-auth.js";
+import { catalog, buildEstimate, numbersFrom, costEntries } from "./_shared/agent-estimate.js";
+import { jobDepositPct, depositAmount, nextPayment, paidSoFar } from "./_shared/pay.js";
+
+// The AI agent's door into the app: no browser needed. See AGENT_API.md.
+// It can price a job, save a new estimate, look jobs up, add a note, and move
+// a job to "Awaiting Artwork" once its deposit is in. It can't set a price,
+// change or delete a job, record money, touch Settings or contact a client.
+
+const reply = (data, status = 200) => Response.json(data, { status });
+const clean = (v, max) => (typeof v === "string" || typeof v === "number") ? String(v).trim().slice(0, max) : "";
+const shortHash = s => crypto.createHash("sha256").update(s).digest("hex").slice(0, 24);
+const parse = s => { try { return typeof s === "string" ? JSON.parse(s) : (s || {}); } catch { return {}; } };
+const shopDate = () => new Date().toLocaleDateString("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric", year: "numeric" });
+const linkFor = (req, token) => token ? new URL(req.url).origin + "/proof.html?token=" + token : null;
+
+async function getSettings() {
+  const [row] = await db.sql`SELECT data FROM pricing_settings WHERE id = 1`;
+  return row?.data || {};
+}
+const priceOut = b => ({
+  total: b.summary.total, deposit: depositAmount(b.summary, (b.summary.paySchedule || [])[0] ?? b.summary.depositPct), depositPct: (b.summary.paySchedule || [])[0] ?? b.summary.depositPct,
+  breakdown: { items: b.summary.lineItems, setup: b.summary.setupTotal, design: b.summary.designTotal, install: b.summary.totalInstall, rush: b.summary.rushTotal,
+    discount: b.summary.disc, minimumChargeAdjustment: b.summary.minChargeAdj, tax: b.summary.tax, cardFee: b.summary.processingFee },
+  internal: { yourCost: b.cost, marginPct: b.marginPct, note: "For Nick only. Never put this in an email to the client." },
+  warnings: b.warnings,
+});
+
+// The client's contact details: from their profile, else from the request.
+async function findClient(c) {
+  const missing = [], ask = (field, message, who = "client") => missing.push({ who, field: "client." + field, message });
+  const src = c && typeof c === "object" ? c : {};
+  const given = { name: clean(src.name, 120), contact: clean(src.contact, 80), email: clean(src.email, 200).toLowerCase(), phone: clean(src.phone, 40),
+    addr: clean(src.addr, 200), city: clean(src.city, 80), state: clean(src.state, 40), zip: clean(src.zip, 12) };
+  if (!/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(given.email)) { ask("email", "The client's email address."); return { missing, given }; }
+  const rows = await db.sql`SELECT * FROM clients WHERE LOWER(TRIM(email)) = ${given.email}`;
+  if (rows.length > 1) ask("email", `${rows.length} clients in the app share ${given.email}. Nick has to pick one.`, "owner");
+  const found = rows.length === 1 ? rows[0] : null;
+  const names = { name: "name", phone: "phone number", addr: "street address", city: "city" };
+  for (const k of Object.keys(names)) if (!given[k] && !String(found?.[k] || "").trim()) ask(k, `The client's ${names[k]}.`);
+  return { missing, given, found };
+}
+
+async function saveClient({ given, found }) {
+  if (found) {
+    // Only fills blanks: an email never overwrites what's on file.
+    await db.sql`
+      UPDATE clients SET phone = CASE WHEN COALESCE(phone, '') = '' THEN ${given.phone} ELSE phone END,
+        addr = CASE WHEN COALESCE(addr, '') = '' THEN ${given.addr} ELSE addr END, city = CASE WHEN COALESCE(city, '') = '' THEN ${given.city} ELSE city END,
+        state = CASE WHEN COALESCE(state, '') = '' THEN ${given.state} ELSE state END, zip = CASE WHEN COALESCE(zip, '') = '' THEN ${given.zip} ELSE zip END,
+        updated_at = NOW()
+      WHERE id = ${found.id}`;
+    return { id: found.id, name: found.name, isNew: false };
+  }
+  const id = "cl_ai_" + shortHash(given.email);
+  await db.sql`
+    INSERT INTO clients (id, name, phone, email, addr, city, state, zip, notes, log, prefs, updated_at)
+    VALUES (${id}, ${given.name}, ${given.phone}, ${given.email}, ${given.addr}, ${given.city}, ${given.state}, ${given.zip}, '', '[]'::jsonb,
+            ${JSON.stringify(given.contact ? { contact: given.contact } : {})}::jsonb, NOW())
+    ON CONFLICT (id) DO NOTHING`;
+  return { id, name: given.name, isNew: true };
+}
+
+async function createEstimate(req, body) {
+  const requestId = clean(body.requestId, 300);
+  if (requestId.length < 6) return reply({ error: "requestId is required: use the email's message id, so a retry can't make a second estimate." }, 400);
+  const id = "proj_ai_" + shortHash(requestId);
+  const settings = await getSettings();
+  let [job] = await db.sql`SELECT id, est_no, client_id, state FROM projects WHERE id = ${id}`;
+  const already = !!job;
+  let b = null, client = null;
+  if (!job) {
+    const who = await findClient(body.client);
+    b = buildEstimate(settings, body.job, who.found?.prefs);
+    const missing = [...who.missing, ...b.missing];
+    if (missing.length) return reply({ status: "needs_info", saved: false, missing, warnings: b.warnings }, 422);
+    client = await saveClient(who);
+    const desc = clean(body.job.description, 200);
+    const deadline = clean(body.job.deadline, 200), extra = clean(body.internalNote, 2000);
+    const notes = [`[AI agent, ${shopDate()}] Made this estimate. Not sent to the client.`, deadline && "Client's deadline: " + deadline, ...b.warnings, extra].filter(Boolean).join("\n");
+    // Take the next number; if someone takes it in between, try the one after.
+    for (let i = 0; i < 5 && !job; i++) {
+      const nums = numbersFrom(settings, await db.sql`SELECT est_no, project_num FROM projects`);
+      const state = { form: { jobName: client.name, ...nums, clientId: client.id, billingName: client.name, notes: b.notes, terms: b.terms, jobDesc: desc,
+        pricerData: b.pricerData, estimateSummary: b.summary } };
+      // One statement: the job, its details and its client link are saved together or not at all.
+      [job] = await db.sql`
+        WITH p AS (
+          INSERT INTO projects (id, name, est_no, project_num, client_id, saved_at, doc_type, state, exported_pdfs, updated_at)
+          SELECT ${id}, ${client.name}, ${nums.estNo}, ${nums.projectNum}, ${client.id}, ${shopDate()}, 'estimate', ${JSON.stringify(state)}::jsonb, '{}'::jsonb, NOW()
+          WHERE NOT EXISTS (SELECT 1 FROM projects WHERE est_no = ${nums.estNo})
+          ON CONFLICT (id) DO NOTHING
+          RETURNING id, est_no, client_id, state
+        ), m AS (
+          INSERT INTO job_meta (project_id, status, tags, notes, payments, expenses, updated_at)
+          SELECT p.id, 'send', ${JSON.stringify(b.rush ? ["rush"] : [])}::jsonb, ${notes}, '[]'::jsonb, ${JSON.stringify(costEntries(b.costs, shopDate(), id))}::jsonb, NOW() FROM p
+        ), l AS (
+          INSERT INTO proof_shares (token, project_id) SELECT ${crypto.randomBytes(24).toString("base64url")}, p.id FROM p
+        )
+        SELECT * FROM p`;
+      if (!job) [job] = await db.sql`SELECT id, est_no, client_id, state FROM projects WHERE id = ${id}`;
+    }
+    if (!job) return reply({ error: "Couldn't get a free estimate number. Try again." }, 503);
+  }
+  const [share] = await db.sql`SELECT token FROM proof_shares WHERE project_id = ${id}`;
+  const summary = parse(job.state)?.form?.estimateSummary || {};
+  return reply({ status: "created", saved: true, alreadyExisted: already, estNo: job.est_no, clientLink: linkFor(req, share?.token),
+    ...(b ? { clientIsNew: client.isNew, ...priceOut(b) } : { total: summary.total }) }, already ? 200 : 201);
+}
+
+async function jobRows(where, value) {
+  const email = where === "email" ? value : null, est = where === "estNo" ? value : null;
+  return db.sql`
+    SELECT p.id, p.est_no, p.saved_at, p.state, c.name AS client_name, c.email AS client_email, jm.status, jm.tags, jm.payments,
+      ps.token, ps.response, ps.response_note, ps.first_viewed_at, ps.estimate_accepted_at, ps.estimate_accepted_total
+    FROM projects p LEFT JOIN clients c ON c.id = p.client_id LEFT JOIN job_meta jm ON jm.project_id = p.id LEFT JOIN proof_shares ps ON ps.project_id = p.id
+    WHERE COALESCE(jm.is_excluded, FALSE) = FALSE
+      AND (CASE WHEN ${where}::text = 'email' THEN LOWER(TRIM(c.email)) = ${email}::text WHEN ${where}::text = 'estNo' THEN LOWER(p.est_no) = ${est}::text
+           ELSE COALESCE(jm.status, 'send') NOT IN ('done', 'cancelled') END)
+    ORDER BY p.updated_at DESC LIMIT 200`;
+}
+function jobOut(req, settings, r) {
+  const form = parse(r.state)?.form || {}, s = form.estimateSummary || null, total = Number(s?.total) || null;
+  const paid = Math.round(paidSoFar(r.payments) * 100) / 100;
+  const stage = s ? (s.paySchedule?.length > 1 ? Number(s.paySchedule[0]) : jobDepositPct(s, settings)) : null;
+  const accepted = !!(r.estimate_accepted_at && total && Math.abs(Number(r.estimate_accepted_total) - total) < 0.005);
+  return { estNo: r.est_no, client: r.client_name || form.billingName || "", clientEmail: r.client_email || "", description: form.jobDesc || "", date: r.saved_at,
+    status: r.status || "send", tags: r.tags || [], total, paid, balance: total ? Math.max(0, Math.round((total - paid) * 100) / 100) : null,
+    accepted, depositReceived: !!total && (stage > 0 ? paid >= depositAmount(s, stage) - 0.005 : accepted),
+    nextPayment: s ? nextPayment(s, settings, paid)?.amount ?? null : null,
+    clientOpenedLink: !!r.first_viewed_at, proofAnswer: r.response || null, proofNote: r.response_note || "", clientLink: linkFor(req, r.token) };
+}
+
+export default async (req) => {
+  try {
+    if (!(await isAgent(req))) return reply({ error: "Unauthorized" }, 401);
+    if (req.method === "GET") {
+      const q = new URL(req.url).searchParams, settings = await getSettings();
+      const email = clean(q.get("email"), 200).toLowerCase(), est = clean(q.get("estNo"), 40).toLowerCase();
+      if (email || est || q.get("jobs") === "open") {
+        const rows = await jobRows(email ? "email" : est ? "estNo" : "open", email || est);
+        return reply({ jobs: rows.map(r => jobOut(req, settings, r)) });
+      }
+      return reply({ catalog: catalog(settings) });
+    }
+    if (req.method !== "POST") return reply({ error: "Method not allowed" }, 405);
+    const raw = await req.text();
+    if (raw.length > 200000) return reply({ error: "Request too large." }, 413);
+    let body; try { body = JSON.parse(raw); } catch { body = null; }
+    if (!body || typeof body !== "object") return reply({ error: "Send JSON." }, 400);
+
+    if (body.action === "price") {
+      const email = clean(body.client?.email, 200).toLowerCase();
+      const rows = email ? await db.sql`SELECT prefs FROM clients WHERE LOWER(TRIM(email)) = ${email}` : [];
+      const b = buildEstimate(await getSettings(), body.job, rows.length === 1 ? rows[0].prefs : null);
+      return b.missing.length ? reply({ status: "needs_info", saved: false, missing: b.missing, warnings: b.warnings }, 422)
+        : reply({ status: "priced", saved: false, ...priceOut(b) });
+    }
+    if (body.action === "create-estimate") return await createEstimate(req, body);
+
+    if (body.action === "add-note" || body.action === "awaiting-artwork") {
+      const [r] = await jobRows("estNo", clean(body.estNo, 40).toLowerCase());
+      if (!r) return reply({ error: "No job with that estimate number." }, 404);
+      if (body.action === "add-note") {
+        const note = clean(body.note, 2000);
+        if (!note) return reply({ error: "note is required." }, 400);
+        const text = `[AI agent, ${shopDate()}] ${note}`;
+        await db.sql`
+          INSERT INTO job_meta (project_id, notes, updated_at) VALUES (${r.id}, ${text}, NOW())
+          ON CONFLICT (project_id) DO UPDATE SET updated_at = NOW(),
+            notes = CASE WHEN COALESCE(job_meta.notes, '') = '' THEN EXCLUDED.notes ELSE job_meta.notes || E'\n' || EXCLUDED.notes END`;
+        return reply({ status: "noted", estNo: r.est_no });
+      }
+      if (r.status === "art") return reply({ status: "art", estNo: r.est_no });
+      if ((r.status || "send") !== "send") return reply({ error: `This job is already at "${r.status}". Only Nick can change it.` }, 409);
+      if (!jobOut(req, await getSettings(), r).depositReceived) return reply({ error: "The deposit isn't in yet, so the status can't move." }, 409);
+      const now = Date.now();
+      const done = await db.sql`
+        INSERT INTO job_meta (project_id, status, status_at, updated_at) VALUES (${r.id}, 'art', ${now}, NOW())
+        ON CONFLICT (project_id) DO UPDATE SET status = 'art', status_at = ${now}, updated_at = NOW()
+        WHERE COALESCE(job_meta.status, 'send') = 'send'
+        RETURNING project_id`;
+      return done.length ? reply({ status: "art", estNo: r.est_no }) : reply({ error: "The status changed meanwhile. Look the job up again." }, 409);
+    }
+    return reply({ error: "Unknown action. Use price, create-estimate, add-note or awaiting-artwork." }, 400);
+  } catch (err) {
+    console.error("agent function error:", err);
+    return reply({ error: "Something went wrong in the app. Nothing was sent to anyone; it's safe to try again with the same requestId." }, 500);
+  }
+};
+
+export const config = { path: "/api/agent" };

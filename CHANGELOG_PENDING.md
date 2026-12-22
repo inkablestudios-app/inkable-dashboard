@@ -379,3 +379,7 @@
   settings; items, notes, description, rush and trip are copied. Ticking the minimum charge on an old
   job shows today's minimum (not $25); a job saved with its own minimum keeps it. The description
   counter shows the right count when a job opens.
+- **AI agent access (Dec 22):** an AI agent can price a job, save a new estimate (with the client, costs and client link),
+  look jobs up, add an internal note, and move a job to "Awaiting Artwork" once the deposit is in, all without a browser.
+  It uses its own limited key (Settings → Data → AI agent access). Prices always come from Settings; when something is
+  missing it saves nothing and says what's missing and who can answer. Needs migration 013. See AGENT_API.md.
