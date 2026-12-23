@@ -12,6 +12,11 @@ export function jobDepositPct(summary, settings) {
   return Math.min(100, pct(summary?.depositPct) ?? pct(settings?.depositPct) ?? 50);
 }
 
+// "Start without deposit" on the job page (the "nodeposit" tag): from then on
+// the job works like one with no deposit, and what's owed is the whole balance.
+export const depositWaived = tags => (Array.isArray(tags) ? tags : []).includes("nodeposit");
+export const withWaiver = (summary, tags) => summary && depositWaived(tags) ? { ...summary, depositPct: 0, paySchedule: null } : summary;
+
 // A job paid in stages (e.g. 50/40/10): the stage percentages, else null.
 export function paySchedule(summary) {
   const s = Array.isArray(summary?.paySchedule) ? summary.paySchedule.map(Number) : null;

@@ -1,4 +1,4 @@
-// Cancel reasons, "on hold for 8 months", the payment window's % button, and
+// Cancel reasons, "on hold for 8 months", the payment window's % button, starting without a deposit, and
 // the AI agent's look at a client's page.
 import * as L from './pass-lib.mjs';
 const {check,sleep,startScenario,R,near}=L;
@@ -67,4 +67,21 @@ check((await ag('client=a')).http===400,'too short: refused');
 // a job from before totals were saved
 await S.pg.query("UPDATE projects SET state=state #- '{form,estimateSummary}' WHERE id=$1",[a.id]); const old=(await ag('client=shop@bikes.example')).client.jobs.find(j=>j.estNo===a.estNo); check(old.total>0&&near(old.total,total,0.02),'older job: total worked out again',old.total+' vs '+total);
 check((await ag('estNo='+c.estNo)).jobs.length===0&&(await ag('email=shop@bikes.example')).jobs.length===2,'the other lookups work as before');
+startScenario('I5','Start without deposit');
+{ const j=await job([{desc:'Sign',mode:'flat',price:400}]), id=j.id, T=E(`getProjectAmount(getProjects().find(p=>p.id==='${id}'))`), box=()=>$('job-page').querySelector('.jp-nodep'), press=()=>box().querySelector('button').click();
+await S.pg.query('INSERT INTO proof_shares (token,project_id) VALUES ($1,$2) ON CONFLICT DO NOTHING',['tk-nodep',id]); const token=(await S.pg.query('SELECT token FROM proof_shares WHERE project_id=$1',[id])).rows[0].token;
+const pub=async()=>(await S.route('/api/proof-public?token='+token)).json(), look=async()=>(await ag('estNo='+j.estNo)).jobs[0], pay=async t=>{ const r=await S.route('/api/create-checkout-session',{method:'POST',body:JSON.stringify({token,amountType:t})}); return {ok:r.ok,...(await r.json())}; };
+E(`jpToggleTag('${id}','rush')`); E(`openJobPage('${id}')`); check(/50% deposit/.test(box().textContent)&&(await pub()).nextPayment.label==='50% deposit'&&!(await look()).depositReceived&&!E(`isJobCommitted('${id}')`),'before: waiting for the deposit');
+press(); await sleep(60); let m=await notes(id); check(m.status==='art'&&m.payments.length===0&&JSON.stringify(m.tags)==='["rush","nodeposit"]','moves to Awaiting Artwork, nothing recorded as paid',JSON.stringify(m.tags));
+check(box().textContent.includes(E(`fmt(${T})`))&&E(`isJobCommitted('${id}')`),'the full balance is owed',box().textContent); let v=await pub(), l=await look();
+check(v.nextPayment===null&&v.depositWaived&&near(v.balance,T),'client page: no deposit asked, full balance'); check(l.depositWaived&&l.depositReceived&&l.paid===0&&near(l.balance,T)&&l.nextPayment===null&&!l.tags.includes('nodeposit'),'agent: started, nothing paid',JSON.stringify(l));
+check((await ag('client=shop@bikes.example')).client.jobs.find(x=>x.estNo===j.estNo).ordered,'agent: counts as an order');
+check((await S.route('/api/proof-public?token='+token,{method:'POST',body:JSON.stringify({action:'accept-estimate',name:'Pat Lee',total:T})})).ok&&!(await pay('deposit')).ok&&(await pay('full')).ok&&near(S.stripe.created.at(-1).amount/100,T),'by card: only the full amount');
+E(`openPaymentModal('${id}')`); check($('pmtPercent').value==='','payment window: no deposit % suggested'); E('closePaymentModal()'); check(!/deposit/.test(E(`buildClientLinkEmail('${id}','x').body`)),'link email does not ask for it');
+await sync(D2); check(D2.E(`depositWaived('${id}')`),'other device agrees');
+const late=()=>JSON.parse(E('JSON.stringify(notifs.needs)')).filter(n=>n.projectId===id&&n.type==='overdue'); check(late().length===0,'not late yet');
+await S.pg.query("UPDATE job_meta SET status='done',status_at=$2 WHERE project_id=$1",[id,Date.now()-4*864e5]); await S.pg.query('UPDATE projects SET saved_at=$2 WHERE id=$1',[id,new Date(Date.now()-10*864e5).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})]); await sync(D); check(late().length===1&&late()[0].text.includes(E(`fmt(${T})`)),'done 4 days and unpaid: late, for the full amount',JSON.stringify(late()));
+await S.pg.query("UPDATE job_meta SET status='art' WHERE project_id=$1",[id]); await sync(D); E(`openJobPage('${id}')`); press(); await sleep(60); m=await notes(id); check(m.status==='send'&&JSON.stringify(m.tags)==='["rush"]'&&(await pub()).nextPayment.label==='50% deposit'&&!(await look()).depositWaived,'Undo: waiting for the deposit again',m.status+JSON.stringify(m.tags));
+press(); await sleep(30); E(`applyStatusChange('${id}','prod')`); press(); await sleep(60); check((await notes(id)).status==='prod','Undo later: the job stays where it is');
+press(); E(`addPayment('${id}',50,'Cash')`); E(`openJobPage('${id}')`); await sleep(40); check(near((await pub()).nextPayment.amount,T-50),'part paid: the rest is next'); press(); await sleep(40); check(!box(),'money in: button gone'); }
 console.log(`\nGROUP I  CHECKS ${R.checks}  PASSED ${R.passed}  FAILED ${R.fails.length}`); console.log('errors',JSON.stringify(D.errs),JSON.stringify(D2.errs),JSON.stringify(S.serverLog)); process.exit(R.fails.length?1:0);

@@ -3,7 +3,7 @@ import { db } from "./_shared/db.js";
 import { isAgent } from "./_shared/agent-auth.js";
 import { catalog, buildEstimate, numbersFrom, costEntries } from "./_shared/agent-estimate.js";
 import * as P from "./_shared/pricing-core.js";
-import { jobDepositPct, depositAmount, nextPayment, paidSoFar } from "./_shared/pay.js";
+import { jobDepositPct, depositAmount, nextPayment, paidSoFar, depositWaived, withWaiver } from "./_shared/pay.js";
 
 // The AI agent's door into the app: no browser needed. See AGENT_API.md.
 // It can price a job, save a new estimate, look jobs up, add a note, and move
@@ -125,13 +125,13 @@ async function jobRows(where, value) {
     ORDER BY p.updated_at DESC LIMIT 200`;
 }
 function jobOut(req, settings, r) {
-  const form = parse(r.state)?.form || {}, s = form.estimateSummary || null, total = Number(s?.total) || null;
+  const form = parse(r.state)?.form || {}, waived = depositWaived(r.tags), s = withWaiver(form.estimateSummary || null, r.tags), total = Number(s?.total) || null;
   const paid = Math.round(paidSoFar(r.payments) * 100) / 100;
   const stage = s ? (s.paySchedule?.length > 1 ? Number(s.paySchedule[0]) : jobDepositPct(s, settings)) : null;
   const accepted = !!(r.estimate_accepted_at && total && Math.abs(Number(r.estimate_accepted_total) - total) < 0.005);
   return { estNo: r.est_no, client: r.client_name || form.billingName || "", clientEmail: r.client_email || "", description: form.jobDesc || "", date: r.saved_at,
-    status: r.status || "send", tags: r.tags || [], total, paid, balance: total ? Math.max(0, Math.round((total - paid) * 100) / 100) : null,
-    accepted, depositReceived: !!total && (stage > 0 ? paid >= depositAmount(s, stage) - 0.005 : accepted),
+    status: r.status || "send", tags: (r.tags || []).filter(t => t !== "nodeposit"), total, paid, balance: total ? Math.max(0, Math.round((total - paid) * 100) / 100) : null,
+    accepted, depositWaived: waived, depositReceived: waived || !!total && (stage > 0 ? paid >= depositAmount(s, stage) - 0.005 : accepted),
     nextPayment: s ? nextPayment(s, settings, paid)?.amount ?? null : null,
     clientOpenedLink: !!r.first_viewed_at, proofAnswer: r.response || null, proofNote: r.response_note || "", clientLink: linkFor(req, r.token) };
 }
@@ -175,7 +175,7 @@ function historyOut(req, settings, r) {
   const form = parse(r.state)?.form || {}, base = jobOut(req, settings, r), lines = parse(form.pricerData).lines || [];
   const total = totalOf(settings, r, form), frozen = form.estimateSummary?.lineItems || [];
   const reason = String(r.notes || "").split("\n").map(l => CANCEL_LINE.exec(l)?.[1]).filter(Boolean).pop();
-  const ordered = base.status !== "cancelled" && (base.paid > 0.005 || COMMITTED.includes(base.status) || base.accepted);
+  const ordered = base.status !== "cancelled" && (base.paid > 0.005 || COMMITTED.includes(base.status) || base.accepted || base.depositWaived);
   const { client, clientEmail, ...job } = base;
   return { ...job, total, balance: total ? Math.max(0, cent(total - base.paid)) : null, ordered, excluded: !!r.is_excluded,
     items: lines.map((l, i) => itemOut(l, frozen.length === lines.length ? parseFloat(frozen[i]?.matTotal) : NaN)),

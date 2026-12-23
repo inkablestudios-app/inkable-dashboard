@@ -415,4 +415,6 @@
   Settings → Reminders → "Job on hold too long". Needs migration 015 (`job_meta.hold_at`, when it was put on hold). Jobs already on hold
   count from their last change, so their first reminder can come late.
 - **AI agent:** can open a client's page with all their jobs, sizes, materials, proofs and cancel reasons (AGENT_API.md). Look only.
-- Not built, waiting for the owner: starting a job without the 50% deposit.
+- **Start without deposit:** a button in the job's Payments box while the deposit isn't in. The job moves to Awaiting Artwork, no payment is
+  recorded, and the full balance is owed (Sales, Reports, late-payment reminders). The client page stops asking for the deposit. "Undo" in the
+  same place. Kept as the tag `nodeposit`; to move the button, move `depositStartHtml(p)`.

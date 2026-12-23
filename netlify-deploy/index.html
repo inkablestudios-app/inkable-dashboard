@@ -498,6 +498,7 @@ summary.nt-sub{padding:8px 0;cursor:pointer}
 .modal-tag-btn{padding:7px 14px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid var(--border);color:var(--muted);background:none;transition:all .12s;font-family:'DM Sans',sans-serif}
 .modal-tag-btn.active-rush{background:#7f1d1d;color:#fca5a5;border-color:#7f1d1d}
 .modal-tag-btn.active-hold{background:#292524;color:#a8a29e;border-color:#44403c}
+.jp-nodep{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);font-size:12px;color:var(--muted);line-height:1.5}
 .cancel-reasons{display:flex;flex-wrap:wrap;gap:8px}
 .cancel-reason{padding:10px 14px;border-radius:8px;border:1px solid var(--border);background:var(--dark);color:var(--text);font-size:13px;font-weight:600;font-family:'DM Sans',sans-serif;cursor:pointer}
 .cancel-reason.on{border-color:var(--blue);background:var(--blue);color:#fff}
@@ -1743,7 +1744,9 @@ function estimateValidUntil(quotedAt,days){
   const [m,dd,y]=d.toLocaleDateString('en-US',{timeZone:'America/Chicago',year:'numeric',month:'numeric',day:'numeric'}).split('/').map(Number);
   return new Date(y,m-1,dd+Number(days)).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});
 }
+function depositWaived(id){ return (getJobMeta(id).tags||[]).includes('nodeposit'); }
 function getJobDepositPct(p){
+  if(p&&depositWaived(p.id))return 0; // started without it
   try{ const pd=JSON.parse(p?.state?.form?.pricerData||'{}');
     if(Array.isArray(pd.paySchedule)&&pd.paySchedule.length>1)return Number(pd.paySchedule[0]); // paid in stages: the first one starts the job
     const v=pd.depositPct; if(v!=null&&v!==''&&Number(v)>=0)return Number(v); }catch(e){} // 0 = no deposit
@@ -1752,6 +1755,7 @@ function getJobDepositPct(p){
 // A cancelled job owes nothing (money already received still counts in Reports).
 function isJobCommitted(id){
   if(getJobMeta(id).status==='cancelled')return false;
+  if(depositWaived(id))return true; // you started it without the deposit: the whole price is owed
   return getAmountPaid(id)>0.005||COMMITTED_STATUSES.includes(getJobMeta(id).status)||!!getEstimateAcceptance(id);
 }
 // Client accepted the estimate on their page — and still for the current
@@ -3156,7 +3160,7 @@ function drawJobPage(){
           </div>
         </div>
         <div class="cp-section"><span>Payments (${payments.length})</span><button class="pay-record-btn" onclick="openPaymentModal('${pid}')">＋ Add</button></div>
-        <div class="cp-box">${payHtml}</div>
+        <div class="cp-box">${payHtml}${depositStartHtml(p)}</div>
         <div class="cp-section"><span>Profit (only you see this)</span></div>
         <div class="cp-box">${profitHtml}</div>
         <div class="cp-section"><span>Notes</span></div>
@@ -3197,6 +3201,27 @@ function jpToggleTag(id,tag){
   if(!(meta.tags||[]).includes(tag))tags.push(tag);
   setJobMeta(id,{...meta,tags});
   refreshReminders(); renderProjects();
+}
+// ── "Start without deposit" (the workflow's "user overrides the deposit in the app") ──
+// Kept as a tag, so nothing is recorded as paid. To move the button, move ${depositStartHtml(p)}.
+function depositStartHtml(p){
+  const id=p.id, status=getJobMeta(id).status, total=getProjectAmount(p), left=total-getAmountPaid(id), pid=escapeHtml(id);
+  if(['done','cancelled'].includes(status))return '';
+  const box=(text,btn)=>`<div class="jp-nodep"><div>${text}</div>${btn}</div>`;
+  if(depositWaived(id))return box(`<b>Started without a deposit.</b>${left>0.005?` ${fmt(left)} is due before install or pickup.`:''}`,`<button class="pay-record-btn" onclick="setDepositWaived('${pid}',false)">Undo</button>`);
+  const pct=getJobDepositPct(p);
+  if(!(pct>0)||!(total>0)||getAmountPaid(id)>0.005)return '';
+  return box(`The ${pct}% deposit (${fmt(cents(total*pct/100))}) isn't in yet.`,`<button class="pay-record-btn" onclick="setDepositWaived('${pid}',true)">Start without deposit</button>`);
+}
+function setDepositWaived(id,on){
+  const meta=getJobMeta(id), before=meta.status||'send', tags=(meta.tags||[]).filter(t=>t!=='nodeposit');
+  if(on)tags.push('nodeposit');
+  // On: same step as a paid deposit. Undo: back to waiting for it, unless the job has moved on or money came in.
+  const status=on?(before==='send'?'art':before):(before==='art'&&!(getAmountPaid(id)>0.005)?'send':before);
+  setJobMeta(id,{...meta,tags,status});
+  refreshReminders(); renderProjects(); renderSales(); renderReports();
+  const now=status!==before?` The job is now at "${STATUS_LABELS[status]}".`:'';
+  showToast(on?'▶️':'↩️',on?'Started without a deposit':'The deposit is needed again',(on?'No payment was recorded; the full balance is still due before install or pickup.':'')+now,{duration:7000});
 }
 function jpSaveNotes(id){
   const meta=getJobMeta(id), notes=document.getElementById('jp-notes').value.trim();
@@ -6128,7 +6153,7 @@ function buildClientLinkEmail(jobId,shareUrl){
   const subject=`Your project with Inkable Studios${p?.estNo?' — '+p.estNo:''}`;
   const what=meta.proofLink
     ?'your proof is ready to review. You can approve it or request changes'
-    :'here are your estimate and project details. You can also pay the deposit to get started';
+    :'here are your estimate and project details'+(depositWaived(jobId)?'':'. You can also pay the deposit to get started');
   const body=`Hi ${first},\n\nThanks for choosing Inkable Studios! For ${job}, ${what} at this link:\n\n${shareUrl}\n\nAny questions, just reply to this email.\n\nInkable Studios`;
   return {to:cl?.email||'',subject,body};
 }
@@ -8438,7 +8463,7 @@ function printProjectsList(){
     const cl=clients.find(c=>c.id===p.clientId);
     const clientName=cl?cl.name:(p.state?.form?.billingName||'—');
     const statusLabel=STATUS_LABELS[meta.status]||meta.status;
-    const tags=(meta.tags||[]).map(t=>t==='rush'?'🔥 Rush':t==='hold'?'⏸ Hold':t).join(', ');
+    const tags=(meta.tags||[]).map(t=>t==='rush'?'🔥 Rush':t==='hold'?'⏸ Hold':t==='nodeposit'?'No deposit':t).join(', ');
     const installDate=meta.installDate?new Date(meta.installDate+'T00:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'—';
     return `<tr>
       <td>${clientName}</td>

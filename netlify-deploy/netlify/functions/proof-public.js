@@ -1,5 +1,5 @@
 import { db } from "./_shared/db.js";
-import { jobDepositPct, depositAmount, paidSoFar, needsAcceptance, nextPayment, cardFeeFor, STRIPE_MIN } from "./_shared/pay.js";
+import { jobDepositPct, depositAmount, paidSoFar, needsAcceptance, nextPayment, cardFeeFor, STRIPE_MIN, depositWaived, withWaiver } from "./_shared/pay.js";
 
 
 // Converts a Google Drive "view" link into the embeddable "preview" format
@@ -51,7 +51,7 @@ export default async (req) => {
     if (req.method === "GET") {
       const rows = await db.sql`
         SELECT ps.*, p.name AS job_name, p.est_no, p.state, p.saved_at, p.client_id,
-               jm.proof_link, jm.estimate_visual_link, jm.status, jm.install_date, jm.payments,
+               jm.proof_link, jm.estimate_visual_link, jm.status, jm.install_date, jm.payments, jm.tags,
                c.name AS client_name, c.addr AS client_addr, c.city AS client_city, c.state AS client_state,
                c.zip AS client_zip, c.phone AS client_phone, c.email AS client_email
         FROM proof_shares ps
@@ -82,7 +82,7 @@ export default async (req) => {
       if (typeof state === "string") {
         try { state = JSON.parse(state); } catch { state = {}; }
       }
-      const estimateSummary = state?.form?.estimateSummary || null;
+      const estimateSummary = withWaiver(state?.form?.estimateSummary || null, r.tags);
 
       let payments = r.payments;
       if (typeof payments === "string") {
@@ -145,6 +145,7 @@ export default async (req) => {
         // This job's own deposit % if it has one, else the shop default, and
         // the exact amount Stripe would charge for it.
         depositPct,
+        depositWaived: depositWaived(r.tags),
         depositAmount: estimateSummary ? depositAmount(estimateSummary, depositPct) : 0,
         // What the next payment button asks for (a schedule's next stage, the
         // deposit, or what's left); null = nothing due until completion.

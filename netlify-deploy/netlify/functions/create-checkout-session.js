@@ -1,5 +1,5 @@
 import { db } from "./_shared/db.js";
-import { jobDepositPct, depositAmount, paidSoFar, needsAcceptance, nextPayment, cardFeeFor, STRIPE_MIN, toCents } from "./_shared/pay.js";
+import { jobDepositPct, depositAmount, paidSoFar, needsAcceptance, nextPayment, cardFeeFor, STRIPE_MIN, toCents, withWaiver } from "./_shared/pay.js";
 
 
 // Raw REST calls to Stripe's API — no SDK, to keep this dependency-free
@@ -54,7 +54,7 @@ export default async (req) => {
 
     const rows = await db.sql`
       SELECT ps.token, ps.project_id, ps.checkout_session_id, c.email AS client_email,
-             ps.estimate_accepted_at, ps.estimate_accepted_total, p.name AS job_name, p.est_no, p.state, jm.payments, jm.status
+             ps.estimate_accepted_at, ps.estimate_accepted_total, p.name AS job_name, p.est_no, p.state, jm.payments, jm.status, jm.tags
       FROM proof_shares ps
       JOIN projects p ON p.id = ps.project_id
       LEFT JOIN job_meta jm ON jm.project_id = ps.project_id
@@ -70,7 +70,7 @@ export default async (req) => {
     if (typeof state === "string") {
       try { state = JSON.parse(state); } catch { state = {}; }
     }
-    const summary = state?.form?.estimateSummary;
+    const summary = withWaiver(state?.form?.estimateSummary, r.tags);
     if (!summary || !summary.total) {
       return Response.json({ error: "No estimate is available to charge against yet." }, { status: 400 });
     }
