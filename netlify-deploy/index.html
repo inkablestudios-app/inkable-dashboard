@@ -4834,6 +4834,24 @@ function notifTime(at){
   return d.toLocaleString('en-US',same?{hour:'numeric',minute:'2-digit'}:{month:'short',day:'numeric'});
 }
 function findNotif(key){ return [...notifs.needs,...notifs.news,...notifs.history].find(n=>n.key===key); }
+// An iPhone opens mail.google.com links as a website: the Gmail app only answers to its own
+// googlegmail:// links. This turns a link to one conversation into one of those ('' if it can't:
+// not an iPhone, no account in the link, or not one conversation). Google doesn't document the
+// format (checked Dec 2026 by others on Gmail 6.0.261109), so the website link always stays available.
+function gmailAppLink(link){
+  if(!/iPhone|iPod/.test(navigator.userAgent))return '';
+  try{
+    const u=new URL(link), account=(u.searchParams.get('authuser')||'').replace(/ /g,'+');
+    if(u.hostname!=='mail.google.com'||!/^[^\s@]+@[^\s@]+$/.test(account))return '';
+    const last=decodeURIComponent(u.hash).split(/[?|]/)[0].split('/').pop(), dec=/^#?thread-f:(\d{15,20})$/.exec(last), hex=/^[0-9a-f]{15,16}$/.exec(last);
+    const id=dec?dec[1]:hex?BigInt('0x'+last).toString():'';
+    return id?`googlegmail://conversation/?conversationID=thread-f:${id}&account=${encodeURIComponent(account).replace('%40','@')}`:'';
+  }catch(e){ return ''; }
+}
+function openEmail(link){
+  const app=gmailAppLink(link);
+  if(app)location.href=app;else window.open(link,'_blank','noopener');
+}
 // The full item, with its buttons (project list, job page, opened bell row).
 function notifCard(n,opts){
   opts=opts||{};
@@ -4846,7 +4864,9 @@ function notifCard(n,opts){
   if(need&&n.type==='backup')acts=btn('backup','Open Settings');
   if(need&&!editing)acts+=btn('snooze',`Remind me in ${SNOOZE_DAYS} days`,' style="color:var(--muted)"');
   if(unread)acts=btn('read','✓ Got it');
-  if(n.link)acts+=`<a class="nt-link" href="${escAttr(n.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Open email ↗</a>`;
+  const web=(label)=>`<a class="nt-link" href="${escAttr(n.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${label} ↗</a>`, app=n.link?gmailAppLink(n.link):'';
+  if(app)acts+=`<a class="nt-link" href="${escAttr(app)}" onclick="event.stopPropagation()">Open in Gmail</a>${web('Website')}`;
+  else if(n.link)acts+=web('Open email');
   const answered=n.answer&&!editing?`<div class="nt-sub">${n.answer===REPLY_MYSELF?'You\'re replying to this one yourself':`You answered: "${escapeHtml(n.answer)}"`} · ${n.agentSeen?'the agent has read it':'the agent reads it on its next run'}${n.agentSeen?'':' '+btn('change','Change')}</div>`:'';
   return `<div class="nt-card${need?' nt-need':unread?' nt-new':''}" data-nkey="${escAttr(n.key)}" onclick="event.stopPropagation()">
     <div class="nt-text"><span>${n.icon}</span><div style="min-width:0">${opts.who&&n.who?`<b>${escapeHtml(n.who)}</b>${n.estNo?` <span class="nt-sub">${escapeHtml(n.estNo)}</span>`:''}<br>`:''}${escapeHtml(n.text)}${n.type==='install'||!n.at?'':` <span class="nt-sub">· ${notifTime(n.at)}</span>`}${answered}</div></div>
@@ -4864,7 +4884,7 @@ function notifAct(el,act){
     delete notifDrafts[key]; if(notifEditing===key){ notifEditing=''; notifSignature=''; }
     saveNotifStates({[key]:{answer}});
     if(act==='myself'){
-      if(n.link)window.open(n.link,'_blank','noopener');
+      if(n.link)openEmail(n.link);
       showToast('✉','This one is yours','The agent won\'t write a draft for it. To change that, open the bell and tap History.',{duration:5000});
     }
     else showToast('✅','Answer saved','The agent reads it on its next run. To change it, open the bell and tap History.',{duration:5000});

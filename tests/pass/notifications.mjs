@@ -57,6 +57,19 @@ const own=(await ag('GET','?notifications=answered')).notifications; check(own.f
 { const w1=await ag('POST','',{action:'notify',requestId:'m8-word',kind:'question',text:'Asks for a price break on the second van. What should I tell them?'}), w2=await ag('POST','',{action:'notify',requestId:'m9-word',kind:'question',text:'Asks how should we install it. Take it or pass?'});
 check(w1.text==='Asks for a price break on the second van.'&&w2.text==='Asks how should we install it. Take it or pass?','no "What should I tell them?" at the end',w1.text+' / '+w2.text); await ag('POST','',{action:'close-notification',ids:[w1.id,w2.id]}); }
 
+startScenario('N2c','Email links: the Gmail app on an iPhone, the website everywhere else');
+{ const L1='https://mail.google.com/mail/?authuser=shop@example.com#all/thread-f:1680824554956144130', g=l=>E('gmailAppLink('+JSON.stringify(l)+')');
+check(g(L1)==='','computer: website'); const ua=v=>Object.defineProperty(D.w.navigator,'userAgent',{value:v,configurable:true}), was=D.w.navigator.userAgent;
+ua('Mozilla/5.0 (Linux; Android 16) Chrome/140 Mobile'); check(g(L1)==='','Android: website link (the phone hands it over itself)');
+ua('Mozilla/5.0 (iPhone; CPU iPhone OS 27_2 like Mac OS X) Safari');
+const want='googlegmail://conversation/?conversationID=thread-f:1680824554956144130&account=shop@example.com'; check(g(L1)===want,'iPhone: the app, that conversation',g(L1));
+check(g('https://mail.google.com/mail/?authuser=shop%40example.com#inbox/17537d06ffea3e02')===want,'16-character id is converted',g('https://mail.google.com/mail/?authuser=shop%40example.com#inbox/17537d06ffea3e02'));
+check(g(L1+'|msg-f:1680824554956144131')===want,'link to one message: its conversation');
+check(g('https://mail.google.com/mail/u/0/#all/17537d06ffea3e02')===''&&g('https://mail.google.com/mail/?authuser=shop@example.com#inbox')===''&&g('nonsense')===''&&g('https://mail.google.com/mail/?authuser=shop@example.com#inbox/FMfcgzQXabcdefgh')==='','no account or no conversation: website');
+const r8=await ag('POST','',{action:'notify',requestId:'m10-ip',kind:'question',estNo:a.estNo,text:'Wants a banner.',link:L1}); await sync(D); E(`openJobPage('${a.id}')`);
+const as=[...$('job-page').querySelectorAll('.nt-card a')]; check(as.length>=2&&as[0].getAttribute('href')===want&&as[1].getAttribute('href')===L1,'app link first, website next to it',as.map(x=>x.outerHTML).join());
+ua(was); E('renderJobPage()'); const pc=[...$('job-page').querySelectorAll('.nt-card a')]; check(pc.some(x=>x.getAttribute('href')===L1&&/Open email/.test(x.textContent))&&!pc.some(x=>/^googlegmail/.test(x.getAttribute('href'))),'computer: one website link'); E('closeJobPage()'); await ag('POST','',{action:'close-notification',id:r8.id}); await sync(D); }
+
 startScenario('N3','Reminders: 3 days, snooze, hold, late payment');
 await setAt(b.id,'awaiting',2); await sync(D); check(need(D,b.id).length===0,'proof waiting 2 days: nothing');
 await setAt(b.id,'awaiting',4); await sync(D); check(need(D,b.id,'proof').length===1,'4 days: reminder');
