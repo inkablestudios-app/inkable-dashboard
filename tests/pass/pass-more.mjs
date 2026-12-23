@@ -168,7 +168,7 @@ export default async function more(P){
     const ab=D.alerts.length; E(`deleteProjectConfirm('${s.pid}')`); await sleep(30);
     check(D.alerts.length>ab&&/can't be deleted/.test(D.alerts.at(-1)),'delete refused with an explanation',D.alerts.at(-1));
     check(E(`getProjects().some(p=>p.id==='${s.pid}')`),'job still there');
-    E(`openJobPage('${s.pid}')`); U.pick($('job-page').querySelector('select'),'cancelled'); await sleep(40);
+    E(`openJobPage('${s.pid}')`); U.pick($('job-page').querySelector('select'),'cancelled'); [...d.querySelectorAll('.cancel-reason')].find(b=>b.textContent==='Price').click(); E('confirmCancelJob()'); await sleep(40);
     check(meta(s.pid).status==='cancelled','status set to Cancelled from the job page');
     check(!E(`isJobCommitted('${s.pid}')`),'cancelled: nothing owed');
     check(near(E("computeReportsData('month',0).revenueCollected"),repBefore),'the $100 received stays in Reports');

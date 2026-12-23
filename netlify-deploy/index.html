@@ -498,6 +498,9 @@ summary.nt-sub{padding:8px 0;cursor:pointer}
 .modal-tag-btn{padding:7px 14px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid var(--border);color:var(--muted);background:none;transition:all .12s;font-family:'DM Sans',sans-serif}
 .modal-tag-btn.active-rush{background:#7f1d1d;color:#fca5a5;border-color:#7f1d1d}
 .modal-tag-btn.active-hold{background:#292524;color:#a8a29e;border-color:#44403c}
+.cancel-reasons{display:flex;flex-wrap:wrap;gap:8px}
+.cancel-reason{padding:10px 14px;border-radius:8px;border:1px solid var(--border);background:var(--dark);color:var(--text);font-size:13px;font-weight:600;font-family:'DM Sans',sans-serif;cursor:pointer}
+.cancel-reason.on{border-color:var(--blue);background:var(--blue);color:#fff}
 .modal-actions{padding:16px 24px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px}
 
 /* ── PROOF UPLOAD placeholder ── */
@@ -919,8 +922,8 @@ summary.nt-sub{padding:8px 0;cursor:pointer}
           <div class="jdc-field" style="margin-bottom:10px">
             <label>Or by % of job total <span style="font-weight:400;text-transform:none;color:var(--muted)">(e.g. 50% deposit)</span></label>
             <div style="display:flex;gap:6px">
-              <input type="number" id="pmtPercent" min="0" max="100" step="1" placeholder="50" style="width:80px;background:var(--dark);border:1px solid var(--border);border-radius:6px;padding:5px 9px;color:var(--text);font-size:11px;font-family:'DM Sans',sans-serif;outline:none;box-sizing:border-box"/>
-              <button type="button" onclick="fillAmountFromPercent()" class="btn btn-ghost" style="padding:5px 10px;font-size:11px">% → fill amount</button>
+              <input type="number" id="pmtPercent" min="0" max="100" step="1" placeholder="%" style="width:80px;background:var(--dark);border:1px solid var(--border);border-radius:6px;padding:5px 9px;color:var(--text);font-size:11px;font-family:'DM Sans',sans-serif;outline:none;box-sizing:border-box"/>
+              <button type="button" id="pmtPercentBtn" onclick="fillAmountFromPercent()" class="btn btn-ghost" style="padding:5px 10px;font-size:11px">% → fill amount</button>
             </div>
           </div>
           <div class="jdc-field" style="margin-bottom:10px">
@@ -1331,6 +1334,33 @@ summary.nt-sub{padding:8px 0;cursor:pointer}
   </main>
 </div>
 
+<!-- CANCEL A JOB — asks why; the reason goes in the job's internal notes -->
+<div class="modal-overlay" id="cancelJobModal">
+  <div class="modal" style="width:400px">
+    <div class="modal-header">
+      <h2>Cancel this job</h2>
+      <button class="modal-close" onclick="closeCancelJob()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="cancelJobLine" style="font-size:12px;color:var(--muted);margin-bottom:12px"></div>
+      <div id="cancelJobPaid" style="display:none;font-size:12px;color:var(--amber);line-height:1.5;margin-bottom:12px"></div>
+      <div class="modal-field">
+        <label>Why?</label>
+        <div id="cancelJobReasons" class="cancel-reasons"></div>
+      </div>
+      <div class="modal-field">
+        <label>Details <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></label>
+        <input type="text" id="cancelJobText" maxlength="300" autocomplete="off" placeholder="e.g. Found it $80 cheaper" onkeydown="if(event.key==='Enter')confirmCancelJob()"/>
+      </div>
+      <div style="font-size:11px;color:var(--muted)">Saved in the job's internal notes. The client doesn't see it.</div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeCancelJob()">Keep the job</button>
+      <button class="btn btn-primary" onclick="confirmCancelJob()">Cancel the job</button>
+    </div>
+  </div>
+</div>
+
 <!-- JOB DETAIL MODAL -->
 <div class="modal-overlay" id="jobModal">
   <div class="modal">
@@ -1554,6 +1584,7 @@ function setJobMeta(id,data){
   // Stamp the moment the status changes here, so the server can tell this
   // newer change from an older one (e.g. a client's approval).
   if(data&&data.status!==(before?.status??'send'))data={...data,statusAt:Date.now()};
+  if(data)data={...data,holdAt:holdSince(data.tags,data.holdAt)};
   m[id]=data;
   saveMeta(m);
   // Only what this edit changed goes to the server, so this device's copy of
@@ -1562,6 +1593,8 @@ function setJobMeta(id,data){
   const patch=jobMetaPatch(before,data);
   if(Object.keys(patch).length>1)syncJobMetaToServer(id,patch);
 }
+// When the job was put On Hold (0 = it isn't). The server keeps the same date.
+function holdSince(tags,known){ return (tags||[]).includes('hold')?Number(known)||Date.now():0; }
 // The difference between two copies of a job's details, in the form the
 // server applies: changed fields, plus payments/expenses added, edited or
 // removed (by id).
@@ -1602,6 +1635,7 @@ function applyJobMetaChange(cur,body){
       const keepOut=new Set([...incoming.map(x=>x&&x.id),...(body[rm]||[])]);
       out[k]=[...incoming,...(cur[k]||[]).filter(x=>!keepOut.has(x&&x.id))];
     });
+    out.holdAt=holdSince(out.tags,body.holdAt||cur.holdAt);
     return out;
   }
   META_FIELDS.forEach(k=>{ if(k in body)out[k]=body[k]; });
@@ -1613,6 +1647,7 @@ function applyJobMetaChange(cur,body){
     const drop=new Set([...ups.map(x=>x.id),...(body[rm]||[])]);
     out[k]=[...(cur[k]||[]).filter(x=>!drop.has(x&&x.id)),...ups];
   });
+  out.holdAt=holdSince(out.tags,cur.holdAt);
   return out;
 }
 // Marks a job as excluded from Reports totals — for comped jobs, personal
@@ -2066,23 +2101,70 @@ function drawProjects(){
   if(jobPageVisible())renderJobPage();
 }
 
+// ── Cancelling a job asks why, and keeps the answer in its internal notes ──
+const CANCEL_REASONS=['Price','Timing','Went to another shop','We passed','Other'];
+const CANCEL_LINE=/^\[Cancelled, [A-Z][a-z]{2} \d{1,2}, \d{4}\] Reason: /; // the agent's address reads it too (agent.js)
+let cancelJobId=null, cancelReason='';
+function openCancelJob(id){
+  const p=getProjects().find(x=>x.id===id); if(!p)return;
+  cancelJobId=id; cancelReason='';
+  const cl=getClients().find(c=>c.id===p.clientId), paid=getAmountPaid(id);
+  document.getElementById('cancelJobLine').textContent=(cl?cl.name:(p.state?.form?.billingName||'—'))+' — '+(p.estNo||'');
+  const note=document.getElementById('cancelJobPaid');
+  note.style.display=paid>0.005?'block':'none';
+  note.textContent=`${fmt(paid)} was paid on this job. It stays in your Reports. If you give money back, record it as a refund.`;
+  document.getElementById('cancelJobText').value='';
+  drawCancelReasons();
+  document.getElementById('cancelJobModal').classList.add('open');
+}
+function drawCancelReasons(){
+  document.getElementById('cancelJobReasons').innerHTML=CANCEL_REASONS.map(r=>`<button type="button" class="cancel-reason${r===cancelReason?' on':''}" aria-pressed="${r===cancelReason}" onclick="cancelReason='${r}';drawCancelReasons()">${r}</button>`).join('');
+}
+// Closing without choosing leaves the job as it was.
+function closeCancelJob(){
+  document.getElementById('cancelJobModal').classList.remove('open');
+  cancelJobId=null;
+  renderProjects();
+}
+function confirmCancelJob(){
+  const id=cancelJobId, text=document.getElementById('cancelJobText').value.replace(/\s+/g,' ').trim();
+  if(!id)return;
+  if(!cancelReason){ alert('Pick a reason first.'); return; }
+  if(cancelReason==='Other'&&!text){ alert('Write the reason in the box.'); document.getElementById('cancelJobText').focus(); return; }
+  const today=new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+  const line=`[Cancelled, ${today}] Reason: ${cancelReason==='Other'?text:cancelReason+(text?' — '+text:'')}`;
+  document.getElementById('cancelJobModal').classList.remove('open');
+  cancelJobId=null;
+  applyStatusChange(id,'cancelled',line);
+}
 function quickStatusChange(id, sel){
+  if(sel.value==='cancelled'&&getJobMeta(id).status!=='cancelled'){ openCancelJob(id); return; }
+  applyStatusChange(id,sel.value);
+}
+function applyStatusChange(id,status,cancelLine){
   const meta=getJobMeta(id);
   const before=meta.status;
-  meta.status=sel.value;
+  meta.status=status;
+  if(cancelLine){
+    // Notes typed on the job page but not saved yet are kept too.
+    const box=jobPageVisible()&&jobPageId===id&&document.getElementById('jp-notes-save')?.style.display!=='none'?document.getElementById('jp-notes'):null;
+    meta.notes=[(box?box.value:meta.notes||'').trim(),cancelLine].filter(Boolean).join('\n');
+  }else if(before==='cancelled'&&status!=='cancelled'){
+    // Reopened: the reason no longer applies (the workflow whiteboard deletes it).
+    meta.notes=(meta.notes||'').split('\n').filter(l=>!CANCEL_LINE.test(l)).join('\n');
+  }
   setJobMeta(id,meta);
   // Same as the job window: moving back to "Awaiting Proof Approval" must
   // clear the client's old response so their page offers Approve/Request
   // Changes again (only the job window did this before).
-  if(before!==sel.value&&sel.value==='awaiting')resetClientResponseAndMarkAwaiting(id);
-  sel.className=`status-badge ${STATUS_CLASS[sel.value]||'s-send'}`;
+  if(before!==status&&status==='awaiting')resetClientResponseAndMarkAwaiting(id);
   refreshReminders();
   // If this change means the job no longer matches the filter you're
   // currently looking at (e.g. you're viewing "Done" and just moved it
   // back to "Send Estimate"), it would otherwise just vanish from the
   // list with no explanation. Snap back to "All" so the move is visible
   // and obviously succeeded, instead of looking like the job got lost.
-  if(currentFilter!=='all'&&currentFilter!=='needs'&&currentFilter!==sel.value){
+  if(currentFilter!=='all'&&currentFilter!=='needs'&&currentFilter!==status){
     const allBtn=document.querySelector('.filter-pill[data-status="all"]');
     if(allBtn){ setStatusFilter('all',allBtn); return; }
   }
@@ -2189,7 +2271,10 @@ function paymentMethodList(){
 function openPaymentModal(projectId){
   paymentModalProjectId=projectId;
   document.getElementById('pmtAmount').value='';
-  document.getElementById('pmtPercent').value='';
+  // The first payment is normally the deposit: its % is really in the box, so
+  // "% → fill amount" works right away (it used to be only a grey hint, and gave $0.00).
+  const job=getProjects().find(pr=>pr.id===projectId), dep=job?getJobDepositPct(job):0;
+  document.getElementById('pmtPercent').value=dep>0&&!getPayments(projectId).length?dep:'';
   const methods=paymentMethodList(), sel=document.getElementById('pmtMethod');
   sel.innerHTML=methods.map(m=>`<option>${escapeHtml(m)}</option>`).join('');
   sel.value=methods[0];
@@ -2239,12 +2324,13 @@ function deletePaymentFromModal(paymentId){
   refreshReminders();
 }
 function fillAmountFromPercent(){
-  const pct=parseFloat(document.getElementById('pmtPercent').value)||0;
+  const box=document.getElementById('pmtPercent'), pct=parseFloat(box.value);
+  if(!(pct>0)){ alert('Type the percentage first, for example 50.'); box.focus(); return; }
   const p=getProjects().find(pr=>pr.id===paymentModalProjectId);
   if(!p){ alert('No job selected.'); return; }
   const total=getProjectAmount(p);
-  const amt=(pct/100)*total;
-  document.getElementById('pmtAmount').value=amt.toFixed(2);
+  if(!(total>0)){ alert('This job has no price yet, so there is nothing to take a percentage of.'); return; }
+  document.getElementById('pmtAmount').value=cents(total*pct/100).toFixed(2);
 }
 function closePaymentModal(){
   document.getElementById('paymentModal').classList.remove('open');
@@ -3110,7 +3196,7 @@ function jpToggleTag(id,tag){
   const meta=getJobMeta(id), tags=(meta.tags||[]).filter(t=>t!==tag);
   if(!(meta.tags||[]).includes(tag))tags.push(tag);
   setJobMeta(id,{...meta,tags});
-  renderProjects();
+  refreshReminders(); renderProjects();
 }
 function jpSaveNotes(id){
   const meta=getJobMeta(id), notes=document.getElementById('jp-notes').value.trim();
@@ -4665,7 +4751,7 @@ let notifSignature='';
 function computeReminders(){
   const{overdueBalanceDays,backupReminderDays}=getReminderSettings();
   const quoteWait=Math.floor(Number(setting('quoteWaitDays'))||0), balanceWait=Math.floor(Number(setting('balanceWaitDays'))||0), proofWait=Math.floor(Number(setting('proofWaitDays'))||0);
-  const now=new Date();
+  const now=new Date(), holdMonths=Math.floor(Number(setting('holdMonths'))||0);
   const projects=getProjects();
   const clients=getClients();
   const reminders=[];
@@ -4702,6 +4788,16 @@ function computeReminders(){
         art?`${who} hasn't sent the artwork for ${nDays(waited)}`:`${who}'s quote has waited ${nDays(waited)} for an answer`);
     }
 
+    // On hold too long: the app only reminds; cancelling stays the owner's choice.
+    if(held&&holdMonths>0&&meta.holdAt>0&&!['done','cancelled'].includes(meta.status)){
+      const from=new Date(Number(meta.holdAt)), late=new Date(from); late.setMonth(late.getMonth()+holdMonths);
+      if(late.getDate()!==from.getDate())late.setDate(0); // Jun 30 + 8 months = the last day of February
+      if(now>=late){
+        const text=`on hold since ${from.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}, over ${holdMonths} month${holdMonths===1?'':'s'}. Time to cancel it?`;
+        add('hold','hold|'+p.id+'|'+meta.holdAt,Number(meta.holdAt),'O'+text.slice(1),`${who}: ${text}`);
+      }
+    }
+
     // Settings → Reminders: an install coming up within N days (today included).
     const inst=installDateOf(meta), instAhead=Math.floor(Number(setting('installReminderDays'))||0);
     if(inst&&instAhead>0&&meta.status!=='done'&&meta.status!=='cancelled'){
@@ -4730,7 +4826,7 @@ function computeReminders(){
   return reminders;
 }
 
-const NOTIF_LOOK={question:['❓',0],changes:['✎',1],todo:['📌',2],overdue:['💵',3],install:['🛠️',4],proof:['🖼️',5],stale:['⏳',6],art:['🎨',7],backup:['💾',9]};
+const NOTIF_LOOK={question:['❓',0],changes:['✎',1],todo:['📌',2],overdue:['💵',3],install:['🛠️',4],proof:['🖼️',5],stale:['⏳',6],art:['🎨',7],hold:['⏸',8],backup:['💾',9]};
 function buildNotifs(){
   const {proofs,agent,states}=getNotifData();
   const projects=getProjects(), byId=new Map(projects.map(p=>[p.id,p])), clients=new Map(getClients().map(c=>[c.id,c])), meta=getMeta();
@@ -4863,6 +4959,7 @@ function notifCard(n,opts){
   if(need&&n.type==='question')acts=(n.options||[]).map((o,i)=>btn('option',escapeHtml(o),` data-i="${i}"`)).join('')
     +`<span class="nt-type"><input class="nt-input" maxlength="2000" placeholder="${(n.options||[]).length?'Or type an answer':'Type your answer'}" value="${escAttr(notifDrafts[n.key]||'')}" oninput="notifDrafts[this.closest('[data-nkey]').dataset.nkey]=this.value" onkeydown="if(event.key==='Enter'){event.preventDefault();notifAct(this,'send')}"/>${btn('send','Send')}</span>${btn('myself','✉ '+REPLY_MYSELF,` title="Closes the question${n.link?' and opens the email':''}. The agent won't write a draft for it."`)}`;
   if(need&&n.type==='todo')acts=btn('done','✓ Done');
+  if(need&&n.type==='hold')acts=btn('canceljob','Cancel the job');
   if(need&&n.type==='backup')acts=btn('backup','Open Settings');
   if(need&&!editing)acts+=btn('snooze',`Remind me in ${SNOOZE_DAYS} days`,' style="color:var(--muted)"');
   if(unread)acts=btn('read','✓ Got it');
@@ -4871,7 +4968,7 @@ function notifCard(n,opts){
   else if(n.link)acts+=web('Open email');
   const answered=n.answer&&!editing?`<div class="nt-sub">${n.answer===REPLY_MYSELF?'You\'re replying to this one yourself':`You answered: "${escapeHtml(n.answer)}"`} · ${n.agentSeen?'the agent has read it':'the agent reads it on its next run'}${n.agentSeen?'':' '+btn('change','Change')}</div>`:'';
   return `<div class="nt-card${need?' nt-need':unread?' nt-new':''}" data-nkey="${escAttr(n.key)}" onclick="event.stopPropagation()">
-    <div class="nt-text"><span>${n.icon}</span><div style="min-width:0">${opts.who&&n.who?`<b>${escapeHtml(n.who)}</b>${n.estNo?` <span class="nt-sub">${escapeHtml(n.estNo)}</span>`:''}<br>`:''}${escapeHtml(n.text)}${n.type==='install'||!n.at?'':` <span class="nt-sub">· ${notifTime(n.at)}</span>`}${answered}</div></div>
+    <div class="nt-text"><span>${n.icon}</span><div style="min-width:0">${opts.who&&n.who?`<b>${escapeHtml(n.who)}</b>${n.estNo?` <span class="nt-sub">${escapeHtml(n.estNo)}</span>`:''}<br>`:''}${escapeHtml(n.text)}${n.type==='install'||n.type==='hold'||!n.at?'':` <span class="nt-sub">· ${notifTime(n.at)}</span>`}${answered}</div></div>
     ${acts?`<div class="nt-acts">${acts}</div>`:''}
   </div>`;
 }
@@ -4879,6 +4976,7 @@ function notifAct(el,act){
   const key=el.closest('[data-nkey]')?.dataset.nkey, n=findNotif(key), now=Date.now();
   if(!n)return;
   if(act==='backup'){ openNotifBackup(); return; }
+  if(act==='canceljob'){ openCancelJob(n.projectId); return; }
   if(act==='change'){ notifEditing=key; notifDrafts[key]=n.answer===REPLY_MYSELF?'':n.answer; renderProjects(); renderNotificationBell(); return; }
   if(act==='option'||act==='send'||act==='myself'){
     const answer=(act==='myself'?REPLY_MYSELF:act==='option'?n.options[Number(el.dataset.i)]:notifDrafts[key]||'').trim();
@@ -5050,6 +5148,7 @@ const ESCAPE_CLOSE_ORDER=[
   ['clientLogModal',closeClientLog],
   ['clientFormModal',closeClientForm],
   ['clientDetailModal',closeClientDetail],
+  ['cancelJobModal',closeCancelJob],
   ['paymentModal',closePaymentModal],
   ['jobModal',closeModal],
   ['pricerOverlay',closePricer],
@@ -5228,6 +5327,7 @@ const EXTRA_SETTINGS=[
   {key:'quoteWaitDays',def:3,kind:'int',tab:'reminders',group:'More reminders',label:'Quote or artwork waiting on the client',help:'Remind me when a quote has no answer, or the artwork hasn\'t arrived, after this many days. 0 = off.',post:'days'},
   {key:'balanceWaitDays',def:3,kind:'int',tab:'reminders',group:'More reminders',label:'Finished job not paid',help:'Remind me when a job has been Done this many days with money still owed. 0 = off.',post:'days'},
   {key:'proofWaitDays',def:3,kind:'int',tab:'reminders',group:'More reminders',label:'Proof waiting on the client',help:'Remind me when a proof has waited this many days for an answer. 0 = off.',post:'days'},
+  {key:'holdMonths',def:8,kind:'int',tab:'reminders',group:'More reminders',label:'Job on hold too long',help:'Remind me to cancel a job after this many months On Hold. 0 = off.',post:'months'},
   {key:'taxFiling',def:'quarterly',kind:'select',tab:'reminders',group:'More reminders',label:'Sales tax filing',options:[['monthly','Monthly'],['quarterly','Quarterly'],['yearly','Yearly']]},
 ];
 function setting(key){ const pd=getPricingData(), e=EXTRA_SETTINGS.find(x=>x.key===key); return pd[key]!=null?pd[key]:(e?e.def:undefined); }

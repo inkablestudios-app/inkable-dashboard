@@ -7,7 +7,7 @@ const metaOut = row => ({
   installDate: row.install_date, installTime: row.install_time, proofLink: row.proof_link,
   estimateVisualLink: row.estimate_visual_link, statusAt: Number(row.status_at) || 0,
   payments: row.payments, expenses: row.expenses,
-  excluded: row.is_excluded, calendarEventId: row.calendar_event_id,
+  excluded: row.is_excluded, calendarEventId: row.calendar_event_id, holdAt: Number(row.hold_at) || 0,
 });
 
 export default async (req) => {
@@ -33,7 +33,7 @@ export default async (req) => {
           installDate: r.install_date, installTime: r.install_time, proofLink: r.proof_link,
           estimateVisualLink: r.estimate_visual_link, statusAt: Number(r.status_at) || 0,
           payments: r.payments, expenses: r.expenses,
-          excluded: r.is_excluded, calendarEventId: r.calendar_event_id,
+          excluded: r.is_excluded, calendarEventId: r.calendar_event_id, holdAt: Number(r.hold_at) || 0,
         };
       });
       return Response.json(out);
@@ -42,6 +42,8 @@ export default async (req) => {
     if (method === "POST") {
       const m = await req.json();
       if (!m.projectId) return Response.json({ error: "projectId is required" }, { status: 400 });
+      // On Hold: the date it started is kept until the tag comes off.
+      const held = Array.isArray(m.tags) && m.tags.includes("hold"), now = Date.now();
 
       // Everyday edits send only what changed (a "patch"), so a device holding
       // an older copy of the job can't put back what another device changed or
@@ -60,6 +62,7 @@ export default async (req) => {
             status = CASE WHEN ${has("status")} AND ${statusAt} >= COALESCE(status_at, 0) THEN ${m.status || "send"} ELSE status END,
             status_at = CASE WHEN ${has("status")} THEN GREATEST(${statusAt}, COALESCE(status_at, 0)) ELSE status_at END,
             tags = CASE WHEN ${has("tags")} THEN ${JSON.stringify(m.tags || [])}::jsonb ELSE tags END,
+            hold_at = CASE WHEN NOT ${has("tags")} THEN hold_at WHEN ${held} THEN COALESCE(NULLIF(hold_at, 0), ${now}::bigint) ELSE 0 END,
             notes = CASE WHEN ${has("notes")} THEN ${m.notes || ""} ELSE notes END,
             install_date = CASE WHEN ${has("installDate")} THEN ${m.installDate || ""} ELSE install_date END,
             install_time = CASE WHEN ${has("installTime")} THEN ${m.installTime || ""} ELSE install_time END,
@@ -104,14 +107,15 @@ export default async (req) => {
         ...(Array.isArray(m.removedExpenseIds) ? m.removedExpenseIds : []),
       ].map(String));
       const [row] = await db.sql`
-        INSERT INTO job_meta (project_id, status, status_at, tags, notes, install_date, install_time, proof_link, estimate_visual_link, payments, expenses, is_excluded, calendar_event_id, updated_at)
+        INSERT INTO job_meta (project_id, status, status_at, tags, notes, install_date, install_time, proof_link, estimate_visual_link, payments, expenses, is_excluded, calendar_event_id, hold_at, updated_at)
         VALUES (${m.projectId}, ${m.status || "send"}, ${statusAt}, ${JSON.stringify(m.tags || [])}, ${m.notes || ""},
                 ${m.installDate || ""}, ${m.installTime || ""}, ${m.proofLink || ""}, ${m.estimateVisualLink || ""}, ${JSON.stringify(incomingPayments)}::jsonb,
-                ${JSON.stringify(incomingExpenses)}::jsonb, ${!!m.excluded}, ${m.calendarEventId || ""}, NOW())
+                ${JSON.stringify(incomingExpenses)}::jsonb, ${!!m.excluded}, ${m.calendarEventId || ""}, ${held ? Number(m.holdAt) || now : 0}, NOW())
         ON CONFLICT (project_id) DO UPDATE SET
           status = CASE WHEN EXCLUDED.status_at >= COALESCE(job_meta.status_at, 0) THEN EXCLUDED.status ELSE job_meta.status END,
           status_at = GREATEST(EXCLUDED.status_at, COALESCE(job_meta.status_at, 0)),
           tags=EXCLUDED.tags, notes=EXCLUDED.notes,
+          hold_at = CASE WHEN ${held && !(Number(m.holdAt) > 0)} THEN COALESCE(NULLIF(job_meta.hold_at, 0), EXCLUDED.hold_at) ELSE EXCLUDED.hold_at END,
           install_date=EXCLUDED.install_date, install_time=EXCLUDED.install_time, proof_link=EXCLUDED.proof_link, estimate_visual_link=EXCLUDED.estimate_visual_link,
           payments=EXCLUDED.payments || COALESCE((
             SELECT jsonb_agg(e) FROM jsonb_array_elements(

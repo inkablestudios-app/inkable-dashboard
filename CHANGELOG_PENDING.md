@@ -405,3 +405,14 @@
 - The AI agent can ask, tell and read answers (AGENT_API.md). Needs migration 014 (new tables notifications, notif_state).
 - Known gap: the app doesn't record when the final invoice was sent, so "3 days after the invoice" can only be counted
   once the job is Done. In production it still counts from the estimate's date (Settings, 14 days).
+
+## Client history, cancel reasons, on hold, % button (Dec 23)
+- **Fix, "% → fill amount" when recording a payment:** the grey "50" in the box was only a hint, so pressing the button without typing
+  put $0.00. Now the first payment has the job's deposit % really filled in, and an empty box asks for a number.
+- **Cancelling a job asks why** (price, timing, another shop, we passed, other, plus optional details). The answer is added to the job's
+  internal notes as "[Cancelled, Dec 23, 2026] Reason: …". No new status. Reopening the job takes that line off (whiteboard).
+- **On hold for 8 months:** a "Needs you" reminder with a "Cancel the job" button. The app never cancels by itself.
+  Settings → Reminders → "Job on hold too long". Needs migration 015 (`job_meta.hold_at`, when it was put on hold). Jobs already on hold
+  count from their last change, so their first reminder can come late.
+- **AI agent:** can open a client's page with all their jobs, sizes, materials, proofs and cancel reasons (AGENT_API.md). Look only.
+- Not built, waiting for the owner: starting a job without the 50% deposit.

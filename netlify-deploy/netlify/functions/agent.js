@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { db } from "./_shared/db.js";
 import { isAgent } from "./_shared/agent-auth.js";
 import { catalog, buildEstimate, numbersFrom, costEntries } from "./_shared/agent-estimate.js";
+import * as P from "./_shared/pricing-core.js";
 import { jobDepositPct, depositAmount, nextPayment, paidSoFar } from "./_shared/pay.js";
 
 // The AI agent's door into the app: no browser needed. See AGENT_API.md.
@@ -112,13 +113,14 @@ async function createEstimate(req, body) {
 }
 
 async function jobRows(where, value) {
-  const email = where === "email" ? value : null, est = where === "estNo" ? value : null;
+  const email = where === "email" ? value : null, est = where === "estNo" ? value : null, client = where === "client" ? value : null;
   return db.sql`
     SELECT p.id, p.est_no, p.saved_at, p.state, c.name AS client_name, c.email AS client_email, jm.status, jm.tags, jm.payments,
+      jm.notes, jm.install_date, jm.proof_link, jm.estimate_visual_link, jm.is_excluded,
       ps.token, ps.response, ps.response_note, ps.first_viewed_at, ps.estimate_accepted_at, ps.estimate_accepted_total
     FROM projects p LEFT JOIN clients c ON c.id = p.client_id LEFT JOIN job_meta jm ON jm.project_id = p.id LEFT JOIN proof_shares ps ON ps.project_id = p.id
-    WHERE COALESCE(jm.is_excluded, FALSE) = FALSE
-      AND (CASE WHEN ${where}::text = 'email' THEN LOWER(TRIM(c.email)) = ${email}::text WHEN ${where}::text = 'estNo' THEN LOWER(p.est_no) = ${est}::text
+    WHERE (COALESCE(jm.is_excluded, FALSE) = FALSE OR ${where}::text = 'client')
+      AND (CASE WHEN ${where}::text = 'client' THEN p.client_id = ${client}::text WHEN ${where}::text = 'email' THEN LOWER(TRIM(c.email)) = ${email}::text WHEN ${where}::text = 'estNo' THEN LOWER(p.est_no) = ${est}::text
            ELSE COALESCE(jm.status, 'send') NOT IN ('done', 'cancelled') END)
     ORDER BY p.updated_at DESC LIMIT 200`;
 }
@@ -132,6 +134,70 @@ function jobOut(req, settings, r) {
     accepted, depositReceived: !!total && (stage > 0 ? paid >= depositAmount(s, stage) - 0.005 : accepted),
     nextPayment: s ? nextPayment(s, settings, paid)?.amount ?? null : null,
     clientOpenedLink: !!r.first_viewed_at, proofAnswer: r.response || null, proofNote: r.response_note || "", clientLink: linkFor(req, r.token) };
+}
+
+// ── A client's page (the Clients tab): who they are and every job, with sizes, materials and proofs ──
+const COMMITTED = ["approved", "prod", "done"]; // same rule as isJobCommitted in index.html
+const CANCEL_LINE = /^\[Cancelled, [A-Z][a-z]{2} \d{1,2}, \d{4}\] Reason: (.*)$/; // written by the Dashboard when a job is cancelled
+const cent = n => Math.round(n * 100) / 100;
+
+function itemOut(l, price) {
+  const text = v => String(v ?? "").trim(), num = v => Math.round((parseFloat(v) || 0) * 1000) / 1000;
+  const hours = (h, m) => Math.round(((parseFloat(h) || 0) + (parseFloat(m) || 0) / 60) * 100) / 100;
+  // Feet when both sides were typed in feet, else inches.
+  const size = (w, wFt, h, hFt) => { const ft = !!wFt && !!hFt, k = f => !ft && f ? 12 : 1; return { width: num((parseFloat(w) || 0) * k(wFt)), height: num((parseFloat(h) || 0) * k(hFt)), unit: ft ? "ft" : "in" }; };
+  const out = { description: text(l.desc), qty: P.lineQty(l.qty), price: Number.isFinite(price) ? cent(price) : null };
+  if (text(l.vehicleInfo)) out.vehicle = text(l.vehicleInfo);
+  if (l.pricingMode === "flat") out.type = "flat"; // a set price: no size or material in the app
+  else {
+    const printed = l.printed !== undefined ? !!l.printed : l.vinyl !== "Oracal 651 Intermediate Cal" && l.vinyl !== "Fellers Black Label Banner";
+    Object.assign(out, { type: "made", ...size(l.w, l.wFt, l.h, l.hFt), production: printed ? "print" : "cut", material: text(l.vinyl) });
+    if (l.lam && l.lam !== "No Laminate") out.laminate = l.lam;
+    if (l.sub && l.sub !== "None") {
+      out.substrate = l.sub;
+      if (text(l.subThickness)) out.substrateThickness = text(l.subThickness);
+      if (l.subSameSize === false) out.substrateSize = size(l.subW, l.subWFt, l.subH, l.subHFt);
+    }
+    if (l.doubleSided) out.doubleSided = true;
+    if (l.custMat) out.customerMaterial = true;
+  }
+  if (l.designChk) out.design = { hours: hours(l.designHrs, l.designMins), level: l.designLevel || "standard" };
+  if (l.installChk) out.install = l.installMode === "flat" ? { flat: true } : { hours: hours(l.installHrs, l.installMins), level: l.installLevel || "standard" };
+  return out;
+}
+// The total as the Dashboard shows it: the saved one, or worked out again for older jobs.
+function totalOf(settings, r, form) {
+  const frozen = parseFloat(form.estimateSummary?.total);
+  if (frozen > 0 || !form.pricerData) return frozen > 0 ? frozen : null;
+  try { return P.withSettings(settings, () => P.gatherPricerPDFDataFromSaved({ state: { form }, savedAt: r.saved_at }).total); } catch { return null; }
+}
+function historyOut(req, settings, r) {
+  const form = parse(r.state)?.form || {}, base = jobOut(req, settings, r), lines = parse(form.pricerData).lines || [];
+  const total = totalOf(settings, r, form), frozen = form.estimateSummary?.lineItems || [];
+  const reason = String(r.notes || "").split("\n").map(l => CANCEL_LINE.exec(l)?.[1]).filter(Boolean).pop();
+  const ordered = base.status !== "cancelled" && (base.paid > 0.005 || COMMITTED.includes(base.status) || base.accepted);
+  const { client, clientEmail, ...job } = base;
+  return { ...job, total, balance: total ? Math.max(0, cent(total - base.paid)) : null, ordered, excluded: !!r.is_excluded,
+    items: lines.map((l, i) => itemOut(l, frozen.length === lines.length ? parseFloat(frozen[i]?.matTotal) : NaN)),
+    estimateNotes: form.notes || "", installDate: r.install_date || "", proofLink: r.proof_link || "", estimateVisualLink: r.estimate_visual_link || "",
+    internal: { notes: r.notes || "", ...(base.status === "cancelled" ? { cancelReason: reason || "" } : {}) } };
+}
+async function clientHistory(req, settings, asked) {
+  const byEmail = asked.includes("@");
+  const found = byEmail
+    ? await db.sql`SELECT * FROM clients WHERE LOWER(TRIM(email)) = ${asked} ORDER BY name LIMIT 20`
+    : await db.sql`SELECT * FROM clients WHERE POSITION(${asked}::text IN LOWER(name)) > 0 OR POSITION(${asked}::text IN LOWER(COALESCE(prefs->>'contact', ''))) > 0 ORDER BY name LIMIT 20`;
+  const matchedBy = byEmail ? "email" : "name";
+  if (found.length !== 1) return { matchedBy, client: null, matches: found.map(c => ({ name: c.name, email: c.email || "", city: c.city || "" })) };
+  const c = found[0], prefs = c.prefs || {}, day = v => new Date(v).getTime() || 0;
+  const jobs = (await jobRows("client", c.id)).sort((a, b) => day(b.saved_at) - day(a.saved_at)).map(r => historyOut(req, settings, r));
+  return { matchedBy, client: {
+    name: c.name, contact: prefs.contact || "", email: c.email || "", phone: c.phone || "", addr: c.addr || "", city: c.city || "", state: c.state || "", zip: c.zip || "",
+    hasOrderedBefore: jobs.some(j => j.ordered), jobCount: jobs.length, paidToDate: cent(jobs.reduce((s, j) => s + j.paid, 0)),
+    owedNow: cent(jobs.reduce((s, j) => s + (j.ordered && !j.excluded ? j.balance || 0 : 0), 0)),
+    settings: { taxExempt: !!prefs.taxExempt, discountPct: Number(prefs.discountPct) || 0, depositPct: prefs.depositPct != null && prefs.depositPct !== "" ? Number(prefs.depositPct) : null },
+    internal: { notes: c.notes || "", callsAndEmails: (Array.isArray(c.log) ? c.log : []).slice(0, 50).map(e => ({ date: e.date || "", type: e.type || "", note: e.note || "" })) },
+    jobs } };
 }
 
 // ── Notifications: what the agent tells or asks Nick ──
@@ -186,6 +252,11 @@ export default async (req) => {
       if (email || est || q.get("jobs") === "open") {
         const rows = await jobRows(email ? "email" : est ? "estNo" : "open", email || est);
         return reply({ jobs: rows.map(r => jobOut(req, settings, r)) });
+      }
+      if (q.has("client")) {
+        const asked = clean(q.get("client"), 200).toLowerCase();
+        if (asked.length < 3) return reply({ error: "client is an email address, or at least 3 letters of the name." }, 400);
+        return reply(await clientHistory(req, settings, asked));
       }
       const notes = q.get("notifications");
       if (notes === "answered" || notes === "open") return reply({ notifications: (await noteRows(notes)).map(noteOut) });

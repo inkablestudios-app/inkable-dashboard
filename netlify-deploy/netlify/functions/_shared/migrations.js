@@ -55,5 +55,9 @@ export const MIGRATIONS = [
   {
     "name": "014_notifications_migration",
     "sql": "-- Notifications shared by every device.\n-- notifications: what the AI agent tells or asks the owner (project_id is\n-- empty for a new email that isn't a job yet). notif_state: what the owner did\n-- with any notification, including the ones the Dashboard works out by itself\n-- (payments, signatures, reminders...), by key.\nCREATE TABLE IF NOT EXISTS notifications (\n  id TEXT PRIMARY KEY,\n  project_id TEXT REFERENCES projects(id) ON DELETE CASCADE,\n  kind TEXT NOT NULL,                 -- 'question' | 'todo' | 'news'\n  client TEXT NOT NULL DEFAULT '',\n  body TEXT NOT NULL,\n  options JSONB NOT NULL DEFAULT '[]'::jsonb,\n  link TEXT NOT NULL DEFAULT '',\n  created_at TIMESTAMPTZ DEFAULT NOW(),\n  answer TEXT,\n  answered_at TIMESTAMPTZ,\n  agent_seen_at TIMESTAMPTZ,          -- the agent has read the answer\n  closed_at TIMESTAMPTZ               -- the agent took it back\n);\nCREATE TABLE IF NOT EXISTS notif_state (\n  key TEXT PRIMARY KEY,\n  read_at BIGINT NOT NULL DEFAULT 0,\n  snooze_until BIGINT NOT NULL DEFAULT 0,\n  done_at BIGINT NOT NULL DEFAULT 0,\n  updated_at TIMESTAMPTZ DEFAULT NOW()\n);\n"
+  },
+  {
+    "name": "015_hold_since_migration",
+    "sql": "-- When a job was put On Hold (milliseconds, 0 = not on hold), for the\n-- \"on hold for 8 months\" reminder. For jobs already on hold the real date isn't\n-- known, so they count from their last change: the reminder can come late, never early.\nALTER TABLE job_meta ADD COLUMN IF NOT EXISTS hold_at BIGINT DEFAULT 0;\nUPDATE job_meta SET hold_at = (EXTRACT(EPOCH FROM updated_at) * 1000)::BIGINT\nWHERE COALESCE(hold_at, 0) = 0 AND jsonb_typeof(tags) = 'array' AND jsonb_exists(tags, 'hold');\n"
   }
 ];
