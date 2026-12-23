@@ -68,6 +68,10 @@ check(g(L1+'|msg-f:1680824554956144131')===want,'link to one message: its conver
 check(g('https://mail.google.com/mail/u/0/#all/17537d06ffea3e02')===''&&g('https://mail.google.com/mail/?authuser=shop@example.com#inbox')===''&&g('nonsense')===''&&g('https://mail.google.com/mail/?authuser=shop@example.com#inbox/FMfcgzQXabcdefgh')==='','no account or no conversation: website');
 const r8=await ag('POST','',{action:'notify',requestId:'m10-ip',kind:'question',estNo:a.estNo,text:'Wants a banner.',link:L1}); await sync(D); E(`openJobPage('${a.id}')`);
 const as=[...$('job-page').querySelectorAll('.nt-card a')]; check(as.length>=2&&as[0].getAttribute('href')===want&&as[1].getAttribute('href')===L1,'app link first, website next to it',as.map(x=>x.outerHTML).join());
+const touch=n=>Object.defineProperty(D.w.navigator,'maxTouchPoints',{value:n,configurable:true}), MAC='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/27.2 Safari/605.1.15';
+ua(MAC); touch(5); check(g(L1)===want,'iPad calling itself a Mac: the app'); touch(0); check(g(L1)==='','real Mac: website');
+ua('Mozilla/5.0 (iPad; CPU OS 27_2 like Mac OS X) CriOS/140'); touch(5); check(g(L1)===want,'iPad (Chrome or mobile site): the app');
+ua('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140'); touch(10); check(g(L1)==='','Windows touch-screen computer: website'); touch(0);
 ua(was); E('renderJobPage()'); const pc=[...$('job-page').querySelectorAll('.nt-card a')]; check(pc.some(x=>x.getAttribute('href')===L1&&/Open email/.test(x.textContent))&&!pc.some(x=>/^googlegmail/.test(x.getAttribute('href'))),'computer: one website link'); E('closeJobPage()'); await ag('POST','',{action:'close-notification',id:r8.id}); await sync(D); }
 
 startScenario('N3','Reminders: 3 days, snooze, hold, late payment');

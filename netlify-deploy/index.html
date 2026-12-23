@@ -4834,12 +4834,14 @@ function notifTime(at){
   return d.toLocaleString('en-US',same?{hour:'numeric',minute:'2-digit'}:{month:'short',day:'numeric'});
 }
 function findNotif(key){ return [...notifs.needs,...notifs.news,...notifs.history].find(n=>n.key===key); }
-// An iPhone opens mail.google.com links as a website: the Gmail app only answers to its own
+// iPads usually call themselves a Mac; no real Mac has a touch screen.
+function isAppleTouch(){ return /iPhone|iPod|iPad/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1); }
+// An iPhone or iPad opens mail.google.com links as a website: the Gmail app only answers to its own
 // googlegmail:// links. This turns a link to one conversation into one of those ('' if it can't:
-// not an iPhone, no account in the link, or not one conversation). Google doesn't document the
+// not an iPhone or iPad, no account in the link, or not one conversation). Google doesn't document the
 // format (checked Dec 2026 by others on Gmail 6.0.261109), so the website link always stays available.
 function gmailAppLink(link){
-  if(!/iPhone|iPod/.test(navigator.userAgent))return '';
+  if(!isAppleTouch())return '';
   try{
     const u=new URL(link), account=(u.searchParams.get('authuser')||'').replace(/ /g,'+');
     if(u.hostname!=='mail.google.com'||!/^[^\s@]+@[^\s@]+$/.test(account))return '';

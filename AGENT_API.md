@@ -77,7 +77,7 @@ Also: `{"action":"add-note","estNo":"…","note":"…"}` and `{"action":"awaitin
 - With `estNo` it shows inside that project; without it (a new email, no job yet) it shows in the bell only. `client`, `options` (up to 4) and `link` (Gmail only) are optional.
 - **Wording:** `text` only says what the client wants or what happened, e.g. "Asks for a price break on the second van." Never end it with
   "What should I tell them?" or similar (the app removes it). Put the likely answers in `options`; Nick likes those buttons.
-- **Link:** always in that form, with the account and the Gmail thread id (`thread-f:123…` or the 16-character id). An iPhone needs both to open the
+- **Link:** always in that form, with the account and the Gmail thread id (`thread-f:123…` or the 16-character id). An iPhone or iPad needs both to open the
   email in the Gmail app; without them it opens the website.
 - One question each, short. The same `requestId` never asks twice. At most 100 can be open.
 - **Each run, first:** `GET /api/agent?notifications=answered`, act on each `answer`, then `{"action":"answers-read","ids":["…"]}`. Nick can change an answer until then.

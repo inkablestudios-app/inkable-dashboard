@@ -400,7 +400,7 @@
   artwork or proof reminders. "Prepare Proof" and "Send Proof" no longer get a "sitting" reminder (not on the whiteboard).
   New settings quoteWaitDays and balanceWaitDays replace staleEstimateDays, whose saved value is not used any more.
 - Agent questions have an "I'll reply myself" button: closes the question, opens the email, and tells the agent not to draft.
-- iPhone: "Open in Gmail" and "I'll reply myself" open the email in the Gmail app (its own googlegmail:// link; not documented by Google).
+- iPhone and iPad: "Open in Gmail" and "I'll reply myself" open the email in the Gmail app (its own googlegmail:// link; not documented by Google).
   A "Website" link stays next to it. Computers and other phones: as before.
 - The AI agent can ask, tell and read answers (AGENT_API.md). Needs migration 014 (new tables notifications, notif_state).
 - Known gap: the app doesn't record when the final invoice was sent, so "3 days after the invoice" can only be counted
