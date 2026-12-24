@@ -19,4 +19,5 @@ Later tests, same setup:
 - `new-h.mjs`: retest fixes (Copy as new defaults, minimum on old jobs, counter).
 - `notifications.mjs`: the notifications (two devices, bell, project dot, reminders, the agent's questions and answers).
 - `new-i.mjs`: cancel reasons, the on-hold reminder, the % button in the payment window, the agent's client lookup.
+- `new-j.mjs`: refunding a card payment through Stripe, deleting test payments, and deleting a job that has payments.
 - `agent-api.mjs`: the AI agent's address (set `REAL_AUTH=1` with the real `_shared/auth.js` to also check that its key opens nothing else).

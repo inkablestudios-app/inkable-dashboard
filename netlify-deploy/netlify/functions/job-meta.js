@@ -57,6 +57,17 @@ export default async (req) => {
         const upExp = Array.isArray(m.expensesUpsert) ? m.expensesUpsert.filter(e => e && e.id) : [];
         const dropExp = JSON.stringify([...upExp.map(e => e.id), ...(Array.isArray(m.removedExpenseIds) ? m.removedExpenseIds : [])].map(String));
         await db.sql`INSERT INTO job_meta (project_id, updated_at) VALUES (${m.projectId}, NOW()) ON CONFLICT (project_id) DO NOTHING`;
+        // Deleting a test card payment: forget its checkout too, or the client's
+        // page would keep waiting for that payment to show up and refuse a new one.
+        const goneIds = JSON.stringify((Array.isArray(m.removedPaymentIds) ? m.removedPaymentIds : []).map(String));
+        if (goneIds !== "[]") {
+          await db.sql`
+            UPDATE proof_shares SET checkout_session_id = NULL
+            WHERE project_id = ${m.projectId} AND checkout_session_id IN (
+              SELECT e->>'stripeSessionId' FROM job_meta, jsonb_array_elements(CASE WHEN jsonb_typeof(payments) = 'array' THEN payments ELSE '[]'::jsonb END) AS e
+              WHERE project_id = ${m.projectId} AND jsonb_exists(${goneIds}::jsonb, e->>'id'))
+          `;
+        }
         const [row] = await db.sql`
           UPDATE job_meta SET
             status = CASE WHEN ${has("status")} AND ${statusAt} >= COALESCE(status_at, 0) THEN ${m.status || "send"} ELSE status END,

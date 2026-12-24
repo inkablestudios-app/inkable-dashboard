@@ -418,3 +418,13 @@
 - **Start without deposit:** a button in the job's Payments box while the deposit isn't in. The job moves to Awaiting Artwork, no payment is
   recorded, and the full balance is owed (Sales, Reports, late-payment reminders). The client page stops asking for the deposit. "Undo" in the
   same place. Kept as the tag `nodeposit`; to move the button, move `depositStartHtml(p)`.
+
+## Refund button and deleting a job with payments (Dec 24)
+- **↩ Refund** next to every card payment (job page and + Payment window), in full or in part, on cancelled jobs too. It asks to confirm, refunds
+  through Stripe (`/api/refund-payment`, Dashboard login only) and adds a negative payment to the job, so Sales and Reports follow. Stripe keeps its
+  original fee, so that expense stays. Pressing twice, or a lost answer, never refunds twice (the request's id is kept in Stripe with the refund).
+  After refunding everything, the app offers to cancel the job. A refund made by hand in Stripe is not picked up: record it with + Payment → Refund.
+- **Real card payments can't be deleted** any more, only refunded. A payment made in Stripe's test mode (`cs_test_…`) can: its fee and refunds go too,
+  and the client page can take a payment again (before, it kept waiting for the deleted one).
+- **Delete a job that has payments** (override, for tests): type DELETE to confirm. It refunds nobody, and says so when there is a real card payment.
+  Also a "Delete job" button on the job page. Jobs without payments ask the same simple question as before.

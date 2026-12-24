@@ -165,8 +165,8 @@ export default async function more(P){
   startScenario('S13','A job with payments is cancelled, not deleted','special');
   { const s=sc('R15'); E(`addPayment('${s.pid}',100,'Cash','${today}')`); await sleep(40);
     const repBefore=E("computeReportsData('month',0).revenueCollected");
-    const ab=D.alerts.length; E(`deleteProjectConfirm('${s.pid}')`); await sleep(30);
-    check(D.alerts.length>ab&&/can't be deleted/.test(D.alerts.at(-1)),'delete refused with an explanation',D.alerts.at(-1));
+    E(`deleteProjectConfirm('${s.pid}')`); await sleep(30);
+    check($('wipeJobModal').classList.contains('open')&&$('wipeJobGo').disabled&&/Cancelled/.test($('wipeJobWarn').textContent),'delete needs the override, and points to Cancelled',$('wipeJobWarn').textContent); E('confirmWipeJob();closeWipeJob()');
     check(E(`getProjects().some(p=>p.id==='${s.pid}')`),'job still there');
     E(`openJobPage('${s.pid}')`); U.pick($('job-page').querySelector('select'),'cancelled'); [...d.querySelectorAll('.cancel-reason')].find(b=>b.textContent==='Price').click(); E('confirmCancelJob()'); await sleep(40);
     check(meta(s.pid).status==='cancelled','status set to Cancelled from the job page');

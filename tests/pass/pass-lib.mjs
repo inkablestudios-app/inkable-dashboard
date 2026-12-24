@@ -35,7 +35,7 @@ export async function bootServer(){
   for(const f of ['001_initial_schema/migration.sql','002_auth/migration.sql','003_lead_source_migration.sql','004_expenses_migration.sql','005_exclusion_migration.sql','006_proof_shares_migration.sql','007_calendar_sync_migration.sql','008_estimate_visual_checkout_migration.sql','009_status_time_migration.sql','010_client_email_migration.sql','011_estimate_acceptance_migration.sql','012_client_prefs_migration.sql','013_agent_key_migration.sql','014_notifications_migration.sql','015_hold_since_migration.sql'])
     await pg.exec(fs.readFileSync(M+f,'utf8'));
   const H={};
-  for(const n of ['clients','projects','job-meta','sync-all','proof-share','proof-public','pricing','create-checkout-session','stripe-webhook','agent','agent-key','notifications'])
+  for(const n of ['clients','projects','job-meta','sync-all','proof-share','proof-public','pricing','create-checkout-session','stripe-webhook','agent','agent-key','notifications','refund-payment'])
     H[n]=(await import('./'+n+'.js')).default;
   process.env.STRIPE_SECRET_KEY='sk_test_x'; process.env.STRIPE_WEBHOOK_SECRET='whsec_t';
   const serverLog=[];
@@ -48,21 +48,29 @@ export async function bootServer(){
     return {ok:res.ok,status:res.status,json:async()=>JSON.parse(txt||'{}'),text:async()=>txt};
   };
   // fake Stripe (server functions call the global fetch)
-  const S={}; let n=0; const created=[];
+  const S={}; let n=0; const created=[], refunds=[], opt={prefix:'cs_',refund:null}; // opt.refund: 'lost' | 'declined' | 'pending' for the next refund
+  const J=(o,status=200)=>new Response(JSON.stringify(o),{status});
   globalThis.fetch=async(url,opts={})=>{
     url=String(url);
     let m=/checkout\/sessions\/([^/?]+)\/expire$/.exec(url);
     if(m){ const s=S[m[1]]; if(!s||s.status!=='open')return new Response(JSON.stringify({error:{message:'not open'}}),{status:400}); s.status='expired'; return new Response('{}'); }
     m=/checkout\/sessions\/([^/?]+)$/.exec(url);
-    if(m&&!opts.method){ const s=S[m[1]]; if(!s)return new Response('{}',{status:404}); return new Response(JSON.stringify({id:s.id,status:s.status,payment_status:s.paid?'paid':'unpaid'})); }
-    if(url.endsWith('/checkout/sessions')){ const p=new URLSearchParams(opts.body); const id='cs_'+(++n);
+    if(m&&!opts.method){ const s=S[m[1]]; if(!s)return new Response('{}',{status:404}); return new Response(JSON.stringify({id:s.id,status:s.status,payment_status:s.paid?'paid':'unpaid',amount_total:s.amount,payment_intent:s.paid?'pi_'+s.id:null})); }
+    if(url.endsWith('/checkout/sessions')){ const p=new URLSearchParams(opts.body); const id=opt.prefix+(++n);
       let amount=0; for(let i=0;p.has(`line_items[${i}][price_data][unit_amount]`);i++)amount+=+p.get(`line_items[${i}][price_data][unit_amount]`)*(+p.get(`line_items[${i}][quantity]`)||1);
       S[id]={id,status:'open',paid:false,p,amount,base:+p.get('line_items[0][price_data][unit_amount]'),cardFee:p.get('metadata[card_fee]'),lines:[...p.keys()].filter(k=>/unit_amount/.test(k)).length,project:p.get('metadata[project_id]'),desc:p.get('metadata[description]'),name:p.get('line_items[0][price_data][product_data][name]'),email:p.get('customer_email')};
       created.push(S[id]); return new Response(JSON.stringify({id,url:'https://checkout.stripe.com/'+id})); }
-    if(url.includes('/payment_intents/')){ const sid=(/pi_(cs_\d+)/.exec(url)||[])[1]; const s=S[sid]; const fee=s?Math.round(s.amount*0.029+30):300; return new Response(JSON.stringify({latest_charge:{balance_transaction:{fee}}})); }
+    if(url.includes('/v1/refunds')){
+      if(!opts.method)return J({data:refunds.filter(r=>r.payment_intent===new URL(url).searchParams.get('payment_intent'))});
+      const p=new URLSearchParams(opts.body), key=opts.headers['Idempotency-Key'], seen=refunds.find(r=>r.key===key); if(seen)return J(seen);
+      const mode=opt.refund; opt.refund=null; if(mode==='declined')return J({error:{message:'Your card was declined.'}},402);
+      const meta={}; for(const [k,v] of p){ const m=/^metadata\[(\w+)\]$/.exec(k); if(m)meta[m[1]]=v; }
+      const r={id:'re_'+(refunds.length+1),key,payment_intent:p.get('payment_intent'),amount:+p.get('amount'),status:mode==='pending'?'pending':'succeeded',created:Math.floor(Date.now()/1000),metadata:meta};
+      refunds.push(r); if(mode==='lost')throw new Error('connection lost'); return J(r); }
+    if(url.includes('/payment_intents/')){ const sid=(/pi_(cs_(?:test_|live_)?\d+)/.exec(url)||[])[1]; const s=S[sid]; const fee=s?Math.round(s.amount*0.029+30):300; return new Response(JSON.stringify({latest_charge:{balance_transaction:{fee}}})); }
     return new Response('{}',{status:404});
   };
-  const stripe={S,created,
+  const stripe={S,created,refunds,opt,
     // the client finishes paying on Stripe's page, then Stripe calls the webhook
     async pay(session){ session.paid=true; session.status='complete';
       const body=JSON.stringify({type:'checkout.session.completed',data:{object:{id:session.id,payment_intent:'pi_'+session.id,amount_total:session.amount,payment_status:'paid',metadata:{project_id:session.project,description:session.desc,...(session.cardFee?{card_fee:session.cardFee}:{})}}}});

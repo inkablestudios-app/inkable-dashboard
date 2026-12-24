@@ -361,12 +361,16 @@ body{font-family:'DM Sans',sans-serif;background:var(--black);color:var(--text);
 .pay-paid{background:#22c55e22;color:var(--green)}
 .pay-record-btn{background:none;border:1px solid var(--border);border-radius:6px;color:var(--blue);font-size:10.5px;padding:4px 9px;cursor:pointer;font-family:'DM Sans',sans-serif;font-weight:600}
 .pay-record-btn:hover{border-color:var(--blue)}
-.pmt-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid var(--border);font-size:11.5px}
+.pmt-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:4px 8px;align-items:center;padding:5px 0;border-bottom:1px solid var(--border);font-size:11.5px}
 .pmt-row-date{color:var(--muted);white-space:nowrap}
 .pmt-row-method{color:var(--text);overflow-wrap:anywhere}
 .pmt-row-amt{font-family:'DM Mono',monospace;font-weight:700;color:var(--green);white-space:nowrap}
 .pmt-row-del{background:none;border:none;color:var(--muted2);cursor:pointer;font-size:12px;padding:2px 4px}
 .pmt-row-del:hover{color:var(--red)}
+.refund-btn{border-color:var(--amber);color:var(--amber)}
+.danger-btn{background:var(--red);border-color:var(--red);color:#fff}
+.danger-btn:disabled,#refundGo:disabled{opacity:.45;cursor:default}
+.warn-box{border:1px solid var(--red);border-radius:8px;padding:10px 12px;font-size:12px;line-height:1.5;color:var(--text);margin-bottom:12px}
 .doc-badge{font-size:10px;font-weight:700;padding:3px 7px;border-radius:4px;font-family:'DM Mono',monospace}
 .doc-est{background:#1e3a5f;color:#60a5fa}
 .doc-inv{background:#1c2e1c;color:#4ade80}
@@ -915,6 +919,7 @@ summary.nt-sub{padding:8px 0;cursor:pointer}
             <select id="pmtType" onchange="document.getElementById('pmtSaveBtn').textContent=this.value==='refund'?'Save Refund':'Save Payment'" style="width:100%;background:var(--dark);border:1px solid var(--border);border-radius:6px;padding:7px 9px;color:var(--text);font-size:12px;font-family:'DM Sans',sans-serif;outline:none">
               <option value="payment">Payment received</option><option value="refund">Refund (money given back)</option>
             </select>
+            <div style="font-size:10.5px;color:var(--muted);margin-top:5px;line-height:1.4">"Refund" here only writes it down (cash, check, Zelle). To send money back to a card, use the ↩ Refund button next to that payment.</div>
           </div>
           <div class="jdc-field" style="margin-bottom:10px">
             <label>Amount <span style="font-weight:400;text-transform:none;color:var(--blue);cursor:pointer;text-decoration:underline" onclick="document.getElementById('pmtAmount').value=document.getElementById('pmtBalanceDue').dataset.balance||''">use full balance</span></label>
@@ -1336,6 +1341,52 @@ summary.nt-sub{padding:8px 0;cursor:pointer}
 </div>
 
 <!-- CANCEL A JOB — asks why; the reason goes in the job's internal notes -->
+<!-- REFUND A CARD PAYMENT: sends the money back through Stripe -->
+<div class="modal-overlay" id="refundModal">
+  <div class="modal" style="width:400px">
+    <div class="modal-header">
+      <h2>Refund the client</h2>
+      <button class="modal-close" onclick="closeRefund()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="refundLine" style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:12px"></div>
+      <div class="modal-field">
+        <label for="refundAmount">Amount to refund</label>
+        <input type="number" id="refundAmount" min="0" step="0.01" inputmode="decimal" oninput="drawRefund()"/>
+      </div>
+      <div id="refundNote" style="font-size:11.5px;color:var(--muted);line-height:1.5"></div>
+      <div id="refundError" role="alert" style="display:none;font-size:12px;color:var(--red);line-height:1.5;margin-top:10px"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeRefund()">Go back</button>
+      <button class="btn btn-primary" id="refundGo" onclick="sendRefund()">Refund</button>
+    </div>
+  </div>
+</div>
+
+<!-- DELETE A JOB THAT HAS PAYMENTS: the override, for tests and mistakes -->
+<div class="modal-overlay" id="wipeJobModal">
+  <div class="modal" style="width:420px">
+    <div class="modal-header">
+      <h2>Delete this whole job?</h2>
+      <button class="modal-close" onclick="closeWipeJob()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="wipeJobLine" style="font-size:12px;color:var(--muted);margin-bottom:12px"></div>
+      <div id="wipeJobWarn" class="warn-box"></div>
+      <div style="font-size:12px;color:var(--text);line-height:1.5;margin-bottom:12px">The job, its payments, expenses, notes and client link disappear, and Sales, Reports and the tax report stop counting them. This can't be undone.</div>
+      <div class="modal-field">
+        <label for="wipeJobText">Type DELETE to confirm</label>
+        <input type="text" id="wipeJobText" autocomplete="off" autocapitalize="characters" spellcheck="false" oninput="document.getElementById('wipeJobGo').disabled=!wipeConfirmed()" onkeydown="if(event.key==='Enter')confirmWipeJob()"/>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeWipeJob()">Keep the job</button>
+      <button class="btn danger-btn" id="wipeJobGo" onclick="confirmWipeJob()" disabled>Delete the job</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="cancelJobModal">
   <div class="modal" style="width:400px">
     <div class="modal-header">
@@ -2109,14 +2160,14 @@ function drawProjects(){
 const CANCEL_REASONS=['Price','Timing','Went to another shop','We passed','Other'];
 const CANCEL_LINE=/^\[Cancelled, [A-Z][a-z]{2} \d{1,2}, \d{4}\] Reason: /; // the agent's address reads it too (agent.js)
 let cancelJobId=null, cancelReason='';
-function openCancelJob(id){
+function openCancelJob(id,why){
   const p=getProjects().find(x=>x.id===id); if(!p)return;
   cancelJobId=id; cancelReason='';
   const cl=getClients().find(c=>c.id===p.clientId), paid=getAmountPaid(id);
   document.getElementById('cancelJobLine').textContent=(cl?cl.name:(p.state?.form?.billingName||'—'))+' — '+(p.estNo||'');
   const note=document.getElementById('cancelJobPaid');
-  note.style.display=paid>0.005?'block':'none';
-  note.textContent=`${fmt(paid)} was paid on this job. It stays in your Reports. If you give money back, record it as a refund.`;
+  note.style.display=why||paid>0.005?'block':'none';
+  note.textContent=why||`${fmt(paid)} was paid on this job. It stays in your Reports. Cancelling doesn't refund it: for a card payment use ↩ Refund next to it, for anything else record a refund.`;
   document.getElementById('cancelJobText').value='';
   drawCancelReasons();
   document.getElementById('cancelJobModal').classList.add('open');
@@ -2227,7 +2278,8 @@ function renderSales(){
     const committed=isJobCommitted(p.id);
     const badgeClass=status==='paid'?'pay-paid':status==='partial'?'pay-partial':committed?'pay-unpaid':'';
     const cancelled=getJobMeta(p.id).status==='cancelled';
-    const badgeLabel=cancelled?'Cancelled':status==='paid'?'Paid':status==='partial'?'Partial':committed?'Unpaid':'Estimate';
+    const refunded=getPayments(p.id).reduce((t,pm)=>pm.amount<0?t-pm.amount:t,0); // money given back
+    const badgeLabel=cancelled?'Cancelled':refunded>0.005&&paid<=0.005?'Refunded':status==='paid'?'Paid':status==='partial'?'Partial':committed?'Unpaid':'Estimate';
     const credit=paid-total>0.005?paid-total:0; // paid more than the total: owed back to the client
     const excluded=getJobMeta(p.id).excluded;
     const fin=getJobFinancials(p);
@@ -2251,7 +2303,7 @@ function renderSales(){
         <div style="font-size:11px;color:var(--muted);margin-top:2px">${escapeHtml(jobDescOf(p)||jobItemsSummary(p))}</div>
       </div>
       <div class="amount">${fmt(total)}</div>
-      <div class="amount" style="color:${paidColor}">${fmt(paid)}</div>
+      <div class="amount" style="color:${paidColor}">${fmt(paid)}${refunded>0.005?`<div style="font-size:9.5px;color:var(--amber);font-weight:400">${fmt(refunded)} refunded</div>`:''}</div>
       <div class="amount" style="color:${credit?'var(--amber)':balance>0.005&&committed?'var(--red)':'var(--muted)'}" title="${credit?'Paid more than the total: owed back to the client':cancelled?'Cancelled: nothing owed':committed?'':'Not committed yet: not counted as owed'}">${credit?fmt(-credit)+'<div style="font-size:9.5px;font-weight:400">credit</div>':cancelled?'—':fmt(balance)}</div>
       <div class="amount" onclick="event.stopPropagation();openExpenseListModal('${p.id}')" style="color:${costColor};cursor:pointer;text-decoration:underline;text-underline-offset:2px" title="View or edit this job's expenses">${fmt(fin.cost.total)}</div>
       <div class="amount" style="color:${profitColor}">${fmt(fin.profit)}<div style="font-size:9.5px;color:var(--muted);font-weight:400">${marginPct.toFixed(0)}%</div></div>
@@ -2311,21 +2363,108 @@ function showPaymentBalance(projectId){
     pays.map(pm=>`<div class="pmt-row">
       <span class="pmt-row-date">${escapeHtml(pm.date||'—')}</span>
       <span class="pmt-row-method">${escapeHtml(pm.method||'')}</span>
-      <span class="pmt-row-amt">${fmt(pm.amount)}</span>
+      <span class="pmt-row-amt"${pm.amount<0?' style="color:var(--amber)"':''}>${fmt(pm.amount)}</span>
       ${pm.id?`<button class="pmt-row-del" data-pid="${escapeHtml(pm.id).replace(/"/g,'&quot;')}" onclick="deletePaymentFromModal(this.dataset.pid)" title="Delete this payment">🗑</button>`:'<span></span>'}
+      ${refundControl(projectId,pm,'grid-column:2 / -1;justify-self:start')}
     </div>`).join(''):'';
 }
 function deletePaymentFromModal(paymentId){
   const projectId=paymentModalProjectId;
   const pm=projectId?getPayments(projectId).find(x=>x.id===paymentId):null;
   if(!pm)return;
-  const card=pm.stripeSessionId?'\n\nThis only removes it from the Dashboard. It does not refund the card in Stripe, and its Stripe fee stays under the job\'s Expenses.':'';
-  if(!confirm(`Delete the ${fmt(pm.amount)} payment from ${pm.date||'an unknown date'} (${pm.method||'no method'})?${card}`))return;
+  const ask=`Delete the ${fmt(pm.amount)} payment from ${pm.date||'an unknown date'} (${pm.method||'no method'})?`;
+  // Money that really moved on a card stays on the job. A payment made in
+  // Stripe's test mode isn't real money, so it goes, and its fee with it.
+  if(pm.stripeRefundId&&!isTestCardPayment(getPayments(projectId).find(x=>x.id===pm.refundOf))){
+    alert(`This ${fmt(-pm.amount)} was really sent back to the client's card, so it stays on the job.`); return;
+  }
+  if(pm.stripeSessionId&&!isTestCardPayment(pm)){
+    alert(`This is a real card payment, so it can't just be deleted: you would still have the client's money.\n\nTo give the money back, use the ↩ Refund button next to it. If the job is off, set its status to "Cancelled".`); return;
+  }
+  if(!confirm(ask+(pm.stripeSessionId?'\n\nIt was made in Stripe\'s test mode, so no real money moved. Its Stripe fee and any refund of it are removed too.':'')))return;
+  if(pm.stripeSessionId){
+    getPayments(projectId).filter(x=>x.refundOf===pm.id).forEach(x=>removePayment(projectId,x.id));
+    getExpenses(projectId).filter(x=>x.stripeSessionId===pm.stripeSessionId).forEach(x=>removeExpense(projectId,x.id));
+  }
   removePayment(projectId,paymentId);
   showPaymentBalance(projectId);
   renderSales(); // also updates the sidebar badges
   renderReports();
   refreshReminders();
+}
+// ── Refund a card payment through Stripe ──────────────────────────────
+// Checkouts made in Stripe's test mode say so in their id.
+function isTestCardPayment(pm){ return /^cs_test_/.test(pm?.stripeSessionId||''); }
+// What can still go back to that card: everything charged (with the card fee
+// the client paid on top, if any) minus what was already refunded.
+function refundableOn(id,pm){
+  if(!pm?.stripeSessionId)return 0;
+  const all=x=>(Number(x.amount)||0)+(Number(x.cardFee)||0);
+  return Math.max(0,cents(getPayments(id).filter(x=>x.refundOf===pm.id).reduce((s,x)=>s+all(x),all(pm))));
+}
+function refundControl(id,pm,style){
+  if(!pm.stripeSessionId||!pm.id)return '';
+  if(refundableOn(id,pm)<=0.004)return `<span style="font-size:10.5px;color:var(--muted);${style||''}">Refunded in full</span>`;
+  return `<button class="pay-record-btn refund-btn" style="${style||''}" data-job="${escAttr(id)}" data-pid="${escAttr(pm.id)}" onclick="openRefund(this.dataset.job,this.dataset.pid)">↩ Refund</button>`;
+}
+let refundNow=null; // {jobId,paymentId,requestId,busy}
+const newRequestId=()=>'rf_'+Date.now()+'_'+Math.random().toString(36).slice(2,12);
+function openRefund(jobId,paymentId){
+  const p=getProjects().find(x=>x.id===jobId), pm=getPayments(jobId).find(x=>x.id===paymentId);
+  if(!p||!pm)return;
+  const cl=getClients().find(c=>c.id===p.clientId), max=refundableOn(jobId,pm);
+  refundNow={jobId,paymentId,requestId:newRequestId(),busy:false};
+  document.getElementById('refundLine').textContent=`${cl?cl.name:(p.state?.form?.billingName||'—')} — ${p.estNo||''}. Paid ${fmt(cents(pm.amount+(Number(pm.cardFee)||0)))} by card on ${pm.date||'an unknown date'}.`+(isTestCardPayment(pm)?' This is a Stripe test payment: no real money moves.':'');
+  document.getElementById('refundAmount').value=max.toFixed(2);
+  document.getElementById('refundError').style.display='none';
+  drawRefund();
+  document.getElementById('refundModal').classList.add('open');
+}
+function drawRefund(){
+  if(!refundNow)return;
+  const pm=getPayments(refundNow.jobId).find(x=>x.id===refundNow.paymentId), max=refundableOn(refundNow.jobId,pm);
+  const amount=cents(parseFloat(document.getElementById('refundAmount').value)||0), ok=amount>0&&amount<=max+0.004;
+  const go=document.getElementById('refundGo');
+  go.disabled=refundNow.busy||!ok;
+  go.textContent=refundNow.busy?'Refunding…':ok?`Refund ${fmt(amount)}`:'Refund';
+  document.getElementById('refundNote').textContent=(amount>max+0.004?`The most you can refund is ${fmt(max)}. `:`Up to ${fmt(max)}; type less for a partial refund. `)+
+    'The money goes back to the client\'s card and can\'t be called back. Stripe keeps its fee from the original payment, so that stays in the job\'s Expenses.';
+}
+function closeRefund(){
+  if(refundNow?.busy)return; // wait for Stripe's answer
+  document.getElementById('refundModal').classList.remove('open');
+  refundNow=null;
+}
+async function sendRefund(){
+  const r=refundNow; if(!r||r.busy)return;
+  const amount=cents(parseFloat(document.getElementById('refundAmount').value)||0), err=document.getElementById('refundError');
+  const pm=getPayments(r.jobId).find(x=>x.id===r.paymentId);
+  if(!pm||!(amount>0)||amount>refundableOn(r.jobId,pm)+0.004)return;
+  r.busy=true; err.style.display='none'; drawRefund();
+  const input=document.getElementById('refundAmount'); input.disabled=true;
+  let out=null, status=0;
+  try{
+    const res=await fetch(CLOUD_API_BASE+'/refund-payment',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+localStorage.getItem(AUTH_TOKEN_KEY)},
+      body:JSON.stringify({projectId:r.jobId,paymentId:r.paymentId,amount,requestId:r.requestId})});
+    status=res.status; out=await res.json();
+  }catch(e){ console.warn('Refund: no answer',e); }
+  r.busy=false; input.disabled=false;
+  const fail=t=>{ err.textContent=t; err.style.display='block'; drawRefund(); };
+  if(status===401){ closeRefund(); onAuthExpired(); return; }
+  if(status>=400&&status<500&&out?.error){ r.requestId=newRequestId(); fail(out.error); return; } // a clear no: nothing was sent
+  // No clear answer: trying again uses the same request, so it can't be sent twice.
+  if(!out||status!==200||!out.refunded){ fail(out?.error||'No answer from the server. Press Refund again: it won\'t be sent twice.'); return; }
+  if(!out.recorded){ fail(`${fmt(out.refunded)} was refunded, but it couldn't be saved on the job. Press Refund again to save it: it won't be sent twice.`); return; }
+  // Already saved on the server; only this device's copy is missing it.
+  const m=getMeta(), jm=m[r.jobId];
+  if(jm&&!(jm.payments||[]).some(x=>x.id===out.payment.id)){ jm.payments=[...(jm.payments||[]),out.payment]; saveMeta(m); }
+  closeRefund();
+  if(paymentModalProjectId===r.jobId)closePaymentModal();
+  renderProjects(); renderSales(); renderReports(); refreshReminders();
+  if(clientProfileVisible())renderClientProfile();
+  showToast('↩️',`${fmt(out.refunded)} refunded`,out.status==='pending'?'Stripe has the refund and will send it to the client\'s card shortly.':'It is on its way back to the client\'s card and shows on the job and in Sales.',{duration:8000});
+  // Nothing left of what they paid: most likely the job is off too.
+  if(getAmountPaid(r.jobId)<=0.005&&!['cancelled','done'].includes(getJobMeta(r.jobId).status))openCancelJob(r.jobId,`${fmt(out.refunded)} was refunded. If the job is off, cancel it here so it stops asking the client to pay. Otherwise press "Keep the job".`);
 }
 function fillAmountFromPercent(){
   const box=document.getElementById('pmtPercent'), pct=parseFloat(box.value);
@@ -2685,15 +2824,45 @@ function deleteProjectConfirm(id){
   const clients=getClients();
   const cl=clients.find(c=>c.id===p.clientId);
   const clientName=cl?cl.name:(p.state?.form?.billingName||'this client');
-  // Money received has to stay in Reports and the sales-tax report, so a job
-  // with payments can't be deleted: it can be marked Cancelled instead.
-  if(getPayments(id).some(pm=>Math.abs(Number(pm.amount)||0)>0.004)){
-    alert(`${p.estNo||'This job'} for ${clientName} has payments recorded, so it can't be deleted — money you received has to stay in your Reports and tax report.\n\nIf the job was cancelled: set its status to "Cancelled" (and record a refund for anything you gave back).\nIf a payment was entered by mistake: delete that payment first (+ Payment → 🗑), then delete the job.`);
-    return;
-  }
+  // Money received belongs in Reports and the sales-tax report, so a job with
+  // payments needs the override: a window that says what is lost and asks to
+  // type DELETE.
+  if(getPayments(id).some(pm=>Math.abs(Number(pm.amount)||0)>0.004)){ openWipeJob(id); return; }
   const warn=`Delete ${p.estNo||'this job'} for ${clientName}? This can't be undone.`;
   if(!confirm(warn))return;
-
+  deleteProjectNow(id);
+}
+let wipeJobId=null;
+function openWipeJob(id){
+  const p=getProjects().find(x=>x.id===id); if(!p)return;
+  wipeJobId=id;
+  const cl=getClients().find(c=>c.id===p.clientId), pays=getPayments(id);
+  document.getElementById('wipeJobLine').textContent=`${cl?cl.name:(p.state?.form?.billingName||'—')} — ${p.estNo||''} · ${fmt(getAmountPaid(id))} paid`;
+  const card=pays.filter(pm=>pm.stripeSessionId&&!isTestCardPayment(pm)).reduce((t,pm)=>t+refundableOn(id,pm),0);
+  const other=pays.some(pm=>!pm.stripeSessionId&&!pm.refundOf), test=pays.some(isTestCardPayment);
+  document.getElementById('wipeJobWarn').textContent=card>0.004
+    ?`This job has a REAL card payment. Deleting it does not refund the client: ${fmt(card)} stays with you, with no record of it here. For a real client, refund it or cancel the job instead.`
+    :other||!test?'Use this only for tests and mistakes. If money really came in, set the job to "Cancelled" instead so your tax report stays right.'
+    :'Only Stripe test payments here: no real money moved.';
+  document.getElementById('wipeJobText').value='';
+  document.getElementById('wipeJobGo').disabled=true;
+  document.getElementById('wipeJobModal').classList.add('open');
+}
+function wipeConfirmed(){ return document.getElementById('wipeJobText').value.trim().toUpperCase()==='DELETE'; }
+function closeWipeJob(){
+  document.getElementById('wipeJobModal').classList.remove('open');
+  wipeJobId=null;
+}
+function confirmWipeJob(){
+  const id=wipeJobId;
+  if(!id||!wipeConfirmed())return;
+  const estNo=getProjects().find(x=>x.id===id)?.estNo||'The job';
+  closeWipeJob();
+  deleteProjectNow(id);
+  showToast('🗑',estNo+' was deleted','The job and everything in it are gone.',{duration:6000});
+}
+function deleteProjectNow(id){
+  const projects=getProjects();
   const updated=projects.filter(pr=>pr.id!==id);
   localStorage.setItem(SAVED_KEY,JSON.stringify(updated));
   // Unsent edits for this job (payments, status...) would only be rejected now.
@@ -2706,9 +2875,11 @@ function deleteProjectConfirm(id){
   delete meta[id];
   saveMeta(meta);
 
+  if(jobPageVisible()&&jobPageId===id)closeJobPage();
   renderProjects();
   renderSales();
   renderReports();
+  refreshReminders();
 }
 
 let clientFormEditingId=null;
@@ -2905,7 +3076,7 @@ function renderClientProfile(){
   }).join(''):`<div class="empty-state" style="padding:30px 10px"><p>${jobs.length?'No jobs match this filter.':'No jobs yet — start one with “+ New Estimate”.'}</p></div>`;
   const payments=rows.flatMap(r=>getPayments(r.p.id).map(pm=>({...pm,estNo:r.p.estNo})))
     .sort((a,b)=>(new Date(b.date).getTime()||0)-(new Date(a.date).getTime()||0));
-  const payHtml=payments.length?payments.map(pm=>`<div class="cp-row"><span style="color:var(--muted)">${escapeHtml(pm.date||'—')} · ${escapeHtml(pm.estNo||'')}<br><span style="color:var(--text)">${escapeHtml(pm.method||'')}</span></span><b style="color:var(--green);font-family:'DM Mono',monospace;white-space:nowrap">${fmt(pm.amount)}</b></div>`).join('')
+  const payHtml=payments.length?payments.map(pm=>`<div class="cp-row"><span style="color:var(--muted)">${escapeHtml(pm.date||'—')} · ${escapeHtml(pm.estNo||'')}<br><span style="color:var(--text)">${escapeHtml(pm.method||'')}</span></span><b style="color:${pm.amount<0?'var(--amber)':'var(--green)'};font-family:'DM Mono',monospace;white-space:nowrap">${fmt(pm.amount)}</b></div>`).join('')
     :'<div style="font-size:12px;color:var(--muted2)">No payments yet.</div>';
   const log=getClientLog(id);
   const logHtml=log.length?log.slice(0,15).map(e=>`<div class="cp-row" style="display:block"><div style="color:var(--muted);font-size:11px">${escapeHtml(e.date||'')} · ${escapeHtml(e.type||'')}</div><div style="color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(e.note||'')}</div></div>`).join('')
@@ -3062,7 +3233,7 @@ function drawJobPage(){
   ].join(''):sumRow('Total',fmt(total));
 
   const payments=getPayments(id);
-  const payHtml=payments.length?payments.map(pm=>`<div class="cp-row"><span style="color:var(--muted)">${escapeHtml(pm.date||'—')}<br><span style="color:var(--text)">${escapeHtml(pm.method||'')}${pm.cardFee>0?` <span style="color:var(--muted)">(+ ${fmt(pm.cardFee)} card fee)</span>`:''}</span></span><b style="color:var(--green);font-family:'DM Mono',monospace;white-space:nowrap">${fmt(pm.amount)}</b></div>`).join('')
+  const payHtml=payments.length?payments.map(pm=>`<div class="cp-row"><span style="color:var(--muted)">${escapeHtml(pm.date||'—')}<br><span style="color:var(--text)">${escapeHtml(pm.method||'')}${pm.cardFee?` <span style="color:var(--muted)">(+ ${fmt(Math.abs(pm.cardFee))} card fee)</span>`:''}</span>${pm.stripeSessionId?`<br>${refundControl(id,pm,'margin-top:5px;display:inline-block')}`:''}</span><b style="color:${pm.amount<0?'var(--amber)':'var(--green)'};font-family:'DM Mono',monospace;white-space:nowrap">${fmt(pm.amount)}</b></div>`).join('')
     :'<div style="font-size:12px;color:var(--muted2)">No payments yet.</div>';
   const keep=fin.revenue-fin.tax;
   const profitHtml=[sumRow('Price (before tax)',fmt(keep)),sumRow('Costs (expenses)',fmt(fin.cost.total)),
@@ -3100,6 +3271,7 @@ function drawJobPage(){
       <button class="pay-record-btn" onclick="openPaymentModal('${pid}')">＋ Payment</button>
       <button class="pay-record-btn" onclick="openExpenseListModal('${pid}')">💸 Expenses</button>
       <button class="pay-record-btn" onclick="copyJobToNewEstimate('${pid}')">⧉ Copy as new</button>
+      <button class="pay-record-btn" style="color:var(--red)" onclick="deleteProjectConfirm('${pid}')">🗑 Delete job</button>
     </div>
     ${jobPageNotifs(id)}
     <div class="cp-stats">
@@ -5174,6 +5346,8 @@ const ESCAPE_CLOSE_ORDER=[
   ['clientFormModal',closeClientForm],
   ['clientDetailModal',closeClientDetail],
   ['cancelJobModal',closeCancelJob],
+  ['refundModal',closeRefund],
+  ['wipeJobModal',closeWipeJob],
   ['paymentModal',closePaymentModal],
   ['jobModal',closeModal],
   ['pricerOverlay',closePricer],
@@ -9272,7 +9446,7 @@ function gatherReceiptData(project){
   const clientEmail=client?client.email||'':'';
   const clientName=client?client.name:(f.billingName||'');
   const jobTotal=getProjectAmount(project);
-  const payments=getPayments(project.id).map(p=>({date:p.date,method:p.method+(p.cardFee>0?` (+ ${fmt(p.cardFee)} card fee)`:''),amount:p.amount}));
+  const payments=getPayments(project.id).map(p=>({date:p.date,method:p.method+(p.cardFee?` (+ ${fmt(Math.abs(p.cardFee))} card fee)`:''),amount:p.amount}));
   const totalPaid=payments.reduce((s,p)=>s+p.amount,0);
   return{
     clientName,jobName:f.jobName||'Untitled Job',

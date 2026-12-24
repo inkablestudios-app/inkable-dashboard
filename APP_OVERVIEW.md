@@ -52,7 +52,8 @@ Written after a read-through of v2.38 on 2026-10-16. Keep this updated when the 
 - Pricer cost entries (Materials, Design Labor…) follow re-pricing unless edited by hand
   (`seedAmount` remembers what the pricer last put there). Reports count a job's costs in
   proportion to the money received in each period.
-- Status "Cancelled": not owed, payments still count. Refunds are negative payments.
+- Status "Cancelled": not owed, payments still count. Refunds are negative payments. Card refunds go through Stripe
+  (`refund-payment.js`) and carry `refundOf` (the payment's id) and `stripeRefundId`.
 - Settings added Oct 26 (labor per sq ft, customer's material, markup/waste per material, quantity
   breaks, rush, trip, card fee fixed part / card-only, numbering, invoice terms, reminders…) live in
   one table, `EXTRA_SETTINGS`, read with `setting(key)`; Settings draws them from that table. The ones

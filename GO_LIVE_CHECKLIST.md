@@ -11,7 +11,7 @@ Do NOT skip these. Tick each one off before taking real payments.
       `https://inkable-dashboard.netlify.app/api/stripe-webhook` (event: `checkout.session.completed`),
       and put its own `whsec_...` signing secret in `STRIPE_WEBHOOK_SECRET`, also marked secret.
 - [ ] Redeploy so Netlify picks up the new values.
-- [ ] One real small payment (e.g. $1), check it lands in the Dashboard, then refund it in Stripe.
+- [ ] One real small payment (e.g. $1), check it lands in the Dashboard, then refund it with the ↩ Refund button and check it in Stripe.
 - [ ] Everything under "Before going live" in the handoff is done (payment overwrite fix: done;
       localStorage storage error; owner notification; cash/check "remove fee" option decided).
 - [ ] Database migrations 008, 009, 010, 011, 012, 013, 014 and 015 (estimate visual, checkout, status time, client email, estimate acceptance, client settings columns, agent key, notifications, on-hold date) applied: on the test address, saving a
