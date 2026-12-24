@@ -430,8 +430,8 @@
   Also a "Delete job" button on the job page. Jobs without payments ask the same simple question as before.
 
 ## Questions stay inside their projects, one notification per email (Dec 24)
-- The bell, its History, pop-ups and "Needs you" show only the client, the estimate number and how many questions. The text and the answers are inside
-  the project, and tapping goes straight to them. A changed answer: History inside the project.
+- Questions are not in the bell at all (list, number, pop-ups). "Needs you" shows the client and the dot, and tapping goes straight to the questions
+  inside the project. The bell keeps payments, signatures, proof changes, reminders, and the agent's to-dos and updates. A changed answer: History inside the project.
 - A client with no estimate yet is listed as "No estimate yet" and opens a small page with only their questions.
 - All the questions from one client email count as one notification, and it stays until every one is answered. Two emails are two notifications.
   Questions already open are grouped by their email link; nothing already answered changes.

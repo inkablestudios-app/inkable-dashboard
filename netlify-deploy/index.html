@@ -5118,8 +5118,9 @@ function announceNotifs(){
   const all=[...notifs.needs.filter(n=>n.agent||n.type==='changes'),...notifs.news];
   const alerted=readJSONKey(NOTIF_ALERTED_KEY,null), seen=new Set(alerted||[]);
   // First time on this device: nothing pops up. More questions from an email already announced and still open don't either.
+  const quiet=new Set(all.filter(n=>n.type==='question').map(n=>n.group));
   const known=new Set(all.filter(n=>seen.has(n.key)).map(n=>n.group)), fresh=new Map();
-  if(alerted)all.forEach(n=>{ if(!seen.has(n.key)&&!known.has(n.group))fresh.set(n.group,[...(fresh.get(n.group)||[]),n]); });
+  if(alerted)all.forEach(n=>{ if(!seen.has(n.key)&&!known.has(n.group)&&!quiet.has(n.group))fresh.set(n.group,[...(fresh.get(n.group)||[]),n]); });
   try{ localStorage.setItem(NOTIF_ALERTED_KEY,JSON.stringify([...new Set([...all.map(n=>n.key),...seen])].slice(0,500))); }catch(e){}
   if(!fresh.size)return;
   const list=[...fresh.values()], one=list[0], color=list.some(g=>g[0].rank!=null)?'var(--amber)':'var(--green)';
@@ -5222,6 +5223,8 @@ function openNotif(n,show){
   closeNotifDropdown();
   openJobPage(n.home,{show:show||'notifs'});
 }
+// Questions never reach the bell or a pop-up (nor anything else from the same email): only the dot on their project.
+function bellGroups(){ return notifs.groups.filter(g=>!g.items.some(n=>n.type==='question')); }
 function needsForProject(id){ return notifs.needs.filter(n=>n.home===id); }
 function newsForProject(id){ return notifs.news.filter(n=>n.home===id); }
 // The dot on a project's row: orange needs you, blue is only news. The rest is inside the project.
@@ -5277,7 +5280,7 @@ function keepNotifFocus(draw){
 function renderNotificationBell(){
   const badge=document.getElementById('notifBadge');
   if(!badge)return;
-  const total=notifs.groups.length;
+  const total=bellGroups().length;
   badge.textContent=total>99?'99+':total;
   badge.style.display=total?'flex':'none';
   // "Needs you" filter above the projects, only while something does
@@ -5293,17 +5296,20 @@ function bellRow(n,text,show){
 }
 // Short on purpose: one row per notification, the rest is inside the project.
 function bellShortHtml(){
-  const needs=notifs.groups.filter(g=>g.need), news=notifs.groups.filter(g=>!g.need), row=g=>bellRow(g.items[0],notifLabel(g.items)), moreNews=news.length-BELL_NEWS;
+  const groups=bellGroups(), needs=groups.filter(g=>g.need), news=groups.filter(g=>!g.need), row=g=>bellRow(g.items[0],notifLabel(g.items)), moreNews=news.length-BELL_NEWS;
   return (needs.length?`<div class="nt-head">Needs you</div>`+needs.slice(0,BELL_NEEDS).map(row).join(''):'')
     +(needs.length>BELL_NEEDS?`<button class="nt-foot" onclick="event.stopPropagation();showNeedsYou()">See all ${needs.length}</button>`:'')
-    +(news.length?`<div class="nt-head"><span>New</span><button onclick="event.stopPropagation();markNewsRead(notifs.news)">Mark all read</button></div>`+news.slice(0,BELL_NEWS).map(row).join('')+(moreNews>0?`<div class="nt-sub" style="padding:4px 12px">and ${moreNews} more, on their projects</div>`:''):'')
-    +(!notifs.groups.length?'<div style="padding:16px;font-size:12px;color:var(--muted);text-align:center">Nothing new</div>':'')
-    +(notifs.history.length?`<button class="nt-foot" onclick="event.stopPropagation();notifView='history';renderNotificationBell()">History</button>`:'');
+    +(news.length?`<div class="nt-head"><span>New</span><button onclick="event.stopPropagation();markNewsRead(bellGroups().filter(g=>!g.need).flatMap(g=>g.items))">Mark all read</button></div>`+news.slice(0,BELL_NEWS).map(row).join('')+(moreNews>0?`<div class="nt-sub" style="padding:4px 12px">and ${moreNews} more, on their projects</div>`:''):'')
+    +(!groups.length?'<div style="padding:16px;font-size:12px;color:var(--muted);text-align:center">Nothing new</div>':'')
+    +(bellHistory().length?`<button class="nt-foot" onclick="event.stopPropagation();notifView='history';renderNotificationBell()">History</button>`:'');
 }
-// One row per project, latest first. What was asked and answered is in the project's own history.
+// Answered questions are in their project's own history. Only a client with no estimate yet keeps a row here (just the
+// name): once everything is answered, their page can't be reached from the project list.
+function bellHistory(){ return notifs.history.filter(n=>n.type!=='question'||!n.projectId); }
+// One row per project, latest first.
 function bellHistoryHtml(){
   const homes=new Map();
-  notifs.history.forEach(n=>{ const h=homes.get(n.home); if(h)h.count++;else homes.set(n.home,{n,count:1}); });
+  bellHistory().forEach(n=>{ const h=homes.get(n.home); if(h)h.count++;else homes.set(n.home,{n:n.type==='question'?{...n,icon:'👤'}:n,count:1}); });
   return `<div class="nt-head"><span>History</span><button onclick="event.stopPropagation();notifView='short';renderNotificationBell()">← Back</button></div>`+([...homes.values()].slice(0,30).map(h=>bellRow(h.n,`${h.count} older · last ${notifTime(h.n.at)}`,'history')).join('')||'<div class="nt-sub" style="padding:12px">Nothing yet.</div>');
 }
 function closeNotifDropdown(){ const dd=document.getElementById('notifDropdown'); if(dd)dd.style.display='none'; }
