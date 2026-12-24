@@ -10,7 +10,7 @@ const root = path.join(path.dirname(new URL(import.meta.url).pathname), "..");
 const out = path.join(root, "netlify", "functions", "_shared", "pricing-core.js");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8").split("\n");
 
-const CONSTS = ["DEFAULT_VINYL", "DEFAULT_LAMINATE", "DEFAULT_SUBSTRATE", "EXTRA_SETTINGS", "RATES_ADDED_OFF", "DEFAULT_BUSINESS", "PRICER_COST_CATS"];
+const CONSTS = ["DEFAULT_VINYL", "DEFAULT_LAMINATE", "DEFAULT_SUBSTRATE", "PROOF_MAILS", "EXTRA_SETTINGS", "RATES_ADDED_OFF", "DEFAULT_BUSINESS", "PRICER_COST_CATS"];
 const FUNCS = ["getRates", "setting", "parseSchedule", "getBusinessInfo", "rateSnapshot", "jobRates", "matMarkupOf", "matWasteOf",
   "qtyBreakPct", "itemMaterialPrice", "cents", "nonNeg", "lineQty", "discountAmount", "shownDiscountVal", "priceJob", "calcSavedLine",
   "getVinyl", "getLaminate", "getSubstrate", "estimateValidUntil", "gatherPricerPDFDataFromSaved", "pricerCosts",

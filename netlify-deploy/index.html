@@ -417,6 +417,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--black);color:var(--text);
 .cp-row{display:flex;justify-content:space-between;gap:10px;font-size:12px;padding:6px 0;border-bottom:1px solid var(--border)}
 .cp-row:last-child{border-bottom:none}
 .mat-extra{width:62px;flex-shrink:0}.mat-extra input{width:100%;min-width:0}
+.xs-mail{width:100%;background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:9px 10px;color:var(--text);font-size:12px;line-height:1.5;font-family:'DM Sans',sans-serif;box-sizing:border-box;margin-top:4px;resize:vertical}
 .xs-input{background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:6px 8px;color:var(--text);font-size:12px;max-width:230px}
 .charge-fields{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:11px;color:var(--muted);margin:8px 0}
 .charge-fields input{width:64px;background:var(--dark);border:1px solid var(--border);border-radius:5px;color:var(--text);padding:4px 6px;font-size:11px}
@@ -5179,6 +5180,7 @@ function notifCard(n,inGroup){
   if(need&&n.type==='question')acts=(n.options||[]).map((o,i)=>btn('option',escapeHtml(o),` data-i="${i}"`)).join('')
     +`<span class="nt-type"><input class="nt-input" maxlength="2000" placeholder="${(n.options||[]).length?'Or type an answer':'Type your answer'}" value="${escAttr(notifDrafts[n.key]||'')}" oninput="notifDrafts[this.closest('[data-nkey]').dataset.nkey]=this.value" onkeydown="if(event.key==='Enter'){event.preventDefault();notifAct(this,'send')}"/>${btn('send','Send')}</span>${btn('myself','✉ '+REPLY_MYSELF,` title="Closes the question${n.link?' and opens the email':''}. The agent won't write a draft for it."`)}`;
   if(need&&n.type==='todo')acts=btn('done','✓ Done');
+  if(need&&n.type==='proof')acts=btn('followup','✉ Follow up',' title="Opens your email app with the follow-up written"');
   if(need&&n.type==='hold')acts=btn('canceljob','Cancel the job');
   if(need&&n.type==='backup')acts=btn('backup','Open Settings');
   if(need&&!editing)acts+=btn('snooze',`Remind me in ${SNOOZE_DAYS} days`,' style="color:var(--muted)"');
@@ -5194,6 +5196,12 @@ function notifAct(el,act){
   const key=el.closest('[data-nkey]')?.dataset.nkey, n=findNotif(key), now=Date.now();
   if(!n)return;
   if(act==='backup'){ openNotifBackup(); return; }
+  if(act==='followup'){
+    const link=clientLinkCache[n.projectId];
+    if(link){ window.location.href=mailtoHref(buildProofEmail(n.projectId,'followup',clientLinkUrl(link))); proofEmailOpened(n.projectId,'followup'); }
+    else document.getElementById('clientLinkSection-'+n.projectId)?.scrollIntoView({block:'center'});
+    return;
+  }
   if(act==='canceljob'){ openCancelJob(n.projectId); return; }
   if(act==='change'){ notifEditing=key; notifDrafts[key]=n.answer===REPLY_MYSELF?'':n.answer; renderProjects(); renderNotificationBell(); return; }
   if(act==='option'||act==='send'||act==='myself'){
@@ -5527,6 +5535,46 @@ function getRates(src){
     qtyBreaks:Array.isArray(pd.qtyBreaks)?pd.qtyBreaks:[], feeFixed:pd.feeFixed??0,
   };
 }
+// The proof emails (whiteboard, "Design Workflow"): the owner sends each one from
+// their own email app. The wording can be changed in Settings → Emails.
+const PROOF_MAILS={
+  proof:{setting:'mailProof',button:'Send proof',log:'Proof email',subject:'Your proof is ready',text:`Hi {name},
+
+Your proof for {job} is ready. You can review it here:
+
+{link}
+
+Please check the spelling, sizes and colors before you approve it. We make your job from this proof, and once it's produced it can't be changed.
+
+If you'd like something different, tap "Request Changes" on that page and tell us what to fix. The first proof and {revisions} are included. After that, each revision is {fee}.
+
+Thanks,
+Inkable Studios HTX`},
+  followup:{setting:'mailFollowup',button:'Follow up',log:'Proof follow-up email',subject:'Checking in on your proof',text:`Hi {name},
+
+Just checking in on the proof for {job}. We need your OK before we start making it. You can approve it or request changes here:
+
+{link}
+
+If you have any questions, just reply to this email.
+
+Thanks,
+Inkable Studios HTX`},
+  revision:{setting:'mailRevision',button:'Extra revision',log:'Extra revision cost email',subject:'Another revision for your project',text:`Hi {name},
+
+Thanks for your notes on {job}. Your project includes the first proof and {revisions}, and those have been used. Each extra revision is {fee}, added to your last payment.
+
+Which would you like?
+1. Go ahead with another revision for {fee}
+2. Keep the current proof as it is
+
+Just reply with 1 or 2. The current proof is here:
+
+{link}
+
+Thanks,
+Inkable Studios HTX`},
+};
 // Settings added Oct 26. Every one starts at today's behavior (off / 0 / the
 // value the app used before), so nothing changes until it's filled in.
 const EXTRA_SETTINGS=[
@@ -5563,6 +5611,12 @@ const EXTRA_SETTINGS=[
   {key:'startNumber',def:0,kind:'int',tab:'business',group:'Numbering',label:'Next number at least',help:'E.g. 2500 to continue your CoreBridge numbers. 0 = keep counting.'},
   {key:'accentColor',def:'',kind:'color',tab:'business',group:'Branding',label:'Client page color',help:'Buttons and links on the client page, e.g. #00a8e8. Blank = built-in blue.'},
   {key:'bizLogo',def:'',kind:'logo',tab:'business',group:'Branding',label:'Logo',help:'PNG or JPG, on the estimate PDF and the client page. Blank = built-in logo.'},
+  // Emails tab
+  {key:'revisionsIncluded',def:2,kind:'int',tab:'emails',group:'Proof revisions',label:'Revisions included',help:'On top of the first proof. Written as {revisions} in the emails.'},
+  {key:'revisionFee',def:20,kind:'num',tab:'emails',group:'Proof revisions',label:'Each extra revision',help:'Written as {fee} in the emails. It isn\'t added to the job by itself.',pre:'$'},
+  {key:'mailProof',def:PROOF_MAILS.proof.text,kind:'mail',tab:'emails',group:'Proof emails',label:'Proof ready',needs:'{link}'},
+  {key:'mailFollowup',def:PROOF_MAILS.followup.text,kind:'mail',tab:'emails',group:'Proof emails',label:'Follow-up, no answer',needs:'{link}'},
+  {key:'mailRevision',def:PROOF_MAILS.revision.text,kind:'mail',tab:'emails',group:'Proof emails',label:'Extra revision cost',needs:'{fee}'},
   // Reminders tab
   {key:'installReminderDays',def:1,kind:'int',tab:'reminders',group:'More reminders',label:'Upcoming install',help:'Remind me this many days before an install. 0 = off.',post:'days'},
   {key:'quoteWaitDays',def:3,kind:'int',tab:'reminders',group:'More reminders',label:'Quote or artwork waiting on the client',help:'Remind me when a quote has no answer, or the artwork hasn\'t arrived, after this many days. 0 = off.',post:'days'},
@@ -5624,12 +5678,13 @@ function parseSchedule(text){
   return Math.abs(parts.reduce((a,b)=>a+b,0)-100)<0.001?parts:null;
 }
 function renderExtraSettings(){
-  ['shop','business','reminders'].forEach(tab=>{
+  ['shop','business','emails','reminders'].forEach(tab=>{
     const box=document.getElementById('extraSettings-'+tab); if(!box||!settingsDraft)return;
     let html='', group='';
     EXTRA_SETTINGS.filter(e=>e.tab===tab).forEach(e=>{
       if(e.group!==group){ group=e.group; html+=`<div class="settings-section-title" style="margin-top:18px">${escapeHtml(group)}</div>`; }
       const v=settingsDraft[e.key], id='xs-'+e.key;
+      if(e.kind==='mail'){ html+=`<label for="${id}" style="font-size:12px;font-weight:600;display:block;margin-top:12px">${escapeHtml(e.label)}</label><textarea id="${id}" class="xs-mail" rows="17">${escapeHtml(v)}</textarea>`; return; }
       let input;
       if(e.kind==='select')input=`<select id="${id}" class="xs-input">${e.options.map(([o,l])=>`<option value="${escapeAttr(String(o))}"${String(o)===String(v)?' selected':''}>${escapeHtml(l)}</option>`).join('')}</select>`;
       else if(e.kind==='hwlist')input=`<textarea id="${id}" class="xs-input" rows="4" style="min-width:230px;font-family:'DM Mono',monospace;font-size:11px" placeholder="H-stake | 3.50 | 1.20">${escapeHtml(hwListText(v))}</textarea>`;
@@ -5684,6 +5739,11 @@ function readExtraSettings(s){
     else if(e.kind==='breaks'){ const b=parseQtyBreaks(el.value); if(b===null)return 'Quantity breaks: write them like "10=5, 50=10" (quantity = % off, below 100%).'; s[e.key]=b; }
     else if(e.kind==='schedule'){ const t=el.value.trim(); if(parseSchedule(t)===null)return 'Payment schedule: write it like "50/40/10" — at least 2 payments that add up to 100.'; s[e.key]=t; }
     else if(e.kind==='color'){ const t=el.value.trim(); if(t&&!/^#[0-9a-f]{6}$/i.test(t))return 'Client page color: use a color code like #00a8e8, or leave it blank.'; s[e.key]=t; }
+    else if(e.kind==='mail'){
+      const t=el.value.trim()||e.def; // emptied: back to the built-in wording
+      if(!t.includes(e.needs))return `"${e.label}" email: keep ${e.needs} in the text, so ${e.needs==='{link}'?'the client gets their link':'the price is in it'}.`;
+      s[e.key]=t;
+    }
     else if(e.kind==='text'){
       let t=el.value.trim();
       if(e.key==='estPrefix'||e.key==='invPrefix'){ t=t.replace(/\s+/g,''); if(!t||t.length>8||/\d$/.test(t))return `${e.label}: 1 to 8 characters, not ending in a number (e.g. EST-).`; }
@@ -6336,17 +6396,14 @@ function renderClientLinkSection(jobId,data){
     container.innerHTML=`<button class="btn btn-primary" style="font-size:11px;padding:6px 12px" onclick="getOrCreateClientLink('${jobId}')">🔗 Get Client Link</button>`;
     return;
   }
-  const shareUrl=window.location.origin+'/proof.html?token='+data.token;
+  const shareUrl=clientLinkUrl(data);
   let statusHtml='';
   if(data.response==='approved'){
-    statusHtml=`<div style="font-size:11px;color:var(--green);margin-top:6px">✓ Client approved on ${fmtShareDate(data.responseAt)}</div>`;
+    statusHtml=`<div style="font-size:11px;color:var(--green);margin-top:6px">✓ Client approved on ${fmtShareDate(data.responseAt)}${data.approvalChecks?', and confirmed the spelling, sizes and colors':''}</div>`;
   }else if(data.response==='changes'){
     statusHtml=`<div style="font-size:11px;color:var(--amber);margin-top:6px">✎ Changes requested on ${fmtShareDate(data.responseAt)}${data.responseNote?': "'+escapeHtml(data.responseNote)+'"':''}</div>`;
-  }else if(data.viewCount>0){
-    statusHtml=`<div style="font-size:10.5px;color:var(--muted);margin-top:6px">Viewed ${data.viewCount}× — last on ${fmtShareDate(data.lastViewedAt)}, no response yet</div>`;
-  }else{
-    statusHtml=`<div style="font-size:10.5px;color:var(--muted2);margin-top:6px">Not viewed yet</div>`;
   }
+  statusHtml+=revisionCountHtml(jobId,data)+linkOpensHtml(jobId,data);
   const acc=getEstimateAcceptance(jobId);
   if(acc)statusHtml=`<div style="font-size:11px;color:var(--green);margin-top:6px">✍️ Estimate accepted by ${escapeHtml(acc.name)} on ${fmtShareDate(acc.at)}</div>`+statusHtml;
   container.innerHTML=`
@@ -6358,6 +6415,28 @@ function renderClientLinkSection(jobId,data){
     ${emailLinkButtonHtml(jobId,shareUrl)}
     ${statusHtml}`;
 }
+function clientLinkUrl(data){ return window.location.origin+'/proof.html?token='+data.token; }
+// Whether and when the link was opened. Only the server's record of a page
+// that someone seemed to be using counts (proof.html, reportOpen); it can't know
+// who it was, so the wording doesn't either. With a proof up, only opens of
+// that proof count: the same link also shows the estimate and the payment.
+function linkOpensHtml(jobId,data){
+  const line=(text,color,sub)=>`<div class="link-opens" style="font-size:11px;color:${color};margin-top:6px">👁 ${text}${sub?`<div style="font-size:10.5px;color:var(--muted2);margin-top:2px">${sub}</div>`:''}</div>`;
+  const who='Most likely your client. The app can\'t tell who opened it, and leaves out devices logged in to this Dashboard.';
+  const times=(first,last,n)=>n>1?`${fmtShareDate(first)} · ${n} visits, last ${fmtShareDate(last)}`:fmtShareDate(first);
+  if(!getJobMeta(jobId).proofLink)return data.viewCount>0?line(`Link opened ${times(data.firstViewedAt,data.lastViewedAt,data.viewCount)}`,'var(--text)',who):line('Link not opened yet, as far as the app can tell','var(--muted)');
+  const o=data.proofOpens;
+  if(o)return line(`Proof opened ${times(o.first,o.last,o.count)}`,'var(--text)',who);
+  if(data.response)return ''; // they answered, so they saw it
+  return line('Proof not opened yet, as far as the app can tell','var(--muted)',data.viewCount>0?`The link was last opened ${fmtShareDate(data.lastViewedAt)}, with no visit recorded for this proof.`:'');
+}
+// How many of the included revisions the client has asked for on their page.
+function revisionCountHtml(jobId,data){
+  const n=Number(data.changesCount)||0, included=Number(setting('revisionsIncluded'))||0;
+  if(!n||!['awaiting','revision'].includes(getJobMeta(jobId).status))return '';
+  const over=revisionsUsedUp(jobId)&&getJobMeta(jobId).status==='revision';
+  return `<div style="font-size:11px;color:${over?'var(--amber)':'var(--muted)'};margin-top:6px">Changes asked on their page: ${n} time${n===1?'':'s'}, ${included} included.${over?` Send the ${feeText()} email before you revise.`:''} <span style="color:var(--muted2)">(A new size, material or quantity isn't a revision: it needs a new price.)</span></div>`;
+}
 // "Email link" — opens your own email app with the message already written
 // to the client (nothing is sent until you press Send there).
 function buildClientLinkEmail(jobId,shareUrl){
@@ -6368,7 +6447,7 @@ function buildClientLinkEmail(jobId,shareUrl){
   const job=(p&&jobDescOf(p))||p?.name||'your project';
   const subject=`Your project with Inkable Studios${p?.estNo?' — '+p.estNo:''}`;
   const what=meta.proofLink
-    ?'your proof is ready to review. You can approve it or request changes'
+    ?'you can see your proof and estimate, and pay any balance,'
     :'here are your estimate and project details'+(depositWaived(jobId)?'':'. You can also pay the deposit to get started');
   const body=`Hi ${first},\n\nThanks for choosing Inkable Studios! For ${job}, ${what} at this link:\n\n${shareUrl}\n\nAny questions, just reply to this email.\n\nInkable Studios`;
   return {to:cl?.email||'',subject,body};
@@ -6383,11 +6462,56 @@ function greetingName(cl,billingName){
   if(!name||BUSINESS_WORDS.test(name))return 'there';
   return name.split(/\s+/)[0];
 }
+function mailtoHref(e){ return 'mailto:'+encodeURIComponent(e.to)+'?subject='+encodeURIComponent(e.subject)+'&body='+encodeURIComponent(e.body.replace(/\r?\n/g,'\r\n')); }
+function feeText(){ return fmt(Number(setting('revisionFee'))||0).replace(/\.00$/,''); }
+// One of the proof emails, with this job's details filled in.
+function buildProofEmail(jobId,type,shareUrl){
+  const p=getProjects().find(x=>x.id===jobId), cl=p?getClients().find(c=>c.id===p.clientId):null, mail=PROOF_MAILS[type];
+  const n=Number(setting('revisionsIncluded'))||0;
+  const fill={name:greetingName(cl,p?.state?.form?.billingName),job:(p&&jobDescOf(p))||'your project',estimate:p?.estNo||'',link:shareUrl,revisions:`${n} revision${n===1?'':'s'}`,fee:feeText()};
+  const body=(setting(mail.setting)||mail.text).replace(/\{(\w+)\}/g,(m,k)=>k in fill?fill[k]:m);
+  return {to:cl?.email||'',subject:mail.subject+(p?.estNo?' ('+p.estNo+')':''),body};
+}
+// Which proof emails make sense now, the likely one first.
+function proofEmailsFor(jobId){
+  const {status,statusAt}=getJobMeta(jobId), last=lastProofEmail(jobId);
+  const sent=last&&Number(last.id.split('_')[1])>=(Number(statusAt)||0); // since it last went to the client, not for an older version
+  if(!getJobMeta(jobId).proofLink||['approved','prod','done','cancelled'].includes(status))return [];
+  if(status==='revision')return ['revision'];
+  const due=notifs.needs.some(n=>n.projectId===jobId&&n.type==='proof');
+  return (sent||due)&&status==='awaiting'?['followup','proof']:['proof','followup'];
+}
+// The last proof email opened from this job (kept in its calls & emails).
+function lastProofEmail(jobId){
+  const p=getProjects().find(x=>x.id===jobId), names=Object.values(PROOF_MAILS).map(m=>m.log);
+  return p?.clientId?getClientLog(p.clientId).find(e=>e.jobId===jobId&&e.type==='email'&&names.some(n=>(e.note||'').startsWith(n))):null;
+}
+// The app can't see whether the email was really sent, so the log says "opened".
+// It does count as asking the client: the job waits on them, and the "no answer"
+// reminder gives them the full wait again.
+function proofEmailOpened(jobId,type){
+  const mail=PROOF_MAILS[type], p=getProjects().find(x=>x.id===jobId); if(!p)return;
+  const wait=Math.floor(Number(setting('proofWaitDays'))||0), today=new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}), note=mail.log+' opened from the app';
+  if(type!=='revision'){
+    markJobAwaitingApproval(jobId);
+    const meta=getJobMeta(jobId);
+    if(wait>0&&meta.status==='awaiting')saveNotifStates({['proofwait|'+jobId+'|'+meta.statusAt]:{snoozeUntil:Date.now()+wait*864e5}});
+  }
+  if(p.clientId&&!getClientLog(p.clientId).some(e=>e.jobId===jobId&&e.date===today&&e.note===note))addClientLogEntry(p.clientId,'email',note,jobId);
+  showToast('✉','The email is ready in your email app','Press Send there.'+(type!=='revision'&&wait>0?` If there's no answer in ${wait} day${wait===1?'':'s'}, the app reminds you.`:''),{duration:7000});
+  renderJobPage();
+}
+function revisionsUsedUp(jobId){ return (Number(clientLinkCache[jobId]?.changesCount)||0)>(Number(setting('revisionsIncluded'))||0); }
 function emailLinkButtonHtml(jobId,shareUrl){
-  const e=buildClientLinkEmail(jobId,shareUrl);
-  const href='mailto:'+encodeURIComponent(e.to)+'?subject='+encodeURIComponent(e.subject)+'&body='+encodeURIComponent(e.body);
-  return `<div style="margin-top:8px;display:flex;align-items:center;gap:8px">
-      <a class="btn btn-primary" style="font-size:10.5px;padding:5px 12px;text-decoration:none" href="${href}">✉ Email link</a>
+  const types=proofEmailsFor(jobId), e=types.length?buildProofEmail(jobId,types[0],shareUrl):buildClientLinkEmail(jobId,shareUrl), last=types.length?lastProofEmail(jobId):null;
+  // The page is redrawn only after the browser has taken the link.
+  const buttons=types.length
+    ?types.map((t,i)=>`<a class="btn ${i||(t==='revision'&&!revisionsUsedUp(jobId))?'btn-ghost':'btn-primary'}" style="font-size:10.5px;padding:5px 12px;text-decoration:none" href="${escAttr(mailtoHref(buildProofEmail(jobId,t,shareUrl)))}" onclick="setTimeout(()=>proofEmailOpened('${escAttr(jobId)}','${t}'),0)">✉ ${PROOF_MAILS[t].button}${t==='revision'?` (${feeText()})`:''}</a>`).join('')
+    :`<a class="btn btn-primary" style="font-size:10.5px;padding:5px 12px;text-decoration:none" href="${escAttr(mailtoHref(e))}">✉ Email link</a>`;
+  const tip=[types[0]==='revision'?'To send a new version, upload it first.':'',last?`Last: ${last.note.replace(' opened from the app','')}, ${last.date}`:''].filter(Boolean).join(' ');
+  return `<div style="margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      ${buttons}
+      ${tip?`<span style="font-size:10.5px;color:var(--muted)">${escapeHtml(tip)}</span>`:''}
       <span style="font-size:10px;color:var(--muted2)">${e.to?'To '+escapeHtml(e.to):'No email on file for this client — add one in Clients, or type it in your email app'}</span>
     </div>`;
 }
@@ -9929,6 +10053,7 @@ function drawTotalsBlock(doc,W,M,y,d,onNewPage){
     <button class="settings-tab" onclick="switchSettingsTab('laminate',this)">Laminate</button>
     <button class="settings-tab" onclick="switchSettingsTab('substrate',this)">Substrate</button>
     <button class="settings-tab" onclick="switchSettingsTab('data',this)">Data</button>
+    <button class="settings-tab" onclick="switchSettingsTab('emails',this)">Emails</button>
     <button class="settings-tab" onclick="switchSettingsTab('reminders',this)">Reminders</button>
     <button class="settings-tab" onclick="switchSettingsTab('drive',this)">Proofs / Drive</button>
   </div>
@@ -10071,6 +10196,10 @@ function drawTotalsBlock(doc,W,M,y,d,onNewPage){
     </div>
 
     <!-- REMINDERS TAB -->
+    <div class="settings-tab-panel" id="stab-emails">
+      <div style="font-size:11.5px;color:var(--muted);line-height:1.6">The emails you send from a job's "Send to client" box. They open in your email app, already written; nothing is sent until you press Send there. The app fills in <b>{name}</b>, <b>{job}</b>, <b>{estimate}</b>, <b>{link}</b>, <b>{revisions}</b> and <b>{fee}</b>. Empty a box to get the original wording back.</div>
+      <div id="extraSettings-emails"></div>
+    </div>
     <div class="settings-tab-panel" id="stab-reminders">
       <div class="settings-section-title">Reminders</div>
       <div style="font-size:11px;color:var(--muted);margin-bottom:16px;line-height:1.6">

@@ -179,7 +179,7 @@ export default async function more(P){
     check(/was cancelled/i.test(card)&&!/Accept|Pay |Approve/.test(card),'client page: says cancelled, no accept/pay/approve',card.replace(/\s+/g,' ').slice(0,160));
     const ck=await checkout(s.token,'full'); check(ck.status===400&&!ck.ses,'card payment refused for a cancelled job');
     const ac=await post(s.token,{action:'accept-estimate',name:'X Y',total:1}); check(ac.status===400,'accepting refused');
-    const ap=await post(s.token,{response:'approved'}); const st=(await dbMeta(s.pid)).status; check(st==='cancelled','a late proof approval doesn\'t revive it',st);
+    const ap=await post(s.token,{response:'approved',checks:{spelling:true,sizes:true,colors:true}}); const st=(await dbMeta(s.pid)).status; check(st==='cancelled','a late proof approval doesn\'t revive it',st);
     E(`setJobMeta('${s.pid}',{...getJobMeta('${s.pid}'),payments:[],removedPaymentIds:getPayments('${s.pid}').map(p=>p.id)})`); await sleep(40);
     const cb=D.confirms.length; E(`deleteProjectConfirm('${s.pid}')`); await sleep(60);
     check(D.confirms.length>cb&&!E(`getProjects().some(p=>p.id==='${s.pid}')`),'with the mistaken payment removed, delete works'); }
@@ -231,7 +231,7 @@ export default async function more(P){
     E(`setJobMeta('${id}',{...getJobMeta('${id}'),status:'awaiting'})`); await sleep(40);
     doc=await P.renderClientPage(tok); const t=doc.body.textContent;
     check(/Approve/i.test(t)&&doc.querySelector('iframe'),'client page shows the proof with Approve / Request changes');
-    const ap=await post(tok,{response:'approved',note:''}); check(ap.status===200,'client approves');
+    const ap=await post(tok,{response:'approved',note:'',checks:{spelling:true,sizes:true,colors:true}}); check(ap.status===200,'client approves');
     await pull(); check(meta(id).status==='approved','Dashboard: status Proof Approved',meta(id).status);
     E(`setJobMeta('${id}',{...getJobMeta('${id}'),status:'prod',installDate:'2026-11-03',installTime:'09:00'})`); await sleep(40);
     dd=await pub(tok); check(dd.status==='prod'&&dd.installDate==='2026-11-03','client page: In production + install date');
@@ -265,7 +265,7 @@ export default async function more(P){
     const share=await (await S.route('/api/proof-share?projectId='+id)).json(); check(/bigger/.test(share.responseNote||''),'Dashboard can read the client note',JSON.stringify(share).slice(0,120));
     E(`setJobMeta('${id}',{...getJobMeta('${id}'),proofLink:'https://drive.google.com/file/d/W2/view'})`); await E(`resetClientResponseAndMarkAwaiting('${id}')`); await sleep(40);
     let dd=await pub(tok); check(!dd.response&&dd.status==='awaiting','new proof: response cleared, awaiting approval',dd.response+' '+dd.status);
-    await post(tok,{response:'approved'}); await pull(); check(meta(id).status==='approved','approved');
+    await post(tok,{response:'approved',checks:{spelling:true,sizes:true,colors:true}}); await pull(); check(meta(id).status==='approved','approved');
     // client wants a spare-tire cover added: re-price
     E(`editInPricer('${id}')`); await sleep(15); d.querySelector('.add-line-btn').click();
     L.fillItem(D,items().at(-1),{desc:'Spare tire cover',vinyl:'3M IJ175C Cast Vinyl',lam:'3M 8508 Over-Laminate',w:30,h:30});

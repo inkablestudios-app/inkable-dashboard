@@ -10,6 +10,39 @@ function getDriveEmbedUrl(url) {
   return match ? `https://drive.google.com/file/d/${match[1]}/preview` : url;
 }
 
+// What the client confirms when approving a proof.
+const APPROVAL_CHECKS = ["spelling", "sizes", "colors"];
+
+// Email apps and chat apps fetch links by themselves, for previews and virus
+// checks. Most never run the page, so they never get as far as reporting an
+// open; this catches the ones that do and say what they are.
+const AUTOMATIC_VISIT = /bot\b|crawl|spider|slurp|headless|phantom|preview|scanner|urlscan|safelinks|proofpoint|mimecast|barracuda|facebookexternalhit|curl|wget|python|node-fetch|axios|go-http/i;
+
+// Someone opened the client page. Reloads within 30 minutes are the same visit.
+// `seen` is the proof that was on their screen: an open only counts for the
+// current proof if that's the one they saw.
+async function recordOpen(token, seen) {
+  const rows = await db.sql`
+    SELECT jm.proof_link FROM proof_shares ps LEFT JOIN job_meta jm ON jm.project_id = ps.project_id WHERE ps.token = ${token}`;
+  if (!rows.length) return;
+  await db.sql`
+    UPDATE proof_shares SET
+      view_count = COALESCE(view_count, 0) + CASE WHEN last_viewed_at > NOW() - INTERVAL '30 minutes' THEN 0 ELSE 1 END,
+      first_viewed_at = COALESCE(first_viewed_at, NOW()),
+      last_viewed_at = NOW()
+    WHERE token = ${token}`;
+  const link = rows[0].proof_link;
+  if (!link || getDriveEmbedUrl(link) !== seen) return;
+  await db.sql`
+    UPDATE proof_shares SET
+      proof_open_count = CASE WHEN proof_open_link IS DISTINCT FROM ${link} THEN 1
+        WHEN proof_last_open_at > NOW() - INTERVAL '30 minutes' THEN proof_open_count ELSE proof_open_count + 1 END,
+      proof_first_open_at = CASE WHEN proof_open_link IS DISTINCT FROM ${link} THEN NOW() ELSE COALESCE(proof_first_open_at, NOW()) END,
+      proof_last_open_at = NOW(),
+      proof_open_link = ${link}
+    WHERE token = ${token}`;
+}
+
 // Dates follow the shop's clock (Houston), not the server's (UTC), so the
 // client page, the estimate PDF and this check all agree on the last day.
 const SHOP_TZ = "America/Chicago";
@@ -63,18 +96,9 @@ export default async (req) => {
       if (!rows.length) return Response.json({ error: "This link isn't valid — it may have been removed." }, { status: 404 });
       const r = rows[0];
 
-      // Record the view — this is the "real record of when they actually
-      // looked" the feature is for. Every GET counts as a view; first_viewed_at
-      // only ever gets set once, last_viewed_at always moves forward.
-      // The shop looking at its own link (logged in on that device) isn't a client view.
-      if (url.searchParams.get("owner") !== "1") await db.sql`
-        UPDATE proof_shares SET
-          first_viewed_at = COALESCE(first_viewed_at, NOW()),
-          last_viewed_at = NOW(),
-          view_count = view_count + 1
-        WHERE token = ${token}
-      `;
-
+      // Loading the page isn't counted as the client opening it: link checkers
+      // do that too. The page reports an open once someone is really there
+      // (see "opened" below), and never for the shop's own devices.
 
       // state may come back as a JSON string or an already-parsed object
       // depending on the driver — handle both rather than assume.
@@ -202,6 +226,11 @@ export default async (req) => {
         return Response.json({ ok: true });
       }
 
+      if (body.action === "opened") {
+        if (!AUTOMATIC_VISIT.test(req.headers.get("user-agent") || "")) await recordOpen(token, String(body.proof || ""));
+        return Response.json({ ok: true });
+      }
+
       const response = body.response;
       const note = (body.note || "").slice(0, 2000); // sane cap, this is unauthenticated input
       if (!["approved", "changes"].includes(response)) {
@@ -209,14 +238,28 @@ export default async (req) => {
       }
 
       const rows = await db.sql`
-        SELECT ps.project_id, jm.status FROM proof_shares ps
+        SELECT ps.project_id, jm.status, jm.proof_link FROM proof_shares ps
         LEFT JOIN job_meta jm ON jm.project_id = ps.project_id
         WHERE ps.token = ${token}`;
       if (!rows.length) return Response.json({ error: "This link isn't valid." }, { status: 404 });
       const projectId = rows[0].project_id;
+      // An answer is about the proof the client was looking at. If a newer one
+      // went up after their page loaded, they need to see that one first.
+      const current = rows[0].proof_link ? getDriveEmbedUrl(rows[0].proof_link) : "";
+      if (body.proof != null && body.proof !== current) {
+        return Response.json({ error: "A newer version of your proof was just uploaded. Please refresh this page to see it.", changed: true }, { status: 409 });
+      }
+      const approved = response === "approved";
+      if (approved && !current) return Response.json({ error: "There's no proof to approve yet." }, { status: 400 });
+      if (approved && !APPROVAL_CHECKS.every(k => body.checks?.[k] === true)) {
+        return Response.json({ error: "Please refresh the page, then confirm the spelling, sizes and colors to approve." }, { status: 400 });
+      }
 
       await db.sql`
-        UPDATE proof_shares SET response = ${response}, response_note = ${note}, response_at = NOW()
+        UPDATE proof_shares SET
+          changes_count = COALESCE(changes_count, 0) + CASE WHEN ${!approved}::boolean AND response IS DISTINCT FROM 'changes' THEN 1 ELSE 0 END,
+          response = ${response}, response_note = ${note}, response_at = NOW(),
+          approval_checks = ${approved ? APPROVAL_CHECKS.join(",") : ""}
         WHERE token = ${token}
       `;
 
@@ -229,7 +272,7 @@ export default async (req) => {
       // Still recorded (and shown to you) when the job is already in
       // production or done, but a late click doesn't move it backwards.
       if (["prod", "done", "cancelled"].includes(rows[0].status)) return Response.json({ ok: true });
-      const newStatus = response === "approved" ? "approved" : "revision";
+      const newStatus = approved ? "approved" : "revision";
       await db.sql`
         INSERT INTO job_meta (project_id, status, status_at, updated_at)
         VALUES (${projectId}, ${newStatus}, ${Date.now()}, NOW())

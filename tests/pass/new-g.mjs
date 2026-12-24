@@ -109,7 +109,7 @@ mail=E(`buildClientLinkEmail('${pp.id}','https://x/proof.html?token=t')`); check
 
 startScenario('G9','Your own visits aren\'t counted','new');
 const tok=(await (await S.route('/api/proof-share',{method:'POST',body:JSON.stringify({projectId:open.id})})).json()).token;
-const visit=async owner=>{ const cp=new JSDOM(fs.readFileSync(L.ROOT+'proof.html','utf8'),{url:'https://x.netlify.app/proof.html?token='+tok,runScripts:'dangerously',virtualConsole:new VirtualConsole(),beforeParse(cw){ cw.fetch=S.route; if(owner)cw.localStorage.setItem('inkable_auth_token','x.y'); }}); await sleep(100); return cp.window.document; };
+const visit=async owner=>{ const cp=new JSDOM(fs.readFileSync(L.ROOT+'proof.html','utf8'),{url:'https://x.netlify.app/proof.html?token='+tok,runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:new VirtualConsole(),beforeParse(cw){ cw.fetch=S.route; if(owner)cw.localStorage.setItem('inkable_auth_token','x.y'); }}); await sleep(100); cp.window.dispatchEvent(new cp.window.Event('pointerdown')); await sleep(60); return cp.window.document; };
 let doc=await visit(true);
 let vc=(await S.pg.query('select view_count from proof_shares where token=$1',[tok])).rows[0].view_count;
 check(vc===0&&!!doc.getElementById('ownerNote'),'logged-in visit: not counted, with a note saying so',vc);

@@ -21,3 +21,4 @@ Later tests, same setup:
 - `new-i.mjs`: cancel reasons, the on-hold reminder, the % button in the payment window, the agent's client lookup.
 - `new-j.mjs`: refunding a card payment through Stripe, deleting test payments, and deleting a job that has payments.
 - `agent-api.mjs`: the AI agent's address (set `REAL_AUTH=1` with the real `_shared/auth.js` to also check that its key opens nothing else).
+- `new-k.mjs`: the proof emails, what the client confirms when approving, and when they opened the proof.

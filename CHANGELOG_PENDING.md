@@ -436,3 +436,15 @@
 - All the questions from one client email count as one notification, and it stays until every one is answered. Two emails are two notifications.
   Questions already open are grouped by their email link; nothing already answered changes.
 - AI agent: new `emailId`, and sending a question again with `estNo` moves it into the new project (AGENT_API.md). Needs migration 016 (`notifications.email_id`).
+
+## Proof emails, approval check, proof opened (Dec 24)
+- **Emails for the proof** in the job's "Send to client" box, following the whiteboard's Design Workflow: Send proof, Follow up, Extra revision ($20). Each opens in
+  your email app already written; nothing is sent until you press Send there. Opening one is logged under Calls & emails ("opened", since the app can't see it was sent).
+  Send proof and Follow up also restart the 3-day "no answer" wait. The reminder itself has a Follow up button.
+  Wording, revisions included (2) and the price of an extra one ($20): Settings → Emails. The $20 is not added to the job by itself.
+- The job shows how many times the client asked for changes on their page (counted from this update on; phone calls and emails don't count).
+- **Approving a proof:** the client ticks spelling, sizes and colors first; the job shows that they did. The server refuses an approval without all three, or for an
+  older version than the one that's up.
+- **Proof opened:** the job shows when the proof that's up now was opened, and starts over with a new version. Loading the page no longer counts by itself, because email
+  apps check links too: it takes a touch, a scroll, a key, or 8 seconds on screen. Devices logged in to the Dashboard don't count. It can't tell who opened it.
+- Needs migration 017 (new columns on `proof_shares`).

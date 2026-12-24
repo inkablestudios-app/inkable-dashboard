@@ -113,6 +113,12 @@
     font-family:inherit; font-size:12.5px; resize:vertical;
   }
   #changesForm,#approveConfirm{display:none}
+  .actions button:disabled{opacity:.4; cursor:not-allowed; filter:none}
+  .checks{margin-top:14px; padding:14px 16px; border:1px solid var(--border); border-radius:11px; background:var(--panel); font-size:13px}
+  .checks-title{font-weight:600; margin-bottom:6px}
+  .checks label{display:flex; gap:11px; align-items:flex-start; padding:9px 0; cursor:pointer}
+  .checks input{width:20px; height:20px; margin:0; flex-shrink:0; accent-color:var(--green)}
+  .checks-note{font-size:12px; color:var(--muted); margin-top:6px; padding-top:10px; border-top:1px solid var(--border)}
   .already-badge{display:inline-block; font-size:10.5px; font-weight:700; padding:4px 10px; border-radius:6px; margin-bottom:10px}
   .already-approved{background:#1b3a1e; color:var(--green)}
   .already-changes{background:#3a2a1b; color:#f0ad4e}
@@ -302,16 +308,19 @@
       </section>`;
   }
 
-  async function submitResponse(response, note){
+  // Resolves to true when it went through. The proof on screen goes along, so
+  // an answer never lands on a newer version the client hasn't seen.
+  async function submitResponse(response, note, checks){
+    let said = '';
     try{
       const res = await fetch(API_BASE + '?token=' + encodeURIComponent(token), {
         method: 'POST', headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({response, note}),
+        body: JSON.stringify({response, note, checks, proof: shownProof}),
       });
-      if(!res.ok) throw new Error();
+      if(!res.ok){ said = (await res.json().catch(()=>({}))).error || ''; throw new Error(said); }
       load(); // reload to show the "already responded" state from the server
     }catch(e){
-      alert("That didn't go through — check your connection and try again.");
+      alert(said || "That didn't go through — check your connection and try again.");
     }
   }
 
@@ -357,12 +366,16 @@
           <button class="btn-changes" id="changesBtn">✎ Request Changes</button>
         </div>
         <div id="approveConfirm">
-          <div style="font-size:12.5px;color:var(--text);margin-top:12px;text-align:center">
-            Approve this proof? We'll move forward with production.
+          <div class="checks">
+            <div class="checks-title">Before you approve, please check the proof and confirm:</div>
+            <label><input type="checkbox" data-check="spelling"/><span>The <b>spelling</b> is correct, including names, numbers and addresses</span></label>
+            <label><input type="checkbox" data-check="sizes"/><span>The <b>sizes</b> are correct</span></label>
+            <label><input type="checkbox" data-check="colors"/><span>The <b>colors</b> are correct</span></label>
+            <div class="checks-note">We make your job from this proof. Once it's produced, it can't be changed.</div>
           </div>
           <div class="actions">
             <button class="btn-ghost" id="cancelApproveBtn">Cancel</button>
-            <button class="btn-approve" id="confirmApproveBtn">Yes, Approve</button>
+            <button class="btn-approve" id="confirmApproveBtn" disabled>✓ Approve proof</button>
           </div>
         </div>
         <div id="changesForm">
@@ -398,7 +411,9 @@
       document.getElementById('approveConfirm').style.display = 'none';
       document.getElementById('mainActions').style.display = 'flex';
     };
-    document.getElementById('confirmApproveBtn').onclick = () => submitResponse('approved', '');
+    const boxes = [...document.querySelectorAll('#approveConfirm [data-check]')], confirmBtn = document.getElementById('confirmApproveBtn');
+    boxes.forEach(b => { b.onchange = () => { confirmBtn.disabled = !boxes.every(x => x.checked); }; });
+    confirmBtn.onclick = () => submitResponse('approved', '', Object.fromEntries(boxes.map(b => [b.dataset.check, b.checked])));
     document.getElementById('changesBtn').onclick = () => {
       document.getElementById('mainActions').style.display = 'none';
       document.getElementById('changesForm').style.display = 'block';
@@ -717,7 +732,9 @@
     }
   }
 
+  let shownProof = ''; // the proof on screen right now
   function render(data){
+    shownProof = data.proofEmbedUrl || '';
     applyBranding(data.business);
     // A cancelled job: the estimate stays readable, nothing to approve or pay.
     if(data.status === 'cancelled'){
@@ -763,6 +780,22 @@
   // Logged in to the Dashboard on this device (same site): it's you looking,
   // not the client, so the visit isn't counted as a client view.
   function isShopOwner(){ try{ return !!localStorage.getItem('inkable_auth_token'); }catch(e){ return false; } }
+  // Tells the shop the link was opened, once per page load, and only when it
+  // looks like a person: they touched, scrolled or typed, or kept the page on
+  // screen for 8 seconds. Link checkers in email apps rarely do either.
+  let openReported = false, onScreen = 0;
+  function reportOpen(){
+    if(openReported || !loaded || isShopOwner() || document.hidden || navigator.webdriver) return;
+    openReported = true;
+    clearInterval(openTimer);
+    fetch(API_BASE + '?token=' + encodeURIComponent(token), {
+      method:'POST', headers:{'Content-Type':'application/json'}, keepalive:true,
+      body: JSON.stringify({action:'opened', proof: shownProof}),
+    }).catch(() => { openReported = false; });
+  }
+  let loaded = false;
+  ['pointerdown','pointermove','touchstart','wheel','keydown'].forEach(t => window.addEventListener(t, reportOpen, {passive:true}));
+  const openTimer = setInterval(() => { if(loaded && !document.hidden && ++onScreen >= 8) reportOpen(); }, 1000);
   async function load(){
     if(!token){ showError("This link is missing something — check that you copied the whole URL."); return; }
     try{
@@ -775,6 +808,7 @@
         setBanner('✓ Payment received — thank you!', 'ok');
       }
       render(data);
+      loaded = true;
       if(isShopOwner() && !document.getElementById('ownerNote')){
         const n = document.createElement('div'); n.id = 'ownerNote';
         n.style.cssText = 'font-size:11.5px;color:var(--muted);background:var(--panel2);border-radius:8px;padding:8px 12px;margin-top:16px';

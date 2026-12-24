@@ -63,5 +63,9 @@ export const MIGRATIONS = [
   {
     "name": "016_notification_email_migration",
     "sql": "-- Which client email a notification is about: everything from one email shows\n-- as one notification. Empty on older ones, which are grouped by their link.\nALTER TABLE notifications ADD COLUMN IF NOT EXISTS email_id TEXT NOT NULL DEFAULT '';\n"
+  },
+  {
+    "name": "017_proof_opens_migration",
+    "sql": "-- When the client opened the CURRENT proof. The client link is the same from\n-- estimate to payment, so \"the link was opened\" doesn't say they saw the proof:\n-- these belong to the proof file in proof_open_link and start over with a new one.\nALTER TABLE proof_shares ADD COLUMN IF NOT EXISTS proof_open_link TEXT DEFAULT '';\nALTER TABLE proof_shares ADD COLUMN IF NOT EXISTS proof_first_open_at TIMESTAMPTZ;\nALTER TABLE proof_shares ADD COLUMN IF NOT EXISTS proof_last_open_at TIMESTAMPTZ;\nALTER TABLE proof_shares ADD COLUMN IF NOT EXISTS proof_open_count INTEGER DEFAULT 0;\n-- What the client ticked when approving ('spelling,sizes,colors').\nALTER TABLE proof_shares ADD COLUMN IF NOT EXISTS approval_checks TEXT DEFAULT '';\n-- How many times the client asked for changes on their page (2 revisions are included).\nALTER TABLE proof_shares ADD COLUMN IF NOT EXISTS changes_count INTEGER DEFAULT 0;\nUPDATE proof_shares SET changes_count = 1 WHERE response = 'changes' AND COALESCE(changes_count, 0) = 0;\n"
   }
 ];

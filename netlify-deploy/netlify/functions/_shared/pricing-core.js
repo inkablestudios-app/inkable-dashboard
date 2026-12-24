@@ -25,6 +25,44 @@ const DEFAULT_SUBSTRATE={
   'Coroplast':0.65,'PVC Board':1.20,'Dibond':3.20,
   'Foam Board':0.45,'Polycarbonate':2.80,'Steel':2.50,'Wood/MDO':1.80,
 };
+const PROOF_MAILS={
+  proof:{setting:'mailProof',button:'Send proof',log:'Proof email',subject:'Your proof is ready',text:`Hi {name},
+
+Your proof for {job} is ready. You can review it here:
+
+{link}
+
+Please check the spelling, sizes and colors before you approve it. We make your job from this proof, and once it's produced it can't be changed.
+
+If you'd like something different, tap "Request Changes" on that page and tell us what to fix. The first proof and {revisions} are included. After that, each revision is {fee}.
+
+Thanks,
+Inkable Studios HTX`},
+  followup:{setting:'mailFollowup',button:'Follow up',log:'Proof follow-up email',subject:'Checking in on your proof',text:`Hi {name},
+
+Just checking in on the proof for {job}. We need your OK before we start making it. You can approve it or request changes here:
+
+{link}
+
+If you have any questions, just reply to this email.
+
+Thanks,
+Inkable Studios HTX`},
+  revision:{setting:'mailRevision',button:'Extra revision',log:'Extra revision cost email',subject:'Another revision for your project',text:`Hi {name},
+
+Thanks for your notes on {job}. Your project includes the first proof and {revisions}, and those have been used. Each extra revision is {fee}, added to your last payment.
+
+Which would you like?
+1. Go ahead with another revision for {fee}
+2. Keep the current proof as it is
+
+Just reply with 1 or 2. The current proof is here:
+
+{link}
+
+Thanks,
+Inkable Studios HTX`},
+};
 const EXTRA_SETTINGS=[
   // Shop tab
   {key:'printLaborRate',def:0,kind:'num',tab:'shop',group:'Production labor (added to each item)',label:'Print & trim labor',help:'$/sqft added to printed items: handling, trimming, masking. 0 = off.',pre:'$'},
@@ -59,6 +97,12 @@ const EXTRA_SETTINGS=[
   {key:'startNumber',def:0,kind:'int',tab:'business',group:'Numbering',label:'Next number at least',help:'E.g. 2500 to continue your CoreBridge numbers. 0 = keep counting.'},
   {key:'accentColor',def:'',kind:'color',tab:'business',group:'Branding',label:'Client page color',help:'Buttons and links on the client page, e.g. #00a8e8. Blank = built-in blue.'},
   {key:'bizLogo',def:'',kind:'logo',tab:'business',group:'Branding',label:'Logo',help:'PNG or JPG, on the estimate PDF and the client page. Blank = built-in logo.'},
+  // Emails tab
+  {key:'revisionsIncluded',def:2,kind:'int',tab:'emails',group:'Proof revisions',label:'Revisions included',help:'On top of the first proof. Written as {revisions} in the emails.'},
+  {key:'revisionFee',def:20,kind:'num',tab:'emails',group:'Proof revisions',label:'Each extra revision',help:'Written as {fee} in the emails. It isn\'t added to the job by itself.',pre:'$'},
+  {key:'mailProof',def:PROOF_MAILS.proof.text,kind:'mail',tab:'emails',group:'Proof emails',label:'Proof ready',needs:'{link}'},
+  {key:'mailFollowup',def:PROOF_MAILS.followup.text,kind:'mail',tab:'emails',group:'Proof emails',label:'Follow-up, no answer',needs:'{link}'},
+  {key:'mailRevision',def:PROOF_MAILS.revision.text,kind:'mail',tab:'emails',group:'Proof emails',label:'Extra revision cost',needs:'{fee}'},
   // Reminders tab
   {key:'installReminderDays',def:1,kind:'int',tab:'reminders',group:'More reminders',label:'Upcoming install',help:'Remind me this many days before an install. 0 = off.',post:'days'},
   {key:'quoteWaitDays',def:3,kind:'int',tab:'reminders',group:'More reminders',label:'Quote or artwork waiting on the client',help:'Remind me when a quote has no answer, or the artwork hasn\'t arrived, after this many days. 0 = off.',post:'days'},

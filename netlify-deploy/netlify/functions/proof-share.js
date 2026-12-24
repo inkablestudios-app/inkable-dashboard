@@ -14,13 +14,19 @@ export default async (req) => {
       const projectId = url.searchParams.get("projectId");
       if (!projectId) return Response.json({ error: "projectId is required" }, { status: 400 });
 
-      const rows = await db.sql`SELECT * FROM proof_shares WHERE project_id = ${projectId}`;
+      const rows = await db.sql`
+        SELECT ps.*, COALESCE(jm.proof_link, '') <> '' AND jm.proof_link = ps.proof_open_link AS proof_opened
+        FROM proof_shares ps LEFT JOIN job_meta jm ON jm.project_id = ps.project_id
+        WHERE ps.project_id = ${projectId}`;
       if (!rows.length) return Response.json({ exists: false });
       const r = rows[0];
       return Response.json({
         exists: true, token: r.token,
         firstViewedAt: r.first_viewed_at, lastViewedAt: r.last_viewed_at, viewCount: r.view_count,
         response: r.response, responseNote: r.response_note, responseAt: r.response_at,
+        approvalChecks: r.response === "approved" ? r.approval_checks || "" : "", changesCount: r.changes_count || 0,
+        // Opens of the proof that's up now (null = none recorded).
+        proofOpens: r.proof_opened ? { first: r.proof_first_open_at, last: r.proof_last_open_at, count: r.proof_open_count } : null,
       });
     }
 
@@ -40,7 +46,7 @@ export default async (req) => {
         // re-fetch of the link (just to copy it again) never touches this.
         if (resetResponse) {
           await db.sql`
-            UPDATE proof_shares SET response = NULL, response_note = '', response_at = NULL
+            UPDATE proof_shares SET response = NULL, response_note = '', response_at = NULL, approval_checks = ''
             WHERE project_id = ${projectId}
           `;
         }
