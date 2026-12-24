@@ -59,5 +59,9 @@ export const MIGRATIONS = [
   {
     "name": "015_hold_since_migration",
     "sql": "-- When a job was put On Hold (milliseconds, 0 = not on hold), for the\n-- \"on hold for 8 months\" reminder. For jobs already on hold the real date isn't\n-- known, so they count from their last change: the reminder can come late, never early.\nALTER TABLE job_meta ADD COLUMN IF NOT EXISTS hold_at BIGINT DEFAULT 0;\nUPDATE job_meta SET hold_at = (EXTRACT(EPOCH FROM updated_at) * 1000)::BIGINT\nWHERE COALESCE(hold_at, 0) = 0 AND jsonb_typeof(tags) = 'array' AND jsonb_exists(tags, 'hold');\n"
+  },
+  {
+    "name": "016_notification_email_migration",
+    "sql": "-- Which client email a notification is about: everything from one email shows\n-- as one notification. Empty on older ones, which are grouped by their link.\nALTER TABLE notifications ADD COLUMN IF NOT EXISTS email_id TEXT NOT NULL DEFAULT '';\n"
   }
 ];

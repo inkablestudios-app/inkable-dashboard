@@ -428,3 +428,11 @@
   and the client page can take a payment again (before, it kept waiting for the deleted one).
 - **Delete a job that has payments** (override, for tests): type DELETE to confirm. It refunds nobody, and says so when there is a real card payment.
   Also a "Delete job" button on the job page. Jobs without payments ask the same simple question as before.
+
+## Questions stay inside their projects, one notification per email (Dec 24)
+- The bell, its History, pop-ups and "Needs you" show only the client, the estimate number and how many questions. The text and the answers are inside
+  the project, and tapping goes straight to them. A changed answer: History inside the project.
+- A client with no estimate yet is listed as "No estimate yet" and opens a small page with only their questions.
+- All the questions from one client email count as one notification, and it stays until every one is answered. Two emails are two notifications.
+  Questions already open are grouped by their email link; nothing already answered changes.
+- AI agent: new `emailId`, and sending a question again with `estNo` moves it into the new project (AGENT_API.md). Needs migration 016 (`notifications.email_id`).

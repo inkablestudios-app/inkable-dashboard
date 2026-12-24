@@ -29,12 +29,16 @@ await sync(D); await sync(D2);
 check(N(D).needs.length===2&&N(D2).needs.length===2,'both devices show both',N(D).needs.length);
 check(toasts(D).length===1&&/2 new notifications/.test(toasts(D)[0]),'two came in: one pop-up',JSON.stringify(toasts(D)));
 E('toggleNotifDropdown()'); let dd=$('notifDropdown'); check(dd.style.display==='block'&&!dd.querySelector('img,i')&&dd.textContent.includes('<b>X</b>'),'agent and client text shown as plain text');
-dd.querySelector('.nt-row').click(); dd=$('notifDropdown'); const opts=[...dd.querySelectorAll('[data-i]')]; check(opts.length===2&&opts[0].textContent==="Take 'it'",'opens in the bell with its answers'); opts[0].click(); await sleep(60);
+check(!/San Antonio|Pass|Discount/.test(dd.textContent)&&!dd.querySelector('.nt-input,[data-i]')&&!toasts(D).some(t=>/San Antonio|Discount/.test(t)),'no question or answer in the bell or the pop-up',dd.textContent);
+E("closeNotifDropdown();showNeedsYou()"); const PL=$('projects-list'); check(PL.querySelectorAll('.job-row').length===2&&PL.textContent.includes('Jordan <b>X</b>')&&!/San Antonio|Pass|Discount/.test(PL.textContent)&&!PL.querySelector('.nt-input,[data-i],.nt-card'),'"Needs you": both listed, no question',PL.textContent.replace(/\s+/g,' '));
+[...PL.querySelectorAll('.job-row')].find(x=>x.textContent.includes('Jordan')).click(); let jp=$('job-page'); const opts=[...jp.querySelectorAll('[data-i]')]; check(E('jobPageVisible()')&&!jp.querySelector('img')&&jp.textContent.includes('San Antonio')&&opts.length===2&&opts[0].textContent==="Take 'it'",'no project yet: opens the client\'s own page with the answers'); opts[0].click(); await sleep(60);
+check(E('jobPageVisible()')&&/You answered: "Take 'it'"/.test(jp.textContent),'answered: still there, in its history'); E("closeJobPage()"); E("setStatusFilter('all',document.querySelector('.filter-pill[data-status=all]'))");
 check(N(D).needs.length===1,'answered: gone from "Needs you"'); check((await ag('GET','?notifications=open')).notifications.length===1,'one still open for the agent');
 let ans=(await ag('GET','?notifications=answered')).notifications; check(ans.length===1&&ans[0].answer==="Take 'it'",'agent gets the answer',JSON.stringify(ans));
 await sync(D2); check(N(D2).needs.length===1&&N(D2).history.some(n=>n.answer==="Take 'it'"),'other device: answered, in the history');
-D2.E("toggleNotifDropdown();notifView='history';renderNotificationBell()"); const ch=[...D2.d.querySelectorAll('#notifDropdown .nt-card button')].find(x=>x.textContent==='Change'); ch.click();
-const box=D2.d.querySelector('#notifDropdown .nt-input'); check(box&&box.value==="Take 'it'",'Change opens it with the old answer'); box.value='Pass'; box.dispatchEvent(new D2.w.Event('input',{bubbles:true})); box.closest('.nt-type').querySelector('button').click(); await sleep(60);
+D2.E("toggleNotifDropdown();notifView='history';renderNotificationBell()"); { const h=D2.$('notifDropdown'); check(h.querySelectorAll('.nt-row').length===1&&!/San Antonio|Take 'it'/.test(h.textContent),'bell history: who, not what',h.textContent); h.querySelector('.nt-row').click(); }
+check(D2.d.querySelector('#job-page details').open,'History opens the page with the old ones unfolded'); const ch=[...D2.d.querySelectorAll('#job-page .nt-card button')].find(x=>x.textContent==='Change'); ch.click();
+const box=D2.d.querySelector('#job-page .nt-input'); check(box&&box.value==="Take 'it'",'Change opens it with the old answer'); box.value='Pass'; box.dispatchEvent(new D2.w.Event('input',{bubbles:true})); box.closest('.nt-type').querySelector('button').click(); await sleep(60);
 ans=(await ag('GET','?notifications=answered')).notifications; check(ans[0].answer==='Pass','answer changed before the agent read it');
 await ag('POST','',{action:'answers-read',ids:[ans[0].id]}); check((await ag('GET','?notifications=answered')).notifications.length===0,'read: not given again');
 await S.route('/api/notifications',{method:'POST',body:JSON.stringify({states:{['ag|'+ans[0].id]:{answer:'Late'}}})}); await sync(D2);
@@ -73,6 +77,21 @@ ua(MAC); touch(5); check(g(L1)===want,'iPad calling itself a Mac: the app'); tou
 ua('Mozilla/5.0 (iPad; CPU OS 27_2 like Mac OS X) CriOS/140'); touch(5); check(g(L1)===want,'iPad (Chrome or mobile site): the app');
 ua('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140'); touch(10); check(g(L1)==='','Windows touch-screen computer: website'); touch(0);
 ua(was); E('renderJobPage()'); const pc=[...$('job-page').querySelectorAll('.nt-card a')]; check(pc.some(x=>x.getAttribute('href')===L1&&/Open email/.test(x.textContent))&&!pc.some(x=>/^googlegmail/.test(x.getAttribute('href'))),'computer: one website link'); E('closeJobPage()'); await ag('POST','',{action:'close-notification',id:r8.id}); await sync(D); }
+
+startScenario('N2d','One email, one notification');
+{ const L=id=>'https://mail.google.com/mail/?authuser=shop@example.com#all/thread-f:'+id, Q=(k,x)=>ag('POST','',{action:'notify',requestId:'onemail-'+k,kind:'question',text:'Q-'+k,options:['Yes'],...x}); await sync(D); d.querySelectorAll('.toast').forEach(t=>t.remove());
+const count=()=>N(D).groups.length, was=count(), badge=()=>Number($('notifBadge').textContent||0);
+const e1={estNo:a.estNo,link:L('1880000000000000001')}, m1=await Q('a',e1); await Q('b',e1); await Q('c',e1); await ag('POST','',{action:'notify',requestId:'one-n',kind:'news',text:'Price check done',...e1}); await sync(D);
+check(count()===was+1&&badge()===was+1,'3 questions and an update from one email (older ones, by link): 1',count()+' '+badge()); check(toasts(D).length===1&&/3 questions/.test(toasts(D)[0])&&!/Q-/.test(toasts(D)[0]),'one pop-up, only how many',JSON.stringify(toasts(D)));
+await Q('d',{...e1,emailId:'msg2'}); await Q('e',{...e1,emailId:'msg2'}); await sync(D); check(count()===was+2,'a second email in the same conversation: 2'); check(toasts(D).length===2,'and its own pop-up');
+await Q('f',{...e1,emailId:'msg2'}); await sync(D); check(count()===was+2&&toasts(D).length===2,'one more question from it: same notification, no new pop-up');
+E('closeNotifDropdown();toggleNotifDropdown()'); const rows=[...$('notifDropdown').querySelectorAll('.nt-row')].filter(x=>x.textContent.includes(a.estNo)); check(rows.length===2&&rows.every(x=>/3 questions/.test(x.textContent)),'bell: two rows of 3 questions',rows.map(x=>x.textContent).join('|'));
+rows[0].click(); const jp=$('job-page'), gs=()=>[...jp.querySelectorAll('.nt-group')]; check(gs().length===2&&gs().every(g=>g.querySelectorAll('.nt-input').length===3&&g.querySelectorAll('a').length===1),'inside: each question has its own answer, the email link once');
+const yes=()=>[...jp.querySelectorAll('.nt-card')].filter(x=>/Q-[abc]/.test(x.textContent)&&x.querySelector('[data-i]')); yes()[0].querySelector('[data-i]').click(); await sleep(60); check(yes().length===2&&count()===was+2,'one answered: the notification stays'); yes()[0].querySelector('[data-i]').click(); await sleep(60); yes()[0].querySelector('[data-i]').click(); await sleep(60); check(yes().length===0&&count()===was+1,'all three answered: gone');
+check((await ag('GET','?notifications=answered')).notifications.filter(x=>/^Q-[abc]$/.test(x.text)&&x.answer==='Yes').length===3,'the agent gets all three answers'); E('closeJobPage()');
+const c1={client:'Casey New',emailId:'msg3'}; const x1=await Q('g',c1); await Q('h',c1); await Q('i',{client:'casey new',emailId:'msg4'}); await sync(D); check(count()===was+3,'no estimate yet: two emails, 2 more'); E('showNeedsYou()'); check([...$('projects-list').querySelectorAll('.job-row')].filter(x=>/casey new/i.test(x.textContent)).length===1,'one row for that client');
+const mv=await Q('g',{...c1,estNo:b.estNo}); await sync(D); check(mv.id===x1.id&&mv.estNo===b.estNo&&need(D,b.id).some(n=>n.text==='Q-g'),'sent again with the new estimate: moves into the project');
+E("setStatusFilter('all',document.querySelector('.filter-pill[data-status=all]'))"); await S.pg.query("UPDATE notifications SET closed_at=NOW() WHERE body LIKE 'Q-%' OR body='Price check done'"); await sync(D); }
 
 startScenario('N3','Reminders: 3 days, snooze, hold, late payment');
 await setAt(b.id,'awaiting',2); await sync(D); check(need(D,b.id).length===0,'proof waiting 2 days: nothing');

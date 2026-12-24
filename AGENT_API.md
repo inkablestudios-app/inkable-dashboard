@@ -94,16 +94,20 @@ Also: `{"action":"add-note","estNo":"…","note":"…"}` and `{"action":"awaitin
 
 ## Tell or ask Nick (notifications)
 ```json
-{ "action": "notify", "requestId": "the email's message id + what it's about, e.g. 18c…-area", "kind": "question",
+{ "action": "notify", "requestId": "the email's message id + what it's about, e.g. 18c…-area", "emailId": "the email's message id", "kind": "question",
   "client": "Jordan Smith", "estNo": "EST-1001", "text": "Wants 4 yard signs in San Antonio.", "options": ["Take it", "Pass"], "link": "https://mail.google.com/mail/?authuser=<shop's Gmail address>#all/<thread id>" }
 ```
 - `kind`: `question` (Nick answers it), `todo` (Nick has to do something, e.g. a wrap needs a layout) or `news` (nothing to do, e.g. artwork arrived).
-- With `estNo` it shows inside that project; without it (a new email, no job yet) it shows in the bell only. `client`, `options` (up to 4) and `link` (Gmail only) are optional.
+- With `estNo` it shows inside that project; without it (a new email, no job yet) it shows on a small page with the `client`'s name, so always send
+  `client`, spelled the same each time. Once that client has an estimate, send the same request again (same `requestId`) with `estNo`: it moves into the project. `options` (up to 4) and `link` (Gmail only) are optional.
 - **Wording:** `text` only says what the client wants or what happened, e.g. "Asks for a price break on the second van." Never end it with
   "What should I tell them?" or similar (the app removes it). Put the likely answers in `options`; Nick likes those buttons.
 - **Link:** always in that form, with the account and the Gmail thread id (`thread-f:123…` or the 16-character id). An iPhone or iPad needs both to open the
   email in the Gmail app; without them it opens the website.
-- One question each, short. The same `requestId` never asks twice. At most 100 can be open.
+- **One email, one notification:** send the same `emailId` (the Gmail message id of the client's email) with everything about that email. Nick sees one
+  notification with a separate answer for each question, and it stays until all are answered. A new email from the client has a new `emailId`, also in
+  the same conversation. Without `emailId`, things with the same `link` are grouped.
+- One question per `notify`, short. The same `requestId` never asks twice. At most 100 can be open.
 - **Each run, first:** `GET /api/agent?notifications=answered`, act on each `answer`, then `{"action":"answers-read","ids":["…"]}`. Nick can change an answer until then.
 - `ownerReplies: true` means Nick pressed "I'll reply myself": don't draft anything for that email and don't ask about it again. If a draft is
   already there, leave it and mention it to Nick. The next message from that client goes through the normal steps.

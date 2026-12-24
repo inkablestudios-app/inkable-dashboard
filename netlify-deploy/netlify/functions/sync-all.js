@@ -90,7 +90,7 @@ export default async (req) => {
       proofResponses,
       estimateAcceptances,
       agentNotifications: noteRows.map(n => ({
-        id: n.id, projectId: n.project_id || "", kind: n.kind, client: n.client, body: n.body, options: n.options || [], link: n.link,
+        id: n.id, projectId: n.project_id || "", kind: n.kind, client: n.client, body: n.body, options: n.options || [], link: n.link, emailId: n.email_id || "",
         at: new Date(n.created_at).getTime(), answer: n.answer || "", answeredAt: n.answered_at ? new Date(n.answered_at).getTime() : 0, agentSeen: !!n.agent_seen_at,
       })),
       notifStates: Object.fromEntries(stateRows.map(s => [s.key, { readAt: Number(s.read_at), snoozeUntil: Number(s.snooze_until), doneAt: Number(s.done_at) }])),

@@ -30,7 +30,7 @@ E("{const s=getPricingData();s.markup=2.7;localStorage.setItem(PRICING_KEY,JSON.
 check((await old.query('SELECT COUNT(*)::int n FROM projects')).rows[0].n===1,'job saved in the old database');
 const newProjects=(await neu.query(`SELECT COUNT(*)::int n FROM projects`)).rows[0].n;
 check(newProjects===0,'new database has the tables but no data yet');
-check((await neu.query('SELECT COUNT(*)::int n FROM inkable_migrations')).rows[0].n===15,'all 15 migrations set up in the new database');
+check((await neu.query('SELECT COUNT(*)::int n FROM inkable_migrations')).rows[0].n===16,'all 16 migrations set up in the new database');
 let st=(await api('db-transfer')).body;
 check(st.configured&&!st.moved&&st.oldCounts.projects===1&&st.oldCounts.proof_shares===1&&st.oldCounts.app_auth===1&&st.newCounts.projects===0,'status: ready to move, counts shown',JSON.stringify(st));
 

@@ -41,7 +41,7 @@ await setX({proofWaitDays:0}); r2=rem(b.id); check(r2.length===0,'proof reminder
 await setX({proofWaitDays:3});
 // the bell list shows names as text
 E('refreshReminders()'); E('toggleNotifDropdown()'); await sleep(10);
-const dd=$('notifDropdown'); check(/🖼️\s*<b>Bold<\/b> Signs CoNo answer on the proof for 20 days/.test(dd.textContent)&&!dd.querySelector('b b'),'bell list: proof icon, client name shown as text',dd.textContent.slice(0,300));
+const dd=$('notifDropdown'); check(/🖼️\s*<b>Bold<\/b> Signs Co[\w-]*?\s*No answer on the proof for 20 days/.test(dd.textContent)&&!dd.querySelector('b b'),'bell list: proof icon, client name shown as text',dd.textContent.slice(0,300));
 E('toggleNotifDropdown()');
 // the client answers (status moves on): no more proof reminder
 meta(b.id,{status:'approved'}); check(rem(b.id,'proof').length===0,'after the client approves: gone');

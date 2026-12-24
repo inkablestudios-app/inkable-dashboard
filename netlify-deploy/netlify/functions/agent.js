@@ -202,7 +202,7 @@ async function clientHistory(req, settings, asked) {
 
 // ── Notifications: what the agent tells or asks Nick ──
 const REPLY_MYSELF = "I'll reply myself"; // the Dashboard's button saves exactly this (index.html)
-const noteOut = n => ({ id: n.id, kind: n.kind, estNo: n.est_no || null, client: n.client, text: n.body, options: n.options || [], link: n.link,
+const noteOut = n => ({ id: n.id, kind: n.kind, estNo: n.est_no || null, client: n.client, text: n.body, options: n.options || [], link: n.link, emailId: n.email_id || null,
   createdAt: n.created_at, answer: n.answer || null, ownerReplies: n.answer === REPLY_MYSELF, answeredAt: n.answered_at || null });
 async function noteRows(which) {
   return db.sql`
@@ -231,13 +231,16 @@ async function notify(body) {
     if (!p) return reply({ error: "No job with that estimate number. Leave estNo out if it isn't a job yet." }, 404);
     projectId = p.id;
   }
-  const id = shortHash("note:" + requestId);
+  // Everything with the same emailId is one notification for Nick.
+  const id = shortHash("note:" + requestId), emailId = clean(body.emailId, 200);
   const made = await db.sql`
-    INSERT INTO notifications (id, project_id, kind, client, body, options, link)
-    SELECT ${id}, ${projectId}, ${kind}, ${clean(body.client, 120)}, ${text}, ${JSON.stringify(options)}::jsonb, ${link}
+    INSERT INTO notifications (id, project_id, kind, client, body, options, link, email_id)
+    SELECT ${id}, ${projectId}, ${kind}, ${clean(body.client, 120)}, ${text}, ${JSON.stringify(options)}::jsonb, ${link}, ${emailId}
     WHERE (SELECT COUNT(*) FROM notifications n LEFT JOIN notif_state s ON s.key = 'ag|' || n.id
            WHERE n.closed_at IS NULL AND n.kind <> 'news' AND n.answer IS NULL AND COALESCE(s.done_at, 0) = 0) < 100
     ON CONFLICT (id) DO NOTHING RETURNING id`;
+  // Asked before the client had an estimate: sending it again with estNo moves it into the project.
+  if (!made.length && projectId) await db.sql`UPDATE notifications SET project_id = ${projectId} WHERE id = ${id} AND project_id IS NULL`;
   const [n] = await db.sql`SELECT n.*, p.est_no FROM notifications n LEFT JOIN projects p ON p.id = n.project_id WHERE n.id = ${id}`;
   if (!n) return reply({ error: "Nick already has 100 open notifications. Stop and tell Nick another way." }, 429);
   return reply({ status: "notified", alreadyExisted: !made.length, ...noteOut(n) }, made.length ? 201 : 200);
