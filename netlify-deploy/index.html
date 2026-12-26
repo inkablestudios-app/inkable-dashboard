@@ -3317,7 +3317,7 @@ function drawJobPage(){
             <input type="file" id="visualFileInput" style="display:none" onchange="handleEstimateVisualSelected('${pid}',this)"/>
             <div class="cp-actions" style="margin-top:0">
               ${meta.estimateVisualLink?`<span style="color:var(--green);align-self:center">✓ Uploaded</span><button class="pay-record-btn" onclick="openDocViewer('Estimate visual — ${escapeHtml(p.estNo||'')}',getDriveEmbedUrl('${escapeHtml(meta.estimateVisualLink)}'),false)">👁 View</button>`:''}
-              <button class="pay-record-btn" onclick="if(!isDriveConnected()){alert('Connect Google Drive first — Settings → Proofs / Drive → Connect Google Drive.');return;}document.getElementById('visualFileInput').click()">⬆ ${meta.estimateVisualLink?'Replace':'Upload'}</button>
+              <button class="pay-record-btn" onclick="pickDriveFile('visualFileInput')">⬆ ${meta.estimateVisualLink?'Replace':'Upload'}</button>
             </div>
             <div id="visualUploadStatus" style="font-size:10.5px;margin-top:6px"></div>
           </div>
@@ -4566,6 +4566,7 @@ async function submitAuthGate(){
   }catch(e){ showAuthError('Can\'t reach the server — check your connection.'); }
 }
 function logout(){
+  dropDriveAccess();
   localStorage.removeItem(AUTH_TOKEN_KEY);
   location.reload();
 }
@@ -5373,7 +5374,7 @@ window.addEventListener('online',()=>{ if(localStorage.getItem(AUTH_TOKEN_KEY))p
 
 // If a Drive Client ID is already saved, get the auth client ready so
 // "Connect" works immediately — this doesn't grant access on its own,
-// the user still has to click Connect and approve it each session.
+// that takes a click (see requestDriveAccess).
 window.addEventListener('load',()=>{
   if(getDriveClientId())setTimeout(initGoogleAuth,300);
 });
@@ -5869,6 +5870,7 @@ function openSettings(){
   renderSettingsPanel();
   renderBackupSummary();
   document.getElementById('driveClientId').value=getDriveClientId();
+  driveProblem='';
   refreshDriveStatus();
   document.getElementById('settingsOverlay').classList.add('open');
 }
@@ -5989,9 +5991,18 @@ const CALENDAR_SCOPE='https://www.googleapis.com/auth/calendar.events';
 // baking it in is safe. The Settings field can still override this if the
 // Client ID ever needs to change to a different Google Cloud project.
 const DRIVE_CLIENT_ID_DEFAULT='746293212425-9btn5m9c9pru9fie3tlcupshl57qq7eu.apps.googleusercontent.com';
+// Google's in-browser access lasts about an hour and can't be extended
+// without a click. So the access is kept on this device until it runs out
+// (a page refresh no longer drops it), and the chosen account is remembered
+// so the next upload reconnects to that same one.
+const DRIVE_ACCESS_KEY='inkable_drive_access';   // {token, expiresAt, email}
+const DRIVE_ACCOUNT_KEY='inkable_drive_account'; // email
 let driveTokenClient=null;
 let driveAccessToken=null;
+let driveExpiresAt=0;
 let driveAccountEmail=''; // which Google account is connected, shown in Settings
+let driveRequest=null;    // the Google window that's open: {hint, promise, done}
+let driveProblem='';      // why the last try to connect didn't work
 
 function getDriveClientId(){
   return localStorage.getItem(DRIVE_CLIENT_ID_KEY)||DRIVE_CLIENT_ID_DEFAULT;
@@ -5999,6 +6010,7 @@ function getDriveClientId(){
 function saveDriveClientId(){
   const id=document.getElementById('driveClientId').value.trim();
   if(!id){ alert('Paste your Google Client ID first.'); return; }
+  dropDriveAccess(); // access given to the old Client ID
   localStorage.setItem(DRIVE_CLIENT_ID_KEY,id);
   alert('Client ID saved. Click "Connect Google Drive" to authorize.');
   initGoogleAuth();
@@ -6009,68 +6021,135 @@ function initGoogleAuth(){
   driveTokenClient=google.accounts.oauth2.initTokenClient({
     client_id:clientId,
     scope:DRIVE_SCOPE+' '+CALENDAR_SCOPE,
-    callback:(resp)=>{
-      if(resp.error){
-        showDriveConnectProblem(resp.error==='access_denied'
-          ?'Google didn\'t give access. Either it was declined, or that account isn\'t allowed to use this app. Try again and pick the shop\'s account.'
-          :'Connection failed: '+resp.error);
-        return;
-      }
-      driveAccessToken=resp.access_token;
-      driveAccountEmail='';
-      refreshDriveStatus();
-      loadDriveAccountEmail(resp.access_token);
-    },
+    callback:onDriveAnswer,
     // The Google window never came back with an answer. Google shows its own
     // "Access blocked" page inside that window, so closing it lands here too.
-    error_callback:(err)=>{
-      showDriveConnectProblem(err?.type==='popup_failed_to_open'
-        ?'Your browser blocked the Google window. Allow pop-ups for this site and try again.'
-        :'The Google window closed before finishing. If it said "Access blocked" with "Error 400", add '+location.origin+' under "Authorized JavaScript origins" for your Client ID. If it said the account has no access, try again and pick the shop\'s account.');
-    },
+    error_callback:(err)=>finishDriveRequest(err?.type==='popup_failed_to_open'
+      ?'Your browser blocked the Google window. Allow pop-ups for this site and try again.'
+      :'The Google window closed before finishing. If it said "Access blocked" with "Error 400", add '+location.origin+' under "Authorized JavaScript origins" for your Client ID. If it said the account has no access, try again and pick the shop\'s account.'),
   });
   return true;
 }
-function setDriveStatus(text,connected){
-  const el=document.getElementById('driveConnectionStatus');
-  if(el){ el.textContent=text; el.style.color=connected?'var(--green)':'var(--muted)'; }
-}
-// Status line and button for whatever is connected right now.
-function refreshDriveStatus(){
-  const on=isDriveConnected();
-  setDriveStatus(on
-    ?'Connected'+(driveAccountEmail?' as '+driveAccountEmail:'')+' — ready to upload proofs and sync install dates.'
-    :'Not connected.',on);
-  const btn=document.getElementById('driveConnectBtn');
-  if(btn)btn.textContent=on?'Use a different account':'Connect Google';
-}
-// A failed switch leaves the account that was already connected in place.
-function showDriveConnectProblem(text){
-  const still=isDriveConnected()?' Still connected'+(driveAccountEmail?' as '+driveAccountEmail:' to the previous account')+'.':'';
-  setDriveStatus(text+still,false);
-}
-// Only for showing the name: uploads work the same if this fails.
-async function loadDriveAccountEmail(token){
-  try{
-    const res=await fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)',{headers:{Authorization:'Bearer '+token}});
-    if(!res.ok)return;
-    const data=await res.json();
-    if(token!==driveAccessToken)return; // switched again while this loaded
-    driveAccountEmail=data.user?.emailAddress||'';
-    refreshDriveStatus();
-  }catch(err){ console.warn('Could not read which Google account is connected:',err); }
-}
-function connectGoogleDrive(){
-  if(!getDriveClientId()){ alert('Enter and save your Google Client ID first.'); return; }
-  if(!driveTokenClient&&!initGoogleAuth()){
-    alert('Google sign-in isn\'t ready yet — wait a moment for the page to finish loading and try again.');
+async function onDriveAnswer(resp){
+  const hint=driveRequest?.hint||'';
+  if(resp.error){
+    finishDriveRequest(resp.error==='access_denied'
+      ?'Google didn\'t give access. Either it was declined, or that account isn\'t allowed to use this app. Try again and pick the shop\'s account.'
+      :'Connection failed: '+resp.error);
     return;
   }
-  // Always show Google's account list. Without this Google silently reuses
-  // the account the browser is signed in to, with no way to pick another.
-  driveTokenClient.requestAccessToken({prompt:'select_account'});
+  if(resp.scope&&!resp.scope.split(' ').includes(DRIVE_SCOPE)){
+    finishDriveRequest('Google connected without the Drive permission. Try again and tick the Google Drive box.');
+    return;
+  }
+  const request=driveRequest;
+  const email=await getDriveAccountEmail(resp.access_token);
+  if(request!==driveRequest)return; // a newer try replaced this one
+  // Reconnecting must land on the remembered account, never quietly on another.
+  if(hint&&email&&email.toLowerCase()!==hint.toLowerCase()){
+    finishDriveRequest('Google opened '+email+' instead of '+hint+'. Go to Settings → Proofs / Drive → "Use a different account" and pick the right one.');
+    return;
+  }
+  driveAccessToken=resp.access_token;
+  // A minute early, so an upload never starts on access about to run out.
+  driveExpiresAt=Date.now()+((Number(resp.expires_in)||3600)-60)*1000;
+  driveAccountEmail=email||hint;
+  localStorage.setItem(DRIVE_ACCESS_KEY,JSON.stringify({token:driveAccessToken,expiresAt:driveExpiresAt,email:driveAccountEmail}));
+  if(driveAccountEmail)localStorage.setItem(DRIVE_ACCOUNT_KEY,driveAccountEmail);
+  else localStorage.removeItem(DRIVE_ACCOUNT_KEY);
+  finishDriveRequest('');
 }
-function isDriveConnected(){ return !!driveAccessToken; }
+function finishDriveRequest(problem){
+  const request=driveRequest;
+  if(!request)return;
+  driveRequest=null;
+  driveProblem=problem;
+  refreshDriveStatus();
+  request.done(!problem);
+}
+// '' if it can't be read: uploads work the same without it.
+async function getDriveAccountEmail(token){
+  try{
+    const res=await fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)',{headers:{Authorization:'Bearer '+token}});
+    if(!res.ok)return '';
+    return (await res.json()).user?.emailAddress||'';
+  }catch(err){ console.warn('Could not read which Google account is connected:',err); return ''; }
+}
+function getDriveRememberedAccount(){ return localStorage.getItem(DRIVE_ACCOUNT_KEY)||''; }
+function isDriveConnected(){
+  if(driveAccessToken&&Date.now()<driveExpiresAt)return true;
+  driveAccessToken=null; driveAccountEmail='';
+  // Connected before a refresh, or in another tab.
+  try{
+    const saved=JSON.parse(localStorage.getItem(DRIVE_ACCESS_KEY)||'null');
+    if(saved?.token&&Date.now()<saved.expiresAt){
+      driveAccessToken=saved.token; driveExpiresAt=saved.expiresAt; driveAccountEmail=saved.email||'';
+      return true;
+    }
+  }catch(err){}
+  localStorage.removeItem(DRIVE_ACCESS_KEY);
+  return false;
+}
+// Google no longer accepts this access. The account stays remembered.
+function dropDriveAccess(){
+  driveAccessToken=null; driveExpiresAt=0; driveAccountEmail='';
+  localStorage.removeItem(DRIVE_ACCESS_KEY);
+}
+// Opens Google's window; must be called straight from a click, or the browser
+// blocks it. With a remembered account Google goes to that one, and normally
+// closes by itself. Otherwise, or with chooseAccount, it shows the account list.
+// Resolves to true once connected; if false, driveProblem says why.
+function requestDriveAccess(chooseAccount){
+  if(!driveTokenClient&&!initGoogleAuth()){
+    driveProblem='Google sign-in isn\'t ready yet — wait a moment for the page to finish loading and try again.';
+    return Promise.resolve(false);
+  }
+  const hint=chooseAccount?'':getDriveRememberedAccount();
+  if(driveRequest)driveRequest.done(false); // clicked again: the new try replaces it
+  const request={hint};
+  request.promise=new Promise(resolve=>{ request.done=resolve; });
+  driveRequest=request;
+  driveProblem='';
+  driveTokenClient.requestAccessToken(hint?{prompt:'',login_hint:hint}:{prompt:'select_account'});
+  return request.promise;
+}
+async function connectGoogleDrive(chooseAccount){
+  if(!await requestDriveAccess(chooseAccount)&&driveProblem)refreshDriveStatus();
+}
+// Opens a file picker, connecting to Google first if needed.
+async function pickDriveFile(inputId){
+  const input=document.getElementById(inputId), forJob=input?.getAttribute('onchange');
+  const open=()=>{
+    // The page may have been redrawn while Google was open; never use the
+    // same-named picker of a different job.
+    const now=input?.isConnected?input:document.getElementById(inputId);
+    if(now&&now.getAttribute('onchange')===forJob)now.click();
+  };
+  if(isDriveConnected()){ open(); return; }
+  if(!await requestDriveAccess()){
+    if(driveProblem)alert(driveProblem);
+    return;
+  }
+  // The Google window used up the click, and browsers only open a file picker
+  // from a fresh one.
+  showToast('✅','Google Drive connected',escapeHtml(driveAccountEmail?'as '+driveAccountEmail+'. ':'')+'Tap here to choose the file.',{color:'var(--green)',duration:20000,onClick:e=>{ e.currentTarget.remove(); open(); }});
+}
+// Status line and buttons for whatever is connected right now.
+function refreshDriveStatus(){
+  const el=document.getElementById('driveConnectionStatus');
+  if(!el)return;
+  const on=isDriveConnected(), account=getDriveRememberedAccount();
+  const state=on
+    ?'Connected'+(driveAccountEmail?' as '+driveAccountEmail:'')+' — ready to upload proofs and sync install dates.'
+    :account?'Not connected right now. The next upload reconnects to '+account+'.'
+    :'Not connected.';
+  el.textContent=driveProblem?driveProblem+' '+state:state;
+  el.style.color=on&&!driveProblem?'var(--green)':'var(--muted)';
+  const connect=document.getElementById('driveConnectBtn');
+  connect.style.display=on?'none':'';
+  connect.textContent=account?'Reconnect':'Connect Google';
+  document.getElementById('driveSwitchBtn').style.display=on||account?'':'none';
+}
 
 // ── Google Calendar sync — install dates only, for now. Uses the SAME
 // Google connection as Drive (one "Connect" grants both scopes at once,
@@ -6125,7 +6204,17 @@ async function deleteCalendarEvent(eventId){
   // say) — not a real failure, nothing left to do either way.
   if(!res.ok&&res.status!==404&&res.status!==410)throw new Error('Calendar API returned '+res.status);
 }
+const calendarWaiting=new Set(); // jobs whose install date waits for Google to reconnect
 async function syncInstallToCalendar(jobId,meta){
+  // Reconnects by itself only to an account already chosen once.
+  if(!isDriveConnected()&&getDriveRememberedAccount()){
+    // Date and time changed while waiting: one sync, with the latest of both.
+    if(calendarWaiting.has(jobId))return;
+    calendarWaiting.add(jobId);
+    const ok=await (driveRequest?driveRequest.promise:requestDriveAccess());
+    calendarWaiting.delete(jobId);
+    if(ok)meta=getJobMeta(jobId);
+  }
   if(!isDriveConnected()){
     showToast('📅','Install date not synced to your calendar','Connect Google in Settings to enable calendar sync.',{color:'var(--muted2)',duration:6000});
     return;
@@ -6179,6 +6268,7 @@ async function findOrCreateDriveFolder(name,parentId){
   const searchRes=await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`,{
     headers:{Authorization:'Bearer '+driveAccessToken},
   });
+  if(searchRes.status===401){ dropDriveAccess(); throw new Error('Google closed the connection. Press upload again to reconnect.'); }
   const searchData=await searchRes.json();
   if(searchData.files&&searchData.files.length)return searchData.files[0].id;
 
@@ -6196,7 +6286,7 @@ async function findOrCreateDriveFolder(name,parentId){
 // Name / EST-1000" (creating any of those that don't exist yet), uploads
 // the file into it, makes it link-viewable, and returns {link, fileId}.
 async function uploadProofFile(jobId,file){
-  if(!isDriveConnected())throw new Error('Google Drive isn\'t connected yet.');
+  if(!isDriveConnected())throw new Error('The Google connection ran out. Press upload again to reconnect.');
   const projects=getProjects();
   const p=projects.find(pr=>pr.id===jobId);
   if(!p)throw new Error('Job not found.');
@@ -6238,13 +6328,9 @@ async function uploadProofFile(jobId,file){
 // not require opening the job first. Reuses the same upload pipeline the
 // Job Modal uses, just triggered from the list row instead.
 function triggerRowProofUpload(jobId){
-  if(!isDriveConnected()){
-    alert('Connect Google Drive first — Settings → Proofs / Drive → Connect Google Drive.');
-    return;
-  }
   const input=document.getElementById('rowProofFileInput');
   input.dataset.jobId=jobId;
-  input.click();
+  pickDriveFile('rowProofFileInput');
 }
 function handleRowProofFileSelected(inputEl){
   const jobId=inputEl.dataset.jobId;
@@ -6306,8 +6392,6 @@ function renderProofSection(jobId){
   if(!el)return;
   const meta=getJobMeta(jobId);
   const estNo=getProjects().find(p=>p.id===jobId)?.estNo||'';
-  const driveOn=isDriveConnected();
-  const noDrive=`<p style="font-size:11px;color:var(--muted)">Connect Google Drive in Settings → Proofs / Drive to enable uploads here.</p>`;
 
   let proofHtml;
   if(meta.proofLink){
@@ -6316,15 +6400,13 @@ function renderProofSection(jobId){
       <button class="btn btn-ghost" style="font-size:11px;padding:4px 10px" onclick="openDocViewer('Proof — ${estNo}',getDriveEmbedUrl('${meta.proofLink}'),false)">👁 View Proof</button>
       <div style="margin-top:8px">
         <input type="file" id="proofFileInput" style="display:none" onchange="handleProofFileSelected('${jobId}',this)"/>
-        <button class="btn btn-ghost" style="font-size:10.5px;padding:4px 10px" onclick="document.getElementById('proofFileInput').click()">Replace file</button>
+        <button class="btn btn-ghost" style="font-size:10.5px;padding:4px 10px" onclick="pickDriveFile('proofFileInput')">Replace file</button>
       </div>`;
-  }else if(driveOn){
+  }else{
     proofHtml=`
       <input type="file" id="proofFileInput" style="display:none" onchange="handleProofFileSelected('${jobId}',this)"/>
-      <button class="btn btn-primary" style="font-size:11px;padding:6px 12px" onclick="document.getElementById('proofFileInput').click()">Upload Proof</button>
+      <button class="btn btn-primary" style="font-size:11px;padding:6px 12px" onclick="pickDriveFile('proofFileInput')">Upload Proof</button>
       <div id="proofUploadStatus" style="font-size:10.5px;margin-top:6px"></div>`;
-  }else{
-    proofHtml=noDrive;
   }
 
   let visualHtml;
@@ -6332,11 +6414,9 @@ function renderProofSection(jobId){
     visualHtml=`
       <div style="font-size:11.5px;color:var(--green);margin-bottom:6px">✓ Estimate visual uploaded</div>
       <button class="btn btn-ghost" style="font-size:11px;padding:4px 10px" onclick="openDocViewer('Estimate visual — ${estNo}',getDriveEmbedUrl('${meta.estimateVisualLink}'),false)">👁 View</button>
-      ${driveOn?`<button class="btn btn-ghost" style="font-size:10.5px;padding:4px 10px" onclick="document.getElementById('visualFileInput').click()">Replace file</button>`:''}`;
-  }else if(driveOn){
-    visualHtml=`<button class="btn btn-ghost" style="font-size:11px;padding:6px 12px" onclick="document.getElementById('visualFileInput').click()">Upload Estimate Visual</button>`;
+      <button class="btn btn-ghost" style="font-size:10.5px;padding:4px 10px" onclick="pickDriveFile('visualFileInput')">Replace file</button>`;
   }else{
-    visualHtml=`<div style="font-size:10.5px;color:var(--muted2)">None</div>`;
+    visualHtml=`<button class="btn btn-ghost" style="font-size:11px;padding:6px 12px" onclick="pickDriveFile('visualFileInput')">Upload Estimate Visual</button>`;
   }
 
   el.innerHTML=`
@@ -10299,7 +10379,8 @@ function drawTotalsBlock(doc,W,M,y,d,onNewPage){
         <div style="font-weight:700;font-size:13px;margin-bottom:8px">Connection</div>
         <div id="driveConnectionStatus" style="font-size:12px;color:var(--muted);margin-bottom:10px">Not connected.</div>
         <button class="btn btn-primary" id="driveConnectBtn" onclick="connectGoogleDrive()">Connect Google</button>
-        <div style="font-size:11px;color:var(--muted);margin-top:8px">Google asks which account to use each time. If yours isn't listed, choose "Use another account" there.</div>
+        <button class="btn btn-ghost" id="driveSwitchBtn" style="display:none" onclick="connectGoogleDrive(true)">Use a different account</button>
+        <div style="font-size:11px;color:var(--muted);margin-top:8px">The account you pick is remembered on this device. Google closes the connection after about an hour; your next upload or install date reconnects to the same account, usually with just a quick Google window.</div>
       </div>
     </div>
 

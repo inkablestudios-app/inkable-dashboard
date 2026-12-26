@@ -448,3 +448,11 @@
 - **Proof opened:** the job shows when the proof that's up now was opened, and starts over with a new version. Loading the page no longer counts by itself, because email
   apps check links too: it takes a touch, a scroll, a key, or 8 seconds on screen. Devices logged in to the Dashboard don't count. It can't tell who opened it.
 - Needs migration 017 (new columns on `proof_shares`).
+
+## Google connection remembers the account (Dec 26)
+- Pick the Google account once per device. It's remembered, shown in Settings → Proofs / Drive, and changed there with "Use a different account".
+- Google closes the connection after about an hour. A refresh no longer drops it before that. After it runs out, pressing Upload (or changing an install
+  date) reconnects to the same account; if Google opens another account, nothing is uploaded and the app says so.
+- Upload buttons show even when not connected, and connect by themselves. A blocked sign-in says what to fix.
+- The site's exact address must be in the Google Client ID's "Authorized JavaScript origins" (test and live are separate addresses).
+- Staying connected with no Google window at all needs a server-side login (Client Secret in Netlify); not built.
