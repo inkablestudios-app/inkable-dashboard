@@ -35,7 +35,7 @@ export async function bootServer(){
   for(const f of ['001_initial_schema/migration.sql','002_auth/migration.sql','003_lead_source_migration.sql','004_expenses_migration.sql','005_exclusion_migration.sql','006_proof_shares_migration.sql','007_calendar_sync_migration.sql','008_estimate_visual_checkout_migration.sql','009_status_time_migration.sql','010_client_email_migration.sql','011_estimate_acceptance_migration.sql','012_client_prefs_migration.sql','013_agent_key_migration.sql','014_notifications_migration.sql','015_hold_since_migration.sql','016_notification_email_migration.sql','017_proof_opens_migration.sql'])
     await pg.exec(fs.readFileSync(M+f,'utf8'));
   const H={};
-  for(const n of ['clients','projects','job-meta','sync-all','proof-share','proof-public','pricing','create-checkout-session','stripe-webhook','agent','agent-key','notifications','refund-payment'])
+  for(const n of ['proof-file','clients','projects','job-meta','sync-all','proof-share','proof-public','pricing','create-checkout-session','stripe-webhook','agent','agent-key','notifications','refund-payment'])
     H[n]=(await import('./'+n+'.js')).default;
   process.env.STRIPE_SECRET_KEY='sk_test_x'; process.env.STRIPE_WEBHOOK_SECRET='whsec_t';
   const serverLog=[];

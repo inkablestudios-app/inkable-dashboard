@@ -456,3 +456,14 @@
 - Upload buttons show even when not connected, and connect by themselves. A blocked sign-in says what to fix.
 - The site's exact address must be in the Google Client ID's "Authorized JavaScript origins" (test and live are separate addresses).
 - Staying connected with no Google window at all needs a server-side login (Client Secret in Netlify); not built.
+
+## The proof shows on our own page (Dec 26)
+- **Client page:** the proof is drawn right on the page, every page of a PDF, on phone and computer. No Google page, no "Open in a new tab". "See it bigger"
+  (or tapping the proof) opens it over the whole screen with zoom. Same for the estimate visual. PNG, JPG, GIF and WEBP work too.
+- Approve, Request Changes and "Proof opened" work as before.
+- Files stay in Google Drive. The page gets them through a new function (`/api/proof-file`), because Google doesn't let another website read them
+  directly. It only gives out the current files of the job the link belongs to. No migration.
+- Other kinds of file (AI without PDF inside, SVG, HEIC, ZIP), files over 80 MB, and very old browsers: Google's preview shows inside the page, as before,
+  but it can't open Google.
+- `pdfjs/` is Mozilla's free PDF viewer code, kept with the app. Each viewing uses a little Netlify bandwidth, about the size of the file
+  (Netlify's pricing page: 20 credits per GB, so about 0.1 credit for a 5 MB proof).

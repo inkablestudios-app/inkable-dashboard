@@ -95,8 +95,22 @@
   .sectiontitle{font-size:14px; font-weight:700; margin-bottom:2px}
   .sectionsub{font-size:12px; color:var(--muted); margin-bottom:11px}
 
+  .pv-page{position:relative; background:#fff; border-radius:8px; overflow:hidden; border:1px solid var(--border); cursor:zoom-in}
+  .pv-page + .pv-num, .pv-num + .pv-page{margin-top:8px}
+  .pv-page canvas, .pv-page img{display:block; width:100%; height:auto}
+  .pv-num{font-size:11px; color:var(--muted); text-align:center; margin-top:6px}
+  .pv-msg{padding:60px 20px; text-align:center; font-size:12.5px; color:var(--muted); border:1px solid var(--border); border-radius:11px; background:var(--panel)}
+  .pv-zoom{margin-top:10px; font-family:inherit; font-size:12.5px; font-weight:600; color:var(--text); background:var(--panel2); border:1px solid var(--border); border-radius:8px; padding:9px 14px; cursor:pointer}
+  .pv-over{position:fixed; inset:0; z-index:50; background:#1b1b1b; display:flex; flex-direction:column}
+  .pv-bar{display:flex; gap:8px; align-items:center; padding:10px 12px; border-bottom:1px solid var(--border); background:var(--panel)}
+  .pv-bar span{min-width:48px; text-align:center; font-size:12.5px}
+  .pv-bar button{font-family:inherit; font-size:14px; font-weight:700; min-width:44px; height:40px; padding:0 14px; color:var(--text); background:var(--panel2); border:1px solid var(--border); border-radius:8px; cursor:pointer}
+  .pv-bar button:disabled{opacity:.4}
+  .pv-bar button:last-child{margin-left:auto}
+  .pv-scroll{flex:1; overflow:auto; padding:12px}
+  .pv-scroll .pv-page{cursor:default}
+  @media print{ .proofview,.pv-zoom,.pv-over{display:none !important} }
   iframe.proofbox{width:100%; height:340px; border-radius:11px; border:1px solid var(--border); background:#525659}
-  .newtab{display:inline-block; margin-top:8px; font-size:11.5px; color:var(--blue); text-decoration:none}
   .actions{display:flex; gap:9px; margin-top:13px}
   .actions button{
     flex:1; font-family:inherit; font-size:13.5px; font-weight:700; padding:11px 14px;
@@ -324,6 +338,117 @@
     }
   }
 
+  // ── Proof viewer ──────────────────────────────────────────────────────
+  // The file is drawn right on this page, every page of it, so the client
+  // never lands on a Google page. Our server passes the file along from the
+  // shop's Drive (/api/proof-file) and pdf.js draws it. If that can't work
+  // (another kind of file, a very old browser), Google's preview is shown
+  // inside the page instead, without its button that opens Google.
+  function fileViewHtml(url, what){
+    return `<div class="proofview" data-file="${esc(url).replace(/"/g, '&quot;')}" data-what="${what}"><div class="pv-msg">Loading your ${what}…</div></div>`;
+  }
+  const PDFJS = '/pdfjs/', openedFiles = {};
+  function openFile(url){ return openedFiles[url] ||= readFile(url); }
+  async function readFile(url){
+    const id = (/\/file\/d\/([\w-]+)/.exec(url) || [])[1];
+    if(!id) throw new Error('not a Drive file');
+    let bytes = null, got = 0;
+    for(let part = 0; !bytes || got < bytes.length; part++){
+      const res = await fetch(`/api/proof-file?token=${encodeURIComponent(token)}&id=${id}&part=${part}`);
+      if(!res.ok) throw Object.assign(new Error('the server answered ' + res.status), {replaced: res.status === 409});
+      const piece = new Uint8Array(await res.arrayBuffer());
+      bytes ||= new Uint8Array(Number(res.headers.get('X-File-Size')) || piece.length);
+      if(!piece.length || got + piece.length > bytes.length) throw new Error('the file arrived incomplete');
+      bytes.set(piece, got); got += piece.length;
+    }
+    // What the file is comes from its first bytes: Drive doesn't always say.
+    const head = String.fromCharCode(...bytes.subarray(0, 1024));
+    const image = head.startsWith('\x89PNG') ? 'png' : head.startsWith('\xff\xd8\xff') ? 'jpeg' : /^GIF8/.test(head) ? 'gif' : /^RIFF[^]{4}WEBP/.test(head) ? 'webp' : '';
+    if(image) return {image: URL.createObjectURL(new Blob([bytes], {type:'image/' + image}))};
+    if(!head.includes('%PDF-')) throw new Error('not a PDF or a picture');
+    const pdfjs = await import(PDFJS + 'pdf.min.js');
+    pdfjs.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js';
+    const doc = await pdfjs.getDocument({data: bytes, isEvalSupported: false, wasmUrl: PDFJS + 'wasm/', iccUrl: PDFJS + 'iccs/', standardFontDataUrl: PDFJS + 'fonts/'}).promise;
+    return {pages: await Promise.all(Array.from({length: doc.numPages}, (_, i) => doc.getPage(i + 1)))};
+  }
+  // Puts the file's pages in `box`, `width` wide on screen. A page is drawn
+  // when it's about to be seen. Returns a function that stops the drawing.
+  function putPages(box, file, width, what){
+    box.innerHTML = '';
+    if(file.image){
+      box.innerHTML = `<div class="pv-page" style="width:${width}px"><img src="${file.image}" alt="Your ${what}"/></div>`;
+      return () => {};
+    }
+    const many = file.pages.length > 1, drawing = new Set();
+    const seen = new IntersectionObserver(list => list.forEach(async e => {
+      if(!e.isIntersecting) return;
+      seen.unobserve(e.target);
+      const page = file.pages[e.target.dataset.page], one = page.getViewport({scale: 1});
+      // Sharp on phone screens, within what phones allow for one picture.
+      const scale = Math.min(width * Math.max(2, window.devicePixelRatio || 1) / one.width, Math.sqrt(12e6 / (one.width * one.height)));
+      const viewport = page.getViewport({scale}), canvas = document.createElement('canvas');
+      canvas.width = Math.round(viewport.width); canvas.height = Math.round(viewport.height);
+      canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', `Your ${what}` + (many ? `, page ${page.pageNumber}` : ''));
+      const task = page.render({canvas, canvasContext: canvas.getContext('2d'), viewport});
+      drawing.add(task);
+      try{ await task.promise; e.target.style.aspectRatio = ''; e.target.replaceChildren(canvas); }
+      catch(err){ if(err?.name !== 'RenderingCancelledException') console.error('Could not draw the page:', err); }
+      drawing.delete(task);
+    }), {rootMargin: '600px'});
+    file.pages.forEach((page, i) => {
+      const v = page.getViewport({scale: 1}), holder = document.createElement('div');
+      holder.className = 'pv-page'; holder.dataset.page = i;
+      holder.style.cssText = `width:${width}px;aspect-ratio:${v.width}/${v.height}`;
+      box.append(holder);
+      if(many){ const n = document.createElement('div'); n.className = 'pv-num'; n.style.width = width + 'px'; n.textContent = `Page ${i + 1} of ${file.pages.length}`; box.append(n); }
+      seen.observe(holder);
+    });
+    return () => { seen.disconnect(); drawing.forEach(t => t.cancel()); };
+  }
+  function showFiles(){
+    document.querySelectorAll('.proofview').forEach(async box => {
+      const url = box.dataset.file, what = box.dataset.what;
+      try{
+        const file = await openFile(url);
+        if(!box.isConnected) return; // the page was redrawn meanwhile
+        putPages(box, file, box.clientWidth, what);
+        box.querySelectorAll('.pv-page').forEach(p => { p.style.width = '100%'; });
+        box.querySelectorAll('.pv-num').forEach(p => { p.style.width = ''; });
+        const zoom = document.createElement('button');
+        zoom.className = 'pv-zoom'; zoom.textContent = '🔍 See it bigger';
+        box.append(zoom);
+        box.onclick = () => openBig(file, what);
+      }catch(err){
+        delete openedFiles[url];
+        if(!box.isConnected) return;
+        if(err.replaced){ box.innerHTML = `<div class="pv-msg">A newer version was just uploaded. Please refresh this page to see it.</div>`; return; }
+        console.warn('Showing Google\'s preview instead:', err);
+        box.innerHTML = `<iframe class="proofbox" src="${esc(url).replace(/"/g, '&quot;')}" sandbox="allow-scripts allow-same-origin" title="Your ${what}"></iframe>`;
+      }
+    });
+  }
+  // The same file over the whole screen, with zoom.
+  function openBig(file, what){
+    const over = document.createElement('div'), steps = [1, 1.5, 2, 3, 4];
+    over.className = 'pv-over'; over.setAttribute('role', 'dialog'); over.setAttribute('aria-modal', 'true'); over.setAttribute('aria-label', `Your ${what}`);
+    over.innerHTML = '<div class="pv-bar"><button aria-label="Smaller">−</button><span></span><button aria-label="Bigger">+</button><button>Close</button></div><div class="pv-scroll"></div>';
+    const [less, more, close] = over.querySelectorAll('button'), scroll = over.querySelector('.pv-scroll'), label = over.querySelector('span');
+    let at = 0, stop = () => {};
+    const draw = () => {
+      stop();
+      const x = (scroll.scrollLeft + scroll.clientWidth / 2) / (scroll.scrollWidth || 1), y = scroll.scrollTop / (scroll.scrollHeight || 1);
+      stop = putPages(scroll, file, Math.floor((scroll.clientWidth - 24) * steps[at]), what);
+      scroll.scrollLeft = x * scroll.scrollWidth - scroll.clientWidth / 2; scroll.scrollTop = y * scroll.scrollHeight;
+      label.textContent = steps[at] * 100 + '%'; less.disabled = !at; more.disabled = at === steps.length - 1;
+    };
+    const shut = () => { stop(); over.remove(); document.body.style.overflow = ''; document.removeEventListener('keydown', key); };
+    const key = e => { if(e.key === 'Escape') shut(); };
+    less.onclick = () => { at--; draw(); }; more.onclick = () => { at++; draw(); }; close.onclick = shut;
+    document.addEventListener('keydown', key);
+    document.body.style.overflow = 'hidden'; document.body.append(over);
+    draw(); close.focus();
+  }
+
   function proofSectionHtml(data){
     // No proof yet is normal early on — the client can still see the
     // estimate and pay the deposit that gets the design work started.
@@ -343,24 +468,21 @@
             ${isApproved ? '✓ You approved this proof' : '✎ You requested changes'}
           </span>
           ${data.responseNote ? `<div style="font-size:12.5px;color:var(--muted);margin-bottom:10px">Your note: "${esc(data.responseNote)}"</div>` : ''}
-          <iframe class="proofbox" src="${data.proofEmbedUrl}"></iframe>
-          <a class="newtab" href="${data.proofEmbedUrl.replace('/preview','/view')}" target="_blank" rel="noopener">Open in a new tab ↗</a>
+          ${fileViewHtml(data.proofEmbedUrl, 'proof')}
         </section>`;
     }
     if(['prod','done'].includes(data.status)){
       return `
         <section>
           <div class="sectiontitle">Proof</div>
-          <iframe class="proofbox" src="${data.proofEmbedUrl}"></iframe>
-          <a class="newtab" href="${data.proofEmbedUrl.replace('/preview','/view')}" target="_blank" rel="noopener">Open in a new tab ↗</a>
+          ${fileViewHtml(data.proofEmbedUrl, 'proof')}
         </section>`;
     }
     return `
       <section>
         <div class="sectiontitle">Review your proof</div>
         <div class="sectionsub">Take a look and let us know — approve it, or tell us what to change.</div>
-        <iframe class="proofbox" src="${data.proofEmbedUrl}"></iframe>
-        <a class="newtab" href="${data.proofEmbedUrl.replace('/preview','/view')}" target="_blank" rel="noopener">Open in a new tab ↗</a>
+        ${fileViewHtml(data.proofEmbedUrl, 'proof')}
         <div class="actions" id="mainActions">
           <button class="btn-approve" id="approveBtn">✓ Approve</button>
           <button class="btn-changes" id="changesBtn">✎ Request Changes</button>
@@ -396,8 +518,7 @@
       <section>
         <div class="sectiontitle">Estimate visuals</div>
         <div class="sectionsub">A look at what's included in this estimate.</div>
-        <iframe class="proofbox" src="${data.estimateVisualEmbedUrl}"></iframe>
-        <a class="newtab" href="${data.estimateVisualEmbedUrl.replace('/preview','/view')}" target="_blank" rel="noopener">Open in a new tab ↗</a>
+        ${fileViewHtml(data.estimateVisualEmbedUrl, 'estimate visual')}
       </section>`;
   }
 
@@ -741,6 +862,7 @@
       card.innerHTML = jobHeadHtml(data) + `<section><div class="sectionsub">This job was cancelled. If you have questions, please get in touch.</div></section>` + estimateHtml(data) + contactSectionHtml(data.business);
     }else
     card.innerHTML = jobHeadHtml(data) + proofSectionHtml(data) + estimateVisualHtml(data) + estimateHtml(data) + validityNoticeHtml(data) + acceptSectionHtml(data) + paymentSectionHtml(data) + contactSectionHtml(data.business);
+    showFiles();
     wireProofActions(data);
     wireAccept(data);
     const printBtn = document.getElementById('printEstimateBtn');
