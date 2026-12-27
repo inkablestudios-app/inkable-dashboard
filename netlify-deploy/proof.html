@@ -342,6 +342,8 @@
   // an answer never lands on a newer version the client hasn't seen.
   async function submitResponse(response, note, checks){
     let said = '';
+    const btns = ['confirmApproveBtn', 'submitChangesBtn'].map(id => document.getElementById(id)).filter(Boolean), was = btns.map(b => b.disabled);
+    btns.forEach(b => { b.disabled = true; }); // a double tap sends it once
     try{
       const res = await fetch(API_BASE + '?token=' + encodeURIComponent(token), {
         method: 'POST', headers: {'Content-Type':'application/json'},
@@ -350,6 +352,7 @@
       if(!res.ok){ said = (await res.json().catch(()=>({}))).error || ''; throw new Error(said); }
       load(); // reload to show the "already responded" state from the server
     }catch(e){
+      btns.forEach((b, i) => { b.disabled = was[i]; });
       alert(said || "That didn't go through — check your connection and try again.");
     }
   }
@@ -606,6 +609,7 @@
   function acceptSectionHtml(data){
     const summary = data.estimateSummary;
     if(!summary || !summary.total) return '';
+    if(confirmingPayment) return ''; // paying is accepting: no second "Accept & Pay" while the payment is on its way
     if(data.estimateAccepted){
       return `
         <section>
@@ -959,7 +963,9 @@
         confirmingPayment = false;
         setBanner('✓ Payment received — thank you!', 'ok');
       }
-      render(data);
+      // Still confirming a payment: nothing new to show, and drawing the page
+      // again would wipe what the client is typing or looking at.
+      if(!(loaded && confirmingPayment)) render(data);
       loaded = true;
       if(isShopOwner() && !document.getElementById('ownerNote')){
         const n = document.createElement('div'); n.id = 'ownerNote';
@@ -976,6 +982,7 @@
         }
       }
     }catch(e){
+      if(loaded && confirmingPayment && ++confirmTries <= 10){ setTimeout(load, 3000); return; }
       showError("Couldn't load your job — check your connection and try again.");
     }
   }

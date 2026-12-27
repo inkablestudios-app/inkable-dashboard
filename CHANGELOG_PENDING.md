@@ -511,3 +511,24 @@
 - The saved list (Settings → Shop → Saved hardware & extras) takes "Item name | other shop | cost". The cost can be left off until it's known. No costs were filled in.
 - The agent uses a saved cost with the same rule. With no cost saved it asks the owner instead of pricing.
 - The client page, PDFs and emails show only the description and the price. The app can't tell if a shop's name is typed into the description, so the pricer reminds you.
+
+## Bug pass, section by section (Dec 27)
+No price, tax or business rule changed.
+- **Money.** Job page: the price box lists the rush fee and trip charge, so the rows add up to the total. Job costs and profit refresh right after an expense is added or deleted.
+  Reports no longer count cancelled jobs as active or rush. Settings refuses a material cost below $0.
+- **Client page.** The pay buttons are gone while a payment is being confirmed. The wait no longer wipes a message being typed or breaks when the connection drops.
+  A double tap on Approve / Request changes sends one answer.
+- **PDFs.** The estimate downloaded from the pricer lists the payment schedule, like the one from the job page. Long descriptions wrap instead of running off the paper. The totals never run into
+  the footer. An item switched from material to flat price no longer keeps its old board in the description.
+- **Link email.** It only invites the client to pay the deposit when one is really due.
+- **Job page.** Notes and call notes being typed survive a background sync. Cancelling or reopening a job keeps them right too.
+- **Status.** Sharing a cancelled job's link no longer reopens it. "Awaiting" isn't set when clearing the client's old answer failed on the server.
+- **Reminders.** A paid or accepted job still at "Send Estimate" says so, instead of "no answer on the quote".
+- **Work order.** Shows double-sided, customer's material, and NOT APPROVED YET. Long titles and addresses wrap.
+- **Google.** A proof that couldn't be shared with "anyone with the link" isn't saved: the app says so. An install event deleted in Google is created again. An expired login asks to connect again.
+- **Projects.** Refresh really gets the newest from the server.
+- **Restore from backup.** Goes clients, jobs, then job details, so nothing is refused for coming too early.
+- **Login.** A server error no longer shows "Create Password".
+- **Odd characters** (&, <, quotes) in names, notes and addresses show as typed everywhere.
+- **Tablet held sideways / small windows (821 to 1120px).** Projects, Sales and the pricer's Total fit the screen. Tags wrap instead of covering the date.
+- Tests: `tests/pass/new-o.mjs`.

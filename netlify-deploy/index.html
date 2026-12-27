@@ -95,7 +95,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--black);color:var(--text);
 .job-row:hover{border-color:var(--muted2)}
 .job-client{font-size:13px;font-weight:700;color:var(--text)}
 .job-number{font-size:11px;font-family:'DM Mono',monospace;color:var(--muted)}
-.job-tags{display:flex;gap:4px;margin-top:3px}
+.job-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
 .tag{font-size:9px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 6px;border-radius:3px}
 .tag-rush{background:#7f1d1d;color:#fca5a5}
 .tag-hold{background:#1c1917;color:#a8a29e}
@@ -135,8 +135,8 @@ body{font-family:'DM Sans',sans-serif;background:var(--black);color:var(--text);
 .line-items{display:flex;flex-direction:column;gap:14px;margin-bottom:12px}
 .line-item{background:#242424;border:1px solid #333;border-radius:8px;padding:11px 13px;position:relative;box-shadow:0 1px 3px rgba(0,0,0,.3)}
 .line-item-header{display:flex;align-items:center;gap:8px;margin-bottom:9px}
-.line-num{font-size:9px;font-weight:800;font-family:'DM Mono',monospace;color:var(--blue);background:#00AEEF15;border-radius:4px;padding:2px 6px}
-.line-desc{flex:1;background:var(--dark);border:1px solid var(--border);border-radius:6px;padding:5px 9px;color:var(--text);font-size:12px;font-family:'DM Sans',sans-serif;outline:none}
+.line-num{white-space:nowrap;font-size:9px;font-weight:800;font-family:'DM Mono',monospace;color:var(--blue);background:#00AEEF15;border-radius:4px;padding:2px 6px}
+.line-desc{flex:1;min-width:0;background:var(--dark);border:1px solid var(--border);border-radius:6px;padding:5px 9px;color:var(--text);font-size:12px;font-family:'DM Sans',sans-serif;outline:none}
 .line-desc:focus{border-color:var(--blue)}
 .line-del{background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;padding:0;line-height:1;flex-shrink:0}
 .line-del:hover{color:var(--red)}
@@ -559,6 +559,16 @@ summary.nt-sub{padding:8px 0;cursor:pointer}
    Desktop is untouched. On small screens: compact top bar, the side menu
    becomes a bottom tab bar, list rows become cards, windows slide up from
    the bottom, and the pricer is one column with Total + Save at the bottom. */
+/* Tablet held sideways, or a small window: the computer layout, tightened so
+   the last columns and the pricer's Total fit on the screen. */
+@media (min-width:821px) and (max-width:1120px){
+  .sidenav{width:150px}
+  .page-header,.stats-row,.filter-bar,.job-list,.sales-section{padding-left:16px;padding-right:16px}
+  .job-list-header,.job-row{grid-template-columns:minmax(120px,1fr) 76px 146px 84px 84px 54px 40px 44px;gap:8px;padding-left:12px;padding-right:12px;min-width:690px}
+  .sales-row-header,.sales-row{grid-template-columns:minmax(120px,1fr) 76px 76px 76px 76px 76px 80px 112px;gap:8px;min-width:760px}
+  .pricer-right{padding:18px 16px}
+  .stat-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 @media (max-width:820px){
   body{height:100vh;height:100dvh}
   /* iPhone zooms the page into any box with text under 16px when tapped */
@@ -967,7 +977,7 @@ summary.nt-sub{padding:8px 0;cursor:pointer}
         </div>
         <div class="modal-body">
           <div id="expJobLine" style="font-size:11px;color:var(--muted);margin-bottom:6px">—</div>
-          <div id="expRunningTotal" style="font-size:11px;color:var(--amber);margin-bottom:14px">Current extra expenses on this job: $0.00</div>
+          <div id="expRunningTotal" style="font-size:11px;color:var(--amber);margin-bottom:14px">Expenses on this job so far: $0.00</div>
           <div class="jdc-field" style="margin-bottom:10px">
             <label>Description</label>
             <input type="text" id="expDescription" autocomplete="off" placeholder="e.g. Extra vinyl roll"/>
@@ -1891,7 +1901,7 @@ function showToast(icon,title,message,opts){
   el.style.borderLeftColor=opts.color||'var(--green)';
   el.innerHTML=`
     <div class="toast-icon">${icon}</div>
-    <div class="toast-body"><b>${title}</b>${message}</div>
+    <div class="toast-body"><b>${escapeHtml(title)}</b>${escapeHtml(message)}</div>
     <button class="toast-close" onclick="event.stopPropagation();this.closest('.toast').remove()">✕</button>
   `;
   if(opts.onClick)el.addEventListener('click',opts.onClick);
@@ -2167,8 +2177,8 @@ function renderProjects(){
     const docType=p.docType||'estimate';
 
     return `<div class="job-row" onclick="openJobPage('${p.id}',${currentFilter==='needs'?"{show:'notifs'}":'{}'})">
-      <div class="job-client" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${clientName}">${clientName}${projectNotifDot(p.id)}${jobDescOf(p)?`<div style="font-size:11px;font-weight:400;color:var(--muted);overflow:hidden;text-overflow:ellipsis">${escapeHtml(jobDescOf(p))}</div>`:''}</div>
-      <div class="job-number" style="font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis">${p.estNo||'—'}</div>
+      <div class="job-client" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escapeAttr(clientName)}">${escapeHtml(clientName)}${projectNotifDot(p.id)}${jobDescOf(p)?`<div style="font-size:11px;font-weight:400;color:var(--muted);overflow:hidden;text-overflow:ellipsis">${escapeHtml(jobDescOf(p))}</div>`:''}</div>
+      <div class="job-number" style="font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis">${escapeHtml(p.estNo||'—')}</div>
       <div onclick="event.stopPropagation()">
         <select class="status-badge ${STATUS_CLASS[meta.status]||'s-send'}" onchange="quickStatusChange('${p.id}',this)" style="width:100%">
           ${Object.entries(STATUS_LABELS).map(([k,v])=>`<option value="${k}" ${meta.status===k?'selected':''}>${v}</option>`).join('')}
@@ -2182,14 +2192,14 @@ function renderProjects(){
       <div class="job-date">${p.savedAt||'—'}</div>
       <div class="job-date" style="color:${meta.installDate?'var(--text)':'var(--muted2)'}">${meta.installDate?new Date(meta.installDate+'T00:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'}):'—'}</div>
       <div onclick="event.stopPropagation()">
-        <button class="action-btn proof-btn${meta.proofLink?' has-proof':''}" id="proofbtn-${p.id}" onclick="${meta.proofLink?`openDocViewer('Proof — ${(p.estNo||p.name||'').replace(/'/g,"\\'")}',getDriveEmbedUrl('${meta.proofLink}'),false)`:`triggerRowProofUpload('${p.id}')`}" title="${meta.proofLink?'View proof':'Upload proof'}">📎</button>
+        <button class="action-btn proof-btn${meta.proofLink?' has-proof':''}" id="proofbtn-${p.id}" onclick="${meta.proofLink?`openJobPageProof('${p.id}')`:`triggerRowProofUpload('${p.id}')`}" title="${meta.proofLink?'View proof':'Upload proof'}">📎</button>
       </div>
       <div onclick="event.stopPropagation()" style="position:relative">
         <button class="action-btn" onclick="toggleActionMenu('${p.id}',event)" style="font-weight:700;letter-spacing:.05em">⋯</button>
         <div id="menu-${p.id}" style="display:none;position:absolute;right:0;top:100%;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:4px;z-index:100;min-width:160px;box-shadow:0 4px 16px #00000088">
           <div onclick="viewDoc('${p.id}','estimate')" class="menu-item">📄 View Estimate</div>
           <div onclick="viewDoc('${p.id}','invoice')" class="menu-item">🧾 View Invoice</div>
-          ${meta.proofLink?`<div onclick="openDocViewer('Proof — ${(p.estNo||p.name||'').replace(/'/g,"\\'")}',getDriveEmbedUrl('${meta.proofLink}'),false)" class="menu-item">📎 View Proof</div>`:''}
+          ${meta.proofLink?`<div onclick="openJobPageProof('${p.id}')" class="menu-item">📎 View Proof</div>`:''}
           <div style="height:1px;background:var(--border);margin:4px 0"></div>
           <div onclick="editInPricer('${p.id}')" class="menu-item">✏️ Edit</div>
           <div onclick="copyJobToNewEstimate('${p.id}')" class="menu-item">📄 Copy as New Estimate</div>
@@ -2253,9 +2263,14 @@ function applyStatusChange(id,status,cancelLine){
     // Notes typed on the job page but not saved yet are kept too.
     const box=jobPageVisible()&&jobPageId===id&&document.getElementById('jp-notes-save')?.style.display!=='none'?document.getElementById('jp-notes'):null;
     meta.notes=[(box?box.value:meta.notes||'').trim(),cancelLine].filter(Boolean).join('\n');
+    if(box)box.defaultValue=box.value; // saved now: the redraw shows them with the reason
   }else if(before==='cancelled'&&status!=='cancelled'){
     // Reopened: the reason no longer applies (the workflow whiteboard deletes it).
-    meta.notes=(meta.notes||'').split('\n').filter(l=>!CANCEL_LINE.test(l)).join('\n');
+    const drop=t=>(t||'').split('\n').filter(l=>!CANCEL_LINE.test(l)).join('\n');
+    meta.notes=drop(meta.notes);
+    // ...also in notes being typed, or saving them would bring the reason back.
+    const box=jobPageVisible()&&jobPageId===id&&document.getElementById('jp-notes');
+    if(box&&box.value!==box.defaultValue)box.value=drop(box.value);
   }
   setJobMeta(id,meta);
   // Same as the job window: moving back to "Awaiting Proof Approval" must
@@ -2347,8 +2362,8 @@ function renderSales(){
 
     return `<div class="sales-row" style="${excluded?'opacity:0.5':''}">
       <div>
-        <div style="font-weight:700;font-size:13px;color:var(--text)">${clientName}${excluded?' <span style="background:var(--muted2);color:var(--dark);font-size:9px;font-weight:700;padding:1px 6px;border-radius:3px;letter-spacing:0.03em;vertical-align:middle">EXCLUDED</span>':''}</div>
-        <div style="font-size:11px;font-family:'DM Mono',monospace;color:var(--muted)">${p.estNo||'—'}</div>
+        <div style="font-weight:700;font-size:13px;color:var(--text)">${escapeHtml(clientName)}${excluded?' <span style="background:var(--muted2);color:var(--dark);font-size:9px;font-weight:700;padding:1px 6px;border-radius:3px;letter-spacing:0.03em;vertical-align:middle">EXCLUDED</span>':''}</div>
+        <div style="font-size:11px;font-family:'DM Mono',monospace;color:var(--muted)">${escapeHtml(p.estNo||'—')}</div>
         <div style="font-size:11px;color:var(--muted);margin-top:2px">${escapeHtml(jobDescOf(p)||jobItemsSummary(p))}</div>
       </div>
       <div class="amount">${fmt(total)}</div>
@@ -2685,7 +2700,7 @@ function openExpenseModal(projectId,editId){
   // an expense would misleadingly show it counted twice while you work on it.
   const total=getTotalExpenses(projectId)-(existing?existing.amount:0);
   const totalEl=document.getElementById('expRunningTotal');
-  totalEl.textContent=(existing?'Other extra expenses on this job: $':'Current extra expenses on this job: $')+total.toFixed(2);
+  totalEl.textContent=(existing?'Other expenses on this job: ':'Expenses on this job so far: ')+fmt(total);
 
   document.getElementById('expenseModal').classList.add('open');
 }
@@ -2723,6 +2738,7 @@ function closeExpenseListModal(){
 // Expenses popup both show the same data, so both need refreshing
 // regardless of which one triggered the change.
 function refreshExpenseViews(jobId){
+  if(jobPageVisible())renderJobPage(); // its costs and profit
   renderExpensesList(jobId,'modal-expenses-list');
   renderExpensesList(jobId,'expense-list-modal-body');
 }
@@ -2743,6 +2759,7 @@ function submitExpense(){
   closeExpenseModal();
   renderSales();
   renderReports();
+  if(jobPageVisible())renderJobPage();
 }
 
 // ── Upcoming Installs — jobs with an install date, grouped by when, plus
@@ -2851,9 +2868,9 @@ function renderClients(){
     }
     return `<div class="client-card" onclick="openClientDetail('${cl.id}')">
       <div>
-        <div class="client-name">${cl.name}</div>
-        <div class="client-detail">${[cl.addr,cl.city?(cl.city+(cl.state?', '+cl.state:'')+(cl.zip?' '+cl.zip:'')):'',cl.phone,cl.email].filter(Boolean).join(' · ')}</div>
-        ${cl.notes?`<div class="client-notes">${cl.notes}</div>`:''}
+        <div class="client-name">${escapeHtml(cl.name)}</div>
+        <div class="client-detail">${[cl.addr,cl.city?(cl.city+(cl.state?', '+cl.state:'')+(cl.zip?' '+cl.zip:'')):'',cl.phone,cl.email].filter(Boolean).map(escapeHtml).join(' · ')}</div>
+        ${cl.notes?`<div class="client-notes">${escapeHtml(cl.notes)}</div>`:''}
         <div style="font-size:10.5px;color:${contactColor};margin-top:4px">${contactLabel}</div>
       </div>
       <div style="display:flex;align-items:center;gap:10px" onclick="event.stopPropagation()">
@@ -3216,7 +3233,8 @@ function drawJobPage(){
   const el=document.getElementById('job-page');
   const p=getProjects().find(x=>x.id===jobPageId);
   if(!el)return;
-  if(!p){ if(looseTitle(jobPageId))drawLoosePage(el);else closeJobPage(); return; }
+  if(!p){ el.dataset.job=''; if(looseTitle(jobPageId))drawLoosePage(el);else closeJobPage(); return; }
+  el.dataset.job=p.id;
   const id=p.id, pid=escapeHtml(id), f=p.state?.form||{}, meta=getJobMeta(id);
   const cl=getClients().find(c=>c.id===p.clientId);
   const clientName=cl?cl.name:(f.billingName||'—');
@@ -3246,7 +3264,7 @@ function drawJobPage(){
       const each=jpSqft(l.w,l.wFt,l.h,l.hFt), size=jpDim(l.w,l.wFt)+' × '+jpDim(l.h,l.hFt);
       const printed=l.printed!==undefined?l.printed:(l.vinyl!=='Oracal 651 Intermediate Cal'&&l.vinyl!=='Fellers Black Label Banner');
       const sides=l.doubleSided?2:1, two=sides===2?' (both sides)':'';
-      if(!/^none\b/i.test(l.vinyl||''))rows.push([(printed?'Print media':'Vinyl (cut, not printed)')+': '+(l.vinyl||'—')+two,size,String(qty),num(each*qty*sides)]); // a plain board has no media
+      if(!/^none\b/i.test(l.vinyl||''))rows.push([(printed?'Print media':'Vinyl (cut, not printed)')+': '+(l.vinyl||'—')+two+(l.custMat?" — customer's material":''),size,String(qty),num(each*qty*sides)]); // a plain board has no media
       if(l.lam&&l.lam!=='No Laminate')rows.push(['Laminate: '+l.lam+two,size,String(qty),num(each*qty*sides)]);
       if(l.sub&&l.sub!=='None'){
         const same=l.subSameSize!==false;
@@ -3277,6 +3295,8 @@ function drawJobPage(){
     s.totalInstall>0.005?sumRow('Install',fmt(s.totalInstall)):'',
     s.setupTotal>0.005?sumRow('Setup',fmt(s.setupTotal)):'',
     s.hardwareTotal>0.005?sumRow('Hardware',fmt(s.hardwareTotal)):'',
+    s.rushTotal>0.005?sumRow('Rush fee'+(s.rushPct?` (${s.rushPct}%)`:''),fmt(s.rushTotal)):'',
+    s.tripTotal>0.005?sumRow('Trip charge',fmt(s.tripTotal)):'',
     s.minChargeAdj>0.005?sumRow('Minimum charge',fmt(s.minChargeAdj)):'',
     s.disc>0.005?sumRow('Discount','−'+fmt(s.disc)):'',
     s.taxExempt?sumRow('Tax','exempt'):sumRow('Tax',fmt(s.tax||0)),
@@ -3366,7 +3386,7 @@ function drawJobPage(){
             <div style="font-size:11px;color:var(--muted);margin-bottom:6px">Estimate visual <span style="color:var(--muted2)">(shown with the estimate — one file; use a PDF for several images)</span></div>
             <input type="file" id="visualFileInput" style="display:none" onchange="handleEstimateVisualSelected('${pid}',this)"/>
             <div class="cp-actions" style="margin-top:0">
-              ${meta.estimateVisualLink?`<span style="color:var(--green);align-self:center">✓ Uploaded</span><button class="pay-record-btn" onclick="openDocViewer('Estimate visual — ${escapeHtml(p.estNo||'')}',getDriveEmbedUrl('${escapeHtml(meta.estimateVisualLink)}'),false)">👁 View</button>`:''}
+              ${meta.estimateVisualLink?`<span style="color:var(--green);align-self:center">✓ Uploaded</span><button class="pay-record-btn" onclick="openJobVisual('${pid}')">👁 View</button>`:''}
               <button class="pay-record-btn" onclick="pickDriveFile('visualFileInput')">⬆ ${meta.estimateVisualLink?'Replace':'Upload'}</button>
             </div>
             <div id="visualUploadStatus" style="font-size:10.5px;margin-top:6px"></div>
@@ -3464,7 +3484,8 @@ function setDepositWaived(id,on){
   showToast(on?'▶️':'↩️',on?'Started without a deposit':'The deposit is needed again',(on?'No payment was recorded; the full balance is still due before install or pickup.':'')+now,{duration:7000});
 }
 function jpSaveNotes(id){
-  const meta=getJobMeta(id), notes=document.getElementById('jp-notes').value.trim();
+  const box=document.getElementById('jp-notes'), meta=getJobMeta(id), notes=box.value.trim();
+  box.defaultValue=box.value; // saved: nothing half-typed to keep
   if(notes!==(meta.notes||''))setJobMeta(id,{...meta,notes});
   renderJobPage();
 }
@@ -3473,6 +3494,7 @@ function jpAddLog(id){
   const note=document.getElementById('jp-log-note').value.trim();
   if(!note){ alert('Add a quick note about what was discussed.'); return; }
   addClientLogEntry(p.clientId,document.getElementById('jp-log-type').value,note,id);
+  document.getElementById('jp-log-note').value='';
   renderClients(); renderJobPage();
 }
 function jpRemoveLog(id,entryId){
@@ -3489,6 +3511,10 @@ function fmtStoredDate(v){
 function openJobPageProof(id){
   const p=getProjects().find(x=>x.id===id), link=getJobMeta(id).proofLink;
   if(link)openDocViewer('Proof — '+(p?.estNo||''),getDriveEmbedUrl(link),false);
+}
+function openJobVisual(id){
+  const p=getProjects().find(x=>x.id===id), link=getJobMeta(id).estimateVisualLink;
+  if(link)openDocViewer('Estimate visual — '+(p?.estNo||''),getDriveEmbedUrl(link),false);
 }
 // (The old pop-up client window, kept for reference by its helpers.)
 function openClientDetailModal(clientId){
@@ -3648,7 +3674,7 @@ function renderExpensesList(jobId,targetId){
     const fromPricer=entry.source==='pricer';
     return `<div style="padding:6px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:8px">
     <div style="flex:1">
-      <div style="font-size:11.5px;color:var(--text)">${entry.description}${isCredit?' <span style="color:var(--green);font-size:9.5px">(credit)</span>':''}${fromPricer?' <span style="color:var(--muted2);font-size:9.5px">(from pricer)</span>':''}</div>
+      <div style="font-size:11.5px;color:var(--text)">${escapeHtml(entry.description)}${isCredit?' <span style="color:var(--green);font-size:9.5px">(credit)</span>':''}${fromPricer?' <span style="color:var(--muted2);font-size:9.5px">(from pricer)</span>':''}</div>
       <div style="font-size:10px;color:var(--muted)">${entry.date}</div>
     </div>
     <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
@@ -3689,9 +3715,9 @@ function renderClientLogList(clientId){
     return `<div style="padding:10px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:10px">
       <div style="flex:1">
         <div style="font-size:11px;color:var(--muted);margin-bottom:2px">
-          ${LOG_TYPE_LABELS[entry.type]||entry.type} · ${entry.date}${job?' · <span style="color:var(--blue)">'+(job.estNo||job.name)+'</span>':''}
+          ${LOG_TYPE_LABELS[entry.type]||entry.type} · ${entry.date}${job?' · <span style="color:var(--blue)">'+escapeHtml(job.estNo||job.name)+'</span>':''}
         </div>
-        <div style="font-size:12.5px;color:var(--text)">${entry.note}</div>
+        <div style="font-size:12.5px;color:var(--text)">${escapeHtml(entry.note)}</div>
       </div>
       <button onclick="removeClientLogEntry('${entry.id}')" title="Delete entry" style="background:none;border:none;color:var(--muted2);cursor:pointer;font-size:12px;padding:2px;flex-shrink:0">🗑</button>
     </div>`;
@@ -3835,10 +3861,10 @@ function renderReports(){
   // and don't need to be; "how many jobs are In Production right now" only
   // has one honest answer.
   const done=meta.filter(p=>p.meta.status==='done');
-  const active=meta.filter(p=>p.meta.status!=='done').length;
+  const open=meta.filter(p=>!['done','cancelled'].includes(p.meta.status)), active=open.length;
   const needAction=meta.filter(p=>['send','proof','revision'].includes(p.meta.status)).length;
   const inProd=meta.filter(p=>p.meta.status==='prod').length;
-  const rush=meta.filter(p=>p.meta.tags?.includes('rush')).length;
+  const rush=open.filter(p=>p.meta.tags?.includes('rush')).length;
   // Every job is saved as an estimate; an invoice exists once one has been
   // generated for it (nothing ever set docType to 'invoice', so this
   // always showed 0 invoices before).
@@ -4497,13 +4523,14 @@ function generateWorkOrderPDF(id){
     doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(90);
     doc.text('Status: '+(STATUS_LABELS[meta.status]||meta.status||''),W-M,y+19,{align:'right'});
     y+=34; line(M,y,W-M,y); y+=16;
-    doc.setTextColor(0);doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text(f.jobDesc||f.jobName||p.name||'Job',M,y); y+=16;
+    doc.setTextColor(0);doc.setFont('helvetica','bold');doc.setFontSize(12);
+    doc.splitTextToSize(f.jobDesc||f.jobName||p.name||'Job',W-2*M).forEach(t=>{ doc.text(t,M,y); y+=15; }); y+=1;
     doc.setFont('helvetica','normal');doc.setFontSize(10);
     const who=cl?cl.name:(f.billingName||'');
     const addr=cl?[cl.addr,[[cl.city,cl.state].filter(Boolean).join(', '),cl.zip].filter(Boolean).join(' ')].filter(Boolean).join(', '):'';
     [['Client',who],['Phone',cl?.phone||''],['Email',cl?.email||''],['Install address',addr],
      ['Install',meta.installDate?new Date(meta.installDate+'T00:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'})+(meta.installTime?' at '+fmtInstallTime(meta.installTime):''):'Not scheduled']
-    ].forEach(([k,v])=>{ if(!v)return; doc.setFont('helvetica','bold');doc.text(k+':',M,y); doc.setFont('helvetica','normal'); doc.text(doc.splitTextToSize(String(v),W-2*M-100),M+100,y); y+=14; });
+    ].forEach(([k,v])=>{ if(!v)return; doc.setFont('helvetica','bold');doc.text(k+':',M,y); doc.setFont('helvetica','normal'); const vl=doc.splitTextToSize(String(v),W-2*M-100); vl.forEach((t,i)=>doc.text(t,M+100,y+i*12)); y+=14+(vl.length-1)*12; });
     y+=6; line(M,y,W-M,y); y+=18;
     doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('Items',M,y); y+=14;
     // Sizes are saved at full precision (e.g. 20.833333333333332 ft): show at most 3 decimals.
@@ -4514,8 +4541,8 @@ function generateWorkOrderPDF(id){
       if(l.pricingMode==='flat'){ specs.push('Qty '+lineQty(l.qty)+' (vendor / flat item)'); }
       else{
         specs.push('Size: '+dim(l.w,l.wFt)+' W × '+dim(l.h,l.hFt)+' H   ·   Qty '+lineQty(l.qty)+'   ·   '+c.sqft.toFixed(2)+' sqft total');
-        if(!/^none\b/i.test(l.vinyl||''))specs.push('Media: '+(l.vinyl||'—')+(l.printed===false?' (not printed)':' (printed)')); // a plain board has no media
-        if(l.lam&&l.lam!=='No Laminate')specs.push('Laminate: '+l.lam);
+        if(!/^none\b/i.test(l.vinyl||''))specs.push('Media: '+(l.vinyl||'—')+(l.printed===false?' (not printed':' (printed')+(l.doubleSided?', both sides)':')')+(l.custMat?" — CUSTOMER'S MATERIAL":'')); // a plain board has no media
+        if(l.lam&&l.lam!=='No Laminate')specs.push('Laminate: '+l.lam+(l.doubleSided?' (both sides)':''));
         if(l.sub&&l.sub!=='None')specs.push('Substrate: '+l.sub+(l.subThickness?' — '+l.subThickness:'')+(l.subSameSize===false?' ('+dim(l.subW,l.subWFt)+' × '+dim(l.subH,l.subHFt)+')':''));
       }
       const tasks=[l.designChk?'Design':'',l.installChk?'Install':''].filter(Boolean);
@@ -4535,7 +4562,8 @@ function generateWorkOrderPDF(id){
     if(notes){ ensure(40); y+=4; line(M,y,W-M,y); y+=16; doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('Notes',M,y); y+=14;
       // One line at a time, so long notes continue on the next page instead of running off this one.
       doc.setFont('helvetica','normal');doc.setFontSize(9.5); doc.splitTextToSize(notes,W-2*M).forEach(t=>{ ensure(12); doc.text(t,M,y); y+=12; }); }
-    if(meta.proofLink){ ensure(30); y+=10; doc.setFontSize(9);doc.setTextColor(40,90,200); doc.textWithLink('Open the approved proof (Google Drive)',M,y,{url:meta.proofLink}); doc.setTextColor(0); }
+    if(meta.proofLink){ ensure(30); y+=10; doc.setFontSize(9);doc.setTextColor(40,90,200); const okd=meta.status==='approved'||getNotifData().proofs[id]?.response==='approved';
+      doc.textWithLink('Open the '+(okd?'approved proof':['prod','done'].includes(meta.status)?'proof':'proof — NOT APPROVED YET')+' (Google Drive)',M,y,{url:meta.proofLink}); doc.setTextColor(0); }
     doc.setFontSize(8);doc.setTextColor(140);
     doc.text('Printed '+new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})+' · Inkable Studios',M,H-24);
     viewBlob(doc.output('blob'),'Work Order — '+(p.estNo||''));
@@ -4553,8 +4581,10 @@ function viewDoc(id,type){
   generateSavedPDF(id,type);
 }
 
+// ↻ Refresh: get the latest from the server (it used to only redraw this device's copy).
 function refreshAll(){
   renderProjects();
+  return pullFromServerOnLoad();
 }
 
 // ── Login gate — protects the app shell using the real /api/auth
@@ -4597,7 +4627,11 @@ async function showAuthGate(){
   try{
     const res=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'status'})});
     const data=await res.json();
-    if(!data.configured){
+    // A server problem isn't "no password yet": it used to ask for a new one.
+    if(!res.ok||typeof data.configured!=='boolean'){
+      authMode='login';
+      showAuthError('The server has a problem right now. Try again in a minute.');
+    }else if(!data.configured){
       authMode='setup';
       document.getElementById('authFirstTimeNotice').style.display='block';
       document.getElementById('authConfirmField').style.display='block';
@@ -5059,8 +5093,10 @@ function computeReminders(){
       if(d>=proofWait)add('proof','proofwait|'+p.id+'|'+meta.statusAt,Number(meta.statusAt),`No answer on the proof for ${nDays(d)}`,`${who}'s proof has waited ${nDays(d)} for an answer`);
     }else if(!held&&['send','art'].includes(meta.status)&&quoteWait>0&&waited>=quoteWait){
       const art=meta.status==='art';
-      add(art?'art':'stale',(art?'artwait|':'quote|')+p.id+'|'+since,since,art?`No artwork for ${nDays(waited)}`:`No answer on the quote for ${nDays(waited)}`,
-        art?`${who} hasn't sent the artwork for ${nDays(waited)}`:`${who}'s quote has waited ${nDays(waited)} for an answer`);
+      // Already accepted or paid: they did answer, so say what is really open.
+      const paidOn=getAmountPaid(p.id)>0.005, yes=!art&&(paidOn||!!getEstimateAcceptance(p.id))?(paidOn?'paid':'accepted')+`, but the job is still at "Send Estimate" after ${nDays(waited)}`:'';
+      add(art?'art':'stale',(art?'artwait|':'quote|')+p.id+'|'+since,since,art?`No artwork for ${nDays(waited)}`:yes?yes[0].toUpperCase()+yes.slice(1):`No answer on the quote for ${nDays(waited)}`,
+        art?`${who} hasn't sent the artwork for ${nDays(waited)}`:yes?`${who}: ${yes}`:`${who}'s quote has waited ${nDays(waited)} for an answer`);
     }
 
     // On hold too long: the app only reminds; cancelling stays the owner's choice.
@@ -5204,7 +5240,7 @@ function announceNotifs(){
   try{ localStorage.setItem(NOTIF_ALERTED_KEY,JSON.stringify([...new Set([...all.map(n=>n.key),...seen])].slice(0,500))); }catch(e){}
   if(!fresh.size)return;
   const list=[...fresh.values()], one=list[0], color=list.some(g=>g[0].rank!=null)?'var(--amber)':'var(--green)';
-  if(list.length===1)showToast(one[0].icon,escapeHtml(notifWho(one[0])),escapeHtml(notifLabel(one)),{color,duration:10000,onClick:()=>openNotif(one[0])});
+  if(list.length===1)showToast(one[0].icon,notifWho(one[0]),notifLabel(one),{color,duration:10000,onClick:()=>openNotif(one[0])});
   else showToast('🔔',list.length+' new notifications','Open the bell to see them.',{color,duration:10000,onClick:()=>{ const dd=document.getElementById('notifDropdown'); if(dd&&dd.style.display!=='block')setTimeout(toggleNotifDropdown,0); }});
 }
 
@@ -5363,7 +5399,19 @@ function jobPageNotifs(id){
 // A redraw must not lose the answer box someone is typing in.
 function keepNotifFocus(draw){
   const a=document.activeElement, key=a?.classList?.contains('nt-input')?a.closest('[data-nkey]').dataset.nkey:null, pos=key?a.selectionStart:0;
+  // Notes and a call note not saved yet, and the box being typed in: put back
+  // after the redraw (a sync in the background used to wipe them), but only
+  // when it's still the same job's page.
+  const page=document.getElementById('job-page'), job=page?.dataset.job, half=job?['jp-notes','jp-log-note'].map(id=>document.getElementById(id)).filter(x=>x&&x.value!==x.defaultValue).map(x=>[x.id,x.value]):[];
+  const logType=document.getElementById('jp-log-type')?.value, at=job&&['jp-notes','jp-log-note'].includes(a?.id)?[a.id,a.selectionStart,a.selectionEnd]:null;
   draw();
+  if(job&&page.dataset.job===job){
+    half.forEach(([id,v])=>{ const x=document.getElementById(id); if(!x)return; x.value=v;
+      if(id==='jp-notes')document.getElementById('jp-notes-save').style.display='inline-block';
+      else if(logType)document.getElementById('jp-log-type').value=logType; });
+    const x=at&&document.getElementById(at[0]);
+    if(x&&x!==document.activeElement){ x.focus({preventScroll:true}); try{ x.setSelectionRange(at[1],at[2]); }catch(e){} }
+  }
   if(!key||a.isConnected)return;
   const el=[...document.querySelectorAll('#job-page .nt-input')].find(x=>x.closest('[data-nkey]').dataset.nkey===key);
   if(el){ el.focus(); try{ el.setSelectionRange(pos,pos); }catch(e){} }
@@ -6084,9 +6132,11 @@ function handleRestoreFile(event){
       if(keepBackupAt>(Number(pricing.lastBackupAt)||0)){ pricing.lastBackupAt=keepBackupAt; localStorage.setItem(PRICING_KEY,JSON.stringify(pricing)); }
       // Stamped now, so each job's status from the backup wins over a later one.
       const restoredAt=Date.now();
+      // In this order: a job sent before its client would lose the client, and
+      // a job's details can't be saved before the job itself.
+      await Promise.all(clients.map(c=>cloudPush('/clients','POST',c)));
+      await Promise.all(projects.map(p=>cloudPush('/projects','POST',p)));
       await Promise.all([
-        ...clients.map(c=>cloudPush('/clients','POST',c)),
-        ...projects.map(p=>cloudPush('/projects','POST',p)),
         ...Object.keys(jobMeta).map(pid=>cloudPush('/job-meta','POST',{projectId:pid,...jobMeta[pid],statusAt:restoredAt})),
         Object.keys(pricing).length?cloudPush('/pricing','POST',pricing):Promise.resolve(),
       ]);
@@ -6256,7 +6306,7 @@ async function pickDriveFile(inputId){
   }
   // The Google window used up the click, and browsers only open a file picker
   // from a fresh one.
-  showToast('✅','Google Drive connected',escapeHtml(driveAccountEmail?'as '+driveAccountEmail+'. ':'')+'Tap here to choose the file.',{color:'var(--green)',duration:20000,onClick:e=>{ e.currentTarget.remove(); open(); }});
+  showToast('✅','Google Drive connected',(driveAccountEmail?'as '+driveAccountEmail+'. ':'')+'Tap here to choose the file.',{color:'var(--green)',duration:20000,onClick:e=>{ e.currentTarget.remove(); open(); }});
 }
 // Status line and buttons for whatever is connected right now.
 function refreshDriveStatus(){
@@ -6301,13 +6351,18 @@ function buildCalendarEventBody(date,time,summary,estNo){
   }
   return body;
 }
+function calendarFailed(res){
+  if(res.ok)return;
+  if(res.status===401){ dropDriveAccess(); refreshDriveStatus(); } // the next one reconnects
+  throw Object.assign(new Error('Calendar API returned '+res.status),{status:res.status});
+}
 async function createCalendarEvent(eventBody){
   const res=await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events',{
     method:'POST',
     headers:{Authorization:'Bearer '+driveAccessToken,'Content-Type':'application/json'},
     body:JSON.stringify(eventBody),
   });
-  if(!res.ok)throw new Error('Calendar API returned '+res.status);
+  calendarFailed(res);
   return res.json();
 }
 async function updateCalendarEvent(eventId,eventBody){
@@ -6316,7 +6371,7 @@ async function updateCalendarEvent(eventId,eventBody){
     headers:{Authorization:'Bearer '+driveAccessToken,'Content-Type':'application/json'},
     body:JSON.stringify(eventBody),
   });
-  if(!res.ok)throw new Error('Calendar API returned '+res.status);
+  calendarFailed(res);
   return res.json();
 }
 async function deleteCalendarEvent(eventId){
@@ -6326,7 +6381,7 @@ async function deleteCalendarEvent(eventId){
   });
   // 404/410 just mean it's already gone (deleted directly in Calendar,
   // say) — not a real failure, nothing left to do either way.
-  if(!res.ok&&res.status!==404&&res.status!==410)throw new Error('Calendar API returned '+res.status);
+  if(res.status!==404&&res.status!==410)calendarFailed(res);
 }
 const calendarWaiting=new Set(); // jobs whose install date waits for Google to reconnect
 async function syncInstallToCalendar(jobId,meta){
@@ -6362,14 +6417,18 @@ async function syncInstallToCalendar(jobId,meta){
   const clients=getClients();
   const cl=proj?clients.find(c=>c.id===proj.clientId):null;
   const clientName=cl?cl.name:(proj?.state?.form?.billingName||'');
-  const jobLabel=proj?.name||proj?.estNo||'Job';
+  const jobLabel=[proj?.estNo,proj&&jobDescOf(proj)].filter(Boolean).join(' · ')||'Job'; // proj.name is the client again
   const summary='Install — '+(clientName?clientName+' — ':'')+jobLabel;
   const eventBody=buildCalendarEventBody(meta.installDate,meta.installTime,summary,proj?.estNo);
 
   try{
+    let updated=false;
     if(meta.calendarEventId){
-      await updateCalendarEvent(meta.calendarEventId,eventBody);
-    }else{
+      // "confirmed" brings back an event that was deleted in Google Calendar; one that's gone for good is made again.
+      try{ await updateCalendarEvent(meta.calendarEventId,{...eventBody,status:'confirmed'}); updated=true; }
+      catch(err){ if(err.status!==404&&err.status!==410)throw err; }
+    }
+    if(!updated){
       const newEvent=await createCalendarEvent(eventBody);
       setJobMeta(jobId,{...getJobMeta(jobId),calendarEventId:newEvent.id});
     }
@@ -6392,7 +6451,7 @@ async function findOrCreateDriveFolder(name,parentId){
   const searchRes=await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`,{
     headers:{Authorization:'Bearer '+driveAccessToken},
   });
-  if(searchRes.status===401){ dropDriveAccess(); throw new Error('Google closed the connection. Press upload again to reconnect.'); }
+  driveClosed(searchRes);
   const searchData=await searchRes.json();
   if(searchData.files&&searchData.files.length)return searchData.files[0].id;
 
@@ -6406,6 +6465,12 @@ async function findOrCreateDriveFolder(name,parentId){
   return created.id;
 }
 
+// Google said the access is no longer good: forget it, so the next click reconnects.
+function driveClosed(res){
+  if(res.status!==401)return;
+  dropDriveAccess(); refreshDriveStatus();
+  throw new Error('Google closed the connection. Press upload again to reconnect.');
+}
 // Uploads a proof file for a specific job: creates "Inkable Proofs / Client
 // Name / EST-1000" (creating any of those that don't exist yet), uploads
 // the file into it, makes it link-viewable, and returns {link, fileId}.
@@ -6431,19 +6496,25 @@ async function uploadProofFile(jobId,file){
     headers:{Authorization:'Bearer '+driveAccessToken},
     body:form,
   });
+  driveClosed(uploadRes);
   const uploaded=await uploadRes.json();
   if(!uploaded.id)throw new Error(uploaded.error?.message||'Upload failed.');
 
-  await fetch(`https://www.googleapis.com/drive/v3/files/${uploaded.id}/permissions`,{
+  // Without this the client couldn't open the file, so it isn't put on the job.
+  const shareRes=await fetch(`https://www.googleapis.com/drive/v3/files/${uploaded.id}/permissions`,{
     method:'POST',
     headers:{Authorization:'Bearer '+driveAccessToken,'Content-Type':'application/json'},
     body:JSON.stringify({role:'reader',type:'anyone'}),
   });
+  driveClosed(shareRes);
+  if(!shareRes.ok)throw new Error('The file is in your Google Drive, but Google didn\'t let the app share it, so the client couldn\'t open it. Try again.');
 
   const linkRes=await fetch(`https://www.googleapis.com/drive/v3/files/${uploaded.id}?fields=webViewLink`,{
     headers:{Authorization:'Bearer '+driveAccessToken},
   });
+  driveClosed(linkRes);
   const linkData=await linkRes.json();
+  if(!linkData.webViewLink)throw new Error('The file is in your Google Drive, but Google didn\'t send its link back. Try again.');
   return {link:linkData.webViewLink,fileId:uploaded.id};
 }
 
@@ -6515,13 +6586,12 @@ function renderProofSection(jobId){
   const el=document.getElementById('proof-area-content');
   if(!el)return;
   const meta=getJobMeta(jobId);
-  const estNo=getProjects().find(p=>p.id===jobId)?.estNo||'';
 
   let proofHtml;
   if(meta.proofLink){
     proofHtml=`
       <div style="font-size:12px;color:var(--green);margin-bottom:6px">✓ Proof uploaded</div>
-      <button class="btn btn-ghost" style="font-size:11px;padding:4px 10px" onclick="openDocViewer('Proof — ${estNo}',getDriveEmbedUrl('${meta.proofLink}'),false)">👁 View Proof</button>
+      <button class="btn btn-ghost" style="font-size:11px;padding:4px 10px" onclick="openJobPageProof('${jobId}')">👁 View Proof</button>
       <div style="margin-top:8px">
         <input type="file" id="proofFileInput" style="display:none" onchange="handleProofFileSelected('${jobId}',this)"/>
         <button class="btn btn-ghost" style="font-size:10.5px;padding:4px 10px" onclick="pickDriveFile('proofFileInput')">Replace file</button>
@@ -6537,7 +6607,7 @@ function renderProofSection(jobId){
   if(meta.estimateVisualLink){
     visualHtml=`
       <div style="font-size:11.5px;color:var(--green);margin-bottom:6px">✓ Estimate visual uploaded</div>
-      <button class="btn btn-ghost" style="font-size:11px;padding:4px 10px" onclick="openDocViewer('Estimate visual — ${estNo}',getDriveEmbedUrl('${meta.estimateVisualLink}'),false)">👁 View</button>
+      <button class="btn btn-ghost" style="font-size:11px;padding:4px 10px" onclick="openJobVisual('${jobId}')">👁 View</button>
       <button class="btn btn-ghost" style="font-size:10.5px;padding:4px 10px" onclick="pickDriveFile('visualFileInput')">Replace file</button>`;
   }else{
     visualHtml=`<button class="btn btn-ghost" style="font-size:11px;padding:6px 12px" onclick="pickDriveFile('visualFileInput')">Upload Estimate Visual</button>`;
@@ -6614,10 +6684,10 @@ async function loadClientLinkStatus(jobId){
       const respondedAt=new Date(data.responseAt).getTime()||0;
       const meta=getJobMeta(jobId);
       // Only an answer newer than the job's last status change counts, and a
-      // job already in production or done stays where it is. The server
+      // job already in production, done or cancelled stays where it is. The server
       // already holds this status, so it's only updated on this device.
       if(meta.status!==expectedStatus&&meta.status===statusBeforeCheck&&respondedAt>(Number(meta.statusAt)||0)
-         &&!['prod','done'].includes(meta.status)){
+         &&!['prod','done','cancelled'].includes(meta.status)){
         const m=getMeta(); m[jobId]={...meta,status:expectedStatus,statusAt:respondedAt}; saveMeta(m);
         const statusSelect=document.getElementById('modal-status');
         if(statusSelect&&currentJobId===jobId)statusSelect.value=expectedStatus;
@@ -6689,9 +6759,10 @@ function buildClientLinkEmail(jobId,shareUrl){
   const first=greetingName(cl,p?.state?.form?.billingName);
   const job=(p&&jobDescOf(p))||p?.name||'your project';
   const subject=`Your project with Inkable Studios${p?.estNo?' — '+p.estNo:''}`;
+  const depositDue=!!p&&!depositWaived(jobId)&&getJobDepositPct(p)>0&&getProjectAmount(p)>0&&!(getAmountPaid(jobId)>0.005);
   const what=meta.proofLink
     ?'you can see your proof and pay any balance'
-    :'here are your estimate and project details'+(depositWaived(jobId)?'':'. You can also pay the deposit to get started');
+    :'here are your estimate and project details'+(depositDue?'. You can also pay the deposit to get started':'');
   const body=`Hi ${first},\n\nThanks for choosing Inkable Studios! For ${job}, ${what} at this link:\n\n${shareUrl}\n\nAny questions, just reply to this email.\n\nInkable Studios`;
   return {to:cl?.email||'',subject,body};
 }
@@ -6817,7 +6888,7 @@ async function getOrCreateClientLink(jobId){
 // balance by card).
 function markJobAwaitingApproval(jobId){
   const meta=getJobMeta(jobId);
-  if(['approved','prod','done'].includes(meta.status))return;
+  if(['approved','prod','done','cancelled'].includes(meta.status))return;
   setJobMeta(jobId,{...meta,status:'awaiting'});
   renderProjects();
   renderSales();
@@ -6842,7 +6913,8 @@ async function resetClientResponseAndMarkAwaiting(jobId,newProof){
     if(checkRes.ok){
       const shareData=await checkRes.json();
       if(shareData.exists){
-        await fetch(CLOUD_API_BASE+'/proof-share',{method:'POST',headers,body:JSON.stringify({projectId:jobId,resetResponse:true})});
+        const reset=await fetch(CLOUD_API_BASE+'/proof-share',{method:'POST',headers,body:JSON.stringify({projectId:jobId,resetResponse:true})});
+        if(!reset.ok)throw new Error('Server returned '+reset.status);
         const round=Number(shareData.changesCount)||0;
         if(newProof&&shareData.response==='changes'&&round>(Number(setting('revisionsIncluded'))||0)&&!['approved','prod','done','cancelled'].includes(getJobMeta(jobId).status)&&addRevisionCharge(jobId,'rev_'+round)){
           chargesChanged();
@@ -7147,6 +7219,7 @@ function saveSettings(){
     myCostSetup:'My setup cost',setupRate:'Setup rate',processingFeeRate:'Card processing fee',taxRate:'Sales tax rate',installSqftBasic:'Install speed (basic)',
     installSqftStandard:'Install speed (standard)',installSqftAdvanced:'Install speed (advanced)'};
   const negative=Object.keys(labels).filter(k=>Number(s[k])<0).map(k=>labels[k]);
+  for(const cat of ['vinyl','laminate','substrate'])for(const [name,c] of Object.entries(s[cat]||{}))if(Number(c)<0)negative.push(name);
   if(negative.length){ alert('These can\'t be below 0: '+negative.join(', ')+'.\nNothing was saved.'); return; }
   if(Number(s.markup)<1){ alert('The markup multiplier must be at least 1 (1 = selling materials at your cost).\nNothing was saved.'); return; }
   const extraErr=readExtraSettings(s);
@@ -7314,7 +7387,7 @@ function calcSavedLine(line, fallbackJobType, rates, vinyl, laminate, substrate)
   }
   const desc=(line.desc||'').trim()||'Item';
   const subLabel=(line.pricingMode!=='flat'&&line.sub&&line.sub!=='None')?(line.sub+(line.subThickness?' — '+line.subThickness:'')):'';
-  return {sqft,matTotal,rawMatCost,designCost,designHrsTotal,installCost,installHrsTotal,installCostBasis,desc,subLabel,breakPct,cust:!!line.custMat,sides:line.pricingMode!=='flat'&&line.doubleSided?2:1};
+  return {sqft,matTotal,rawMatCost,designCost,designHrsTotal,installCost,installHrsTotal,installCostBasis,desc,subLabel,breakPct,cust:line.pricingMode!=='flat'&&!!line.custMat,sides:line.pricingMode!=='flat'&&line.doubleSided?2:1};
 }
 
 // What the client owes for the job: the estimate plus its extra revisions.
@@ -8249,8 +8322,8 @@ function setItemPricingMode(lineId,btn){
   // (your cost there is whatever you typed into My Cost). Showing it
   // checked on a flat/vendor item implies it's doing something when it
   // has zero effect on that item's math — hide it entirely in flat mode.
-  const printedToggle=el.querySelector('.li-printed-toggle');
-  if(printedToggle)printedToggle.style.display=isFlat?'none':'flex';
+  // Same for "Customer's material" and "Double-sided".
+  el.querySelectorAll('.li-printed-toggle').forEach(t=>{ t.style.display=isFlat?'none':'flex'; });
   recalc();
 }
 
@@ -9148,8 +9221,8 @@ function printProjectsList(){
     const tags=(meta.tags||[]).map(t=>t==='rush'?'🔥 Rush':t==='hold'?'⏸ Hold':t==='nodeposit'?'No deposit':t).join(', ');
     const installDate=meta.installDate?new Date(meta.installDate+'T00:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'—';
     return `<tr>
-      <td>${clientName}</td>
-      <td class="muted">${p.estNo||'—'}</td>
+      <td>${escapeHtml(clientName)}</td>
+      <td class="muted">${escapeHtml(p.estNo||'—')}</td>
       <td>${statusLabel}</td>
       <td>${installDate}</td>
       <td class="muted">${p.savedAt||'—'}</td>
@@ -9184,8 +9257,8 @@ function printSalesList(){
     const status=getPaymentStatus(p.id,total);
     const statusLabel=status==='paid'?'Paid':status==='partial'?'Partial':committed?'Unpaid':'Estimate';
     return `<tr>
-      <td>${clientName}</td>
-      <td class="muted">${p.estNo||'—'}</td>
+      <td>${escapeHtml(clientName)}</td>
+      <td class="muted">${escapeHtml(p.estNo||'—')}</td>
       <td class="num">${fmt(total)}</td>
       <td class="num">${fmt(paid)}</td>
       <td class="num">${fmt(balance)}</td>
@@ -9337,16 +9410,15 @@ function gatherPricerPDFData(){
   const rates=pricerRates();
   const lineEls=Array.from(document.querySelectorAll('.line-item'));
   const lineData=lineEls.map(el=>{
-    const {sqft,matTotal,designCost,installCost}=calcLine(el);
-    let desc=(el.querySelector('.line-desc')?.value||'').trim()||'Line Item';
-    const subSel=el.querySelector('.li-sub')?.value;
+    const c=calcLine(el), {sqft,matTotal,designCost,installCost}=c;
+    let desc=(el.querySelector('.line-desc')?.value||'').trim()||'Item';
+    const subSel=c.pricingMode==='flat'?'':el.querySelector('.li-sub')?.value; // a flat price has no board, even if one was picked before
     if(subSel&&subSel!=='None'){
       const thick=(el.querySelector('.li-sub-thickness')?.value||'').trim();
       desc+=' + '+subSel+(thick?' ('+thick+')':'');
     }
     const vehicleInfo=(el.querySelector('.li-vehicle-info')?.value||'').trim();
     if(vehicleInfo)desc+=' — '+vehicleInfo;
-    const c=calcLine(el);
     if(c.sides===2&&c.pricingMode!=='flat')desc+=' (double-sided)';
     if(c.cust)desc+=' (customer-supplied material)';
     if(c.breakPct>0)desc+=` (${c.breakPct}% quantity discount)`;
@@ -9389,7 +9461,7 @@ function gatherPricerPDFData(){
 
   return{...m,dtype,dval,taxExempt,minChargeApplied:minChargeOn,processingFeeOn:processingFeeOn&&feeMode!=='cardOnly',taxRate,
     cardFeeOnCard:processingFeeOn&&feeMode==='cardOnly',cardFeePct:rates.processingFeeRate,cardFeeFixed:rates.feeFixed,
-    taxCert:taxExempt?(pricerState.taxCert||''):'',payTerms:pricerState.payTerms||'',
+    taxCert:taxExempt?(pricerState.taxCert||''):'',payTerms:pricerState.payTerms||'',paySchedule:parseSchedule(document.getElementById('paySchedule')?.value)||[],
     validUntil:'',validDays:0,
     jobName,jobDesc,notes,terms,date,estNo,invNo,clientName,clientAddr,clientCityLine,clientPhone,clientEmail};
 }
@@ -9444,7 +9516,7 @@ function gatherPricerPDFDataFromSaved(p){
 
   return{...m,dtype,dval,taxExempt,minChargeApplied:minCharge,processingFeeOn:processingFeeOn&&pd.feeMode!=='cardOnly',taxRate,
     cardFeeOnCard:processingFeeOn&&pd.feeMode==='cardOnly',cardFeePct:rates.processingFeeRate,cardFeeFixed:rates.feeFixed,
-    taxCert:taxExempt?(pd.taxCert||''):'',payTerms:pd.payTerms||'',
+    taxCert:taxExempt?(pd.taxCert||''):'',payTerms:pd.payTerms||'',paySchedule:pd.paySchedule||[],
     validUntil,validDays,
     jobName:f.jobName||'Untitled Job',
     jobDesc:f.jobDesc||'',
@@ -9646,7 +9718,7 @@ function drawEstimateChrome(doc,W,H,M,d){
   doc.setFont('helvetica','bold');
   doc.text((d.clientName||d.jobName).toUpperCase(),M,y);
   doc.setCharSpace(0);doc.setTextColor(0);
-  if(d.jobDesc){ y+=15; doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(70);doc.text(d.jobDesc,M,y);doc.setTextColor(0); }
+  if(d.jobDesc){ y+=15; doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(70); const dl=doc.splitTextToSize(d.jobDesc,W-2*M); doc.text(dl,M,y,{lineHeightFactor:1.25}); y+=(dl.length-1)*12.5; doc.setTextColor(0); }
   const contact=[[d.clientAddr,d.clientCityLine].filter(Boolean).join(', '),d.clientPhone,d.clientEmail].filter(Boolean).join('  ·  ');
   if(contact){ y+=13; doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(90);doc.text(doc.splitTextToSize(contact,W-2*M)[0],M,y);doc.setTextColor(0); }
   y+=8;
@@ -9745,7 +9817,7 @@ function drawInvoiceChrome(doc,W,H,M,d,titleLabel,numLabel,numValue){
   doc.setFont('helvetica','bold');
   doc.text((d.clientName||d.jobName).toUpperCase(),M,y);
   doc.setCharSpace(0);doc.setTextColor(0);
-  if(d.jobDesc){ y+=15; doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(70);doc.text(d.jobDesc,M,y);doc.setTextColor(0); }
+  if(d.jobDesc){ y+=15; doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(70); const dl=doc.splitTextToSize(d.jobDesc,W-2*M); doc.text(dl,M,y,{lineHeightFactor:1.25}); y+=(dl.length-1)*12.5; doc.setTextColor(0); }
   y+=8;
   doc.setDrawColor(0);doc.setLineWidth(2.5);
   doc.line(M,y,M+56,y);
@@ -10066,24 +10138,7 @@ function drawTotalsBlock(doc,W,M,y,d,onNewPage){
   const TOTALS_W=220;
   const TX=W-M-TOTALS_W;
   const H=792;
-  // If the totals block (worst case ~6 rows + bar) won't fit before the page
-  // bottom, start a fresh page so nothing gets cut off.
-  const neededH=10*16+30+30;
-  if(y+neededH>H-60){ doc.addPage(); y=onNewPage?onNewPage(doc):M; }
-
-  function row(lbl,amt,sublbl){
-    doc.setFont('helvetica','normal');doc.setFontSize(9.5);doc.setTextColor(50);
-    doc.text(lbl,TX,y);
-    doc.setTextColor(0);
-    doc.text(fmt(amt),W-M-8,y,{align:'right'});
-    if(sublbl){
-      doc.setFontSize(8);doc.setTextColor(120);
-      doc.text(sublbl,TX,y+11);
-      y+=11;
-    }
-    y+=16;
-  }
-
+  const rows=[], row=(lbl,amt,sublbl)=>rows.push([lbl,amt,sublbl]);
   row('Setup Time',d.setupTotal);
   if(d.designTotal>0) row('Design & Prep',d.designTotal);
   if(d.totalInstall>0) row('Installation',d.totalInstall);
@@ -10098,20 +10153,39 @@ function drawTotalsBlock(doc,W,M,y,d,onNewPage){
   row(d.taxExempt?'Sales Tax (Exempt)':'Sales Tax',d.tax,d.taxExempt?(d.taxCert?'Certificate #'+d.taxCert:null):'('+(d.taxRate??8.25)+'%)');
   if(d.processingFeeOn&&d.processingFee>0) row('Card Processing Fee',d.processingFee);
   if(d.extraTotal>0) row(extraRevisionsLabel(d.extraCount),d.extraTotal,d.taxExempt?null:'(tax included)');
-
-  y+=4;
-  const BAR_H=30;
-  doc.setFillColor(0,0,0);
-  doc.rect(TX,y,TOTALS_W,BAR_H,'F');
-  const afterBar=[];
+  const BAR_H=30, afterBar=[];
   if(d.cardFeeOnCard)afterBar.push(`Paying by card adds a ${d.cardFeePct}%${d.cardFeeFixed>0?' + '+fmt(d.cardFeeFixed):''} card fee.`);
   if(Array.isArray(d.paySchedule)&&d.paySchedule.length>1)afterBar.push('Payments: '+d.paySchedule.map((p,i)=>`${p}% (${fmt(cents((d.estimateTotal??d.total)*p/100))})`).join(' · '));
+  doc.setFont('helvetica','normal');doc.setFontSize(8);
+  const small=afterBar.map(t=>doc.splitTextToSize(t,TOTALS_W));
+
+  // If the block won't fit above the footer, start a fresh page so nothing
+  // gets cut off. A job with every kind of row needs more than the usual room.
+  const height=rows.reduce((h,r)=>h+16+(r[2]?11:0),0)+BAR_H+18+small.reduce((h,l)=>h+l.length*10,0);
+  if(y+220>H-60||y+height>H-84){ doc.addPage(); y=onNewPage?onNewPage(doc):M; }
+
+  rows.forEach(([lbl,amt,sublbl])=>{
+    doc.setFont('helvetica','normal');doc.setFontSize(9.5);doc.setTextColor(50);
+    doc.text(lbl,TX,y);
+    doc.setTextColor(0);
+    doc.text(fmt(amt),W-M-8,y,{align:'right'});
+    if(sublbl){
+      doc.setFontSize(8);doc.setTextColor(120);
+      doc.text(sublbl,TX,y+11);
+      y+=11;
+    }
+    y+=16;
+  });
+
+  y+=4;
+  doc.setFillColor(0,0,0);
+  doc.rect(TX,y,TOTALS_W,BAR_H,'F');
   doc.setFont('helvetica','bold');doc.setFontSize(13);doc.setTextColor(255,255,255);
   doc.text('TOTAL',TX+10,y+BAR_H/2+4);
   doc.text(fmt(d.total),W-M-8,y+BAR_H/2+4,{align:'right'});
   y+=BAR_H+14;
-  afterBar.forEach(t=>{ doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(90); doc.splitTextToSize(t,TOTALS_W).forEach(l=>{ doc.text(l,TX,y); y+=10; }); });
-  if(afterBar.length){ doc.setTextColor(0); y+=4; }
+  small.forEach(ls=>{ doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(90); ls.forEach(l=>{ doc.text(l,TX,y); y+=10; }); });
+  if(small.length){ doc.setTextColor(0); y+=4; }
   return y;
 }
 

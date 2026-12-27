@@ -24,7 +24,10 @@ $('jp-notes').value='Gate code 12\nBring ladder'; U.fire($('jp-notes'),'input');
 pickReason('Price'); $('cancelJobText').value='  $80 <b>cheaper</b>\n elsewhere '; E('confirmCancelJob()'); await sleep(60);
 let row=await notes(b.id); check(row.status==='cancelled'&&/^Gate code 12\nBring ladder\n\[Cancelled, \w{3} \d{1,2}, \d{4}\] Reason: Price — \$80 <b>cheaper<\/b> elsewhere$/.test(row.notes),'status and reason saved, notes kept (typed ones too)',row.notes);
 check($('jp-notes').value===row.notes&&!$('job-page').querySelector('.jp-notes b'),'shown in the notes, as plain text');
+check($('jp-notes-save').style.display==='none','nothing left to save: the reason can\'t be overwritten');
+$('jp-notes').value+='\nCall first'; U.fire($('jp-notes'),'input');
 sel('send'); await sleep(60); row=await notes(b.id); check(row.status==='send'&&row.notes==='Gate code 12\nBring ladder','reopened: only the reason is taken off',row.notes);
+check($('jp-notes').value==='Gate code 12\nBring ladder\nCall first','and off notes still being typed',$('jp-notes').value);
 E("switchTab('projects')"); const rs=[...d.querySelectorAll('#projects-list .job-row')].find(r=>r.textContent.includes(b.estNo)).querySelector('select'); U.pick(rs,'cancelled'); pickReason('We passed'); E('confirmCancelJob()'); await sleep(60);
 check(/Reason: We passed$/.test((await notes(b.id)).notes),'same from the Projects list'); check(![...d.querySelectorAll('#projects-list .job-row')].some(r=>r.textContent.includes(b.estNo)),'and it leaves the list');
 

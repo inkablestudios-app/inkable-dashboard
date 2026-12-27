@@ -333,7 +333,7 @@ function calcSavedLine(line, fallbackJobType, rates, vinyl, laminate, substrate)
   }
   const desc=(line.desc||'').trim()||'Item';
   const subLabel=(line.pricingMode!=='flat'&&line.sub&&line.sub!=='None')?(line.sub+(line.subThickness?' — '+line.subThickness:'')):'';
-  return {sqft,matTotal,rawMatCost,designCost,designHrsTotal,installCost,installHrsTotal,installCostBasis,desc,subLabel,breakPct,cust:!!line.custMat,sides:line.pricingMode!=='flat'&&line.doubleSided?2:1};
+  return {sqft,matTotal,rawMatCost,designCost,designHrsTotal,installCost,installHrsTotal,installCostBasis,desc,subLabel,breakPct,cust:line.pricingMode!=='flat'&&!!line.custMat,sides:line.pricingMode!=='flat'&&line.doubleSided?2:1};
 }
 function getVinyl(){const pd=getPricingData();return pd.vinyl||DEFAULT_VINYL;}
 function getLaminate(){const pd=getPricingData();const l=pd.laminate||DEFAULT_LAMINATE;return 'No Laminate' in l?l:{'No Laminate':0,...l};}
@@ -380,7 +380,7 @@ function gatherPricerPDFDataFromSaved(p){
 
   return{...m,dtype,dval,taxExempt,minChargeApplied:minCharge,processingFeeOn:processingFeeOn&&pd.feeMode!=='cardOnly',taxRate,
     cardFeeOnCard:processingFeeOn&&pd.feeMode==='cardOnly',cardFeePct:rates.processingFeeRate,cardFeeFixed:rates.feeFixed,
-    taxCert:taxExempt?(pd.taxCert||''):'',payTerms:pd.payTerms||'',
+    taxCert:taxExempt?(pd.taxCert||''):'',payTerms:pd.payTerms||'',paySchedule:pd.paySchedule||[],
     validUntil,validDays,
     jobName:f.jobName||'Untitled Job',
     jobDesc:f.jobDesc||'',
