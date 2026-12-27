@@ -501,3 +501,13 @@
 - Fix: a client link stopped with "Couldn't load your job" when the job was in production, done or cancelled and the client had never answered the proof on the
   page, so they couldn't pay there.
 - Needs migration 019 (`job_meta.charges`, `job_meta.pay_mails`).
+
+## Rush % on one job, and items made by other shops (Dec 27)
+- **Rush %.** Ticking Rush shows a box that starts at the Settings % (25%). Changing it counts for that job only (`pricerData.rushPct`); other jobs, older estimates and
+  Settings stay as they are. "Use today's rates" keeps a % you typed. A copied estimate starts at the Settings % again. Agent estimates start at the Settings %.
+- **Items made by other shops.** In the pricer: Flat / Unit Price → "Other Shop's Cost". Type what they charge, shipping included, for the whole line or for each one.
+  The price is that cost + 30%, and at least $30 per item line. Design time is separate and quantity breaks don't apply. Both numbers are in Settings → Shop.
+- Each job keeps the % and minimum it was quoted with, like the other rates.
+- The saved list (Settings → Shop → Saved hardware & extras) takes "Item name | other shop | cost". The cost can be left off until it's known. No costs were filled in.
+- The agent uses a saved cost with the same rule. With no cost saved it asks the owner instead of pricing.
+- The client page, PDFs and emails show only the description and the price. The app can't tell if a shop's name is typed into the description, so the pricer reminds you.

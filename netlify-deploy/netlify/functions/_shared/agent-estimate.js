@@ -90,6 +90,9 @@ function build(job, prefs, now) {
     if (saved) {
       const v = str(it.name, 200), h = (P.setting("hardwareList") || []).find(x => x.name.toLowerCase() === v.toLowerCase());
       if (!h) return need("owner", at + "name", `"${v}" has no saved price in the app (Settings → Shop → Saved hardware & extras).`);
+      // Made by another shop: priced from Nick's saved cost with his % and minimum.
+      if (h.vendor && !(h.cost > 0)) return need("owner", at + "name", `"${h.name}" has no cost saved yet in the app (Settings → Shop → Saved hardware & extras).`);
+      if (h.vendor) return lines.push(line({ desc: str(it.description, 200) || h.name, pricingMode: "flat", flatSubMode: "vendor", vendorCost: String(h.cost), vendorEach: true, qty: String(qty), printed: false, ...design(it, at, nice) }, rates));
       return lines.push(line({ desc: str(it.description, 200) || h.name, pricingMode: "flat", flatSubMode: "unit", unitPrice: String(h.price), unitCost: String(h.cost || 0), qty: String(qty), printed: false, ...design(it, at, nice) }, rates));
     }
     const desc = str(it.description, 200);

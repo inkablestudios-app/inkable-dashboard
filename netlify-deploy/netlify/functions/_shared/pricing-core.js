@@ -96,14 +96,16 @@ const EXTRA_SETTINGS=[
   {key:'lamLaborRate',def:0.15,kind:'num',tab:'shop',group:'Production labor (added to each item)',label:'Laminating labor',help:'$/sqft added to laminated items, on top of the laminate itself. 0 = off.',pre:'$'},
   {key:'custPrintRate',def:2.5,kind:'num',tab:'shop',group:"Customer's own material",label:'Print only',help:'$/sqft for an item marked "Customer\'s material" that you print. Replaces the material price, but never charges more than the item would cost with your own material.',pre:'$'},
   {key:'custCutRate',def:1.5,kind:'num',tab:'shop',group:"Customer's own material",label:'Cut only',help:'$/sqft for an item marked "Customer\'s material" that you only cut.',pre:'$'},
-  {key:'rushPct',def:0,kind:'num',tab:'shop',group:'Rush, trips & quantity breaks',label:'Rush fee',help:'Added when "Rush" is ticked in the pricer (on items, design, install and setup). 0 = off.',post:'%'},
+  {key:'rushPct',def:0,kind:'num',tab:'shop',group:'Rush, trips & quantity breaks',label:'Rush fee',help:'Added when "Rush" is ticked in the pricer (on items, design, install and setup). You can change it on each job. 0 = off.',post:'%'},
   {key:'tripBase',def:0,kind:'num',tab:'shop',group:'Rush, trips & quantity breaks',label:'Trip charge — base',help:'Charged when "Trip charge" is ticked in the pricer.',pre:'$'},
   {key:'tripPerMile',def:0,kind:'num',tab:'shop',group:'Rush, trips & quantity breaks',label:'Trip charge — per mile',pre:'$'},
   {key:'tripFreeMiles',def:0,kind:'num',tab:'shop',group:'Rush, trips & quantity breaks',label:'Free miles',help:'Miles included before the per-mile charge starts.',post:'mi'},
   {key:'qtyBreaks',def:[],kind:'breaks',tab:'shop',group:'Rush, trips & quantity breaks',label:'Quantity breaks',help:'Discount on an item by its quantity: "10=5, 50=10" means 10+ pieces 5% off, 50+ pieces 10% off. Blank = off.'},
   {key:'installMinMins',def:15,kind:'int',tab:'shop',group:'Install time suggestion',label:'Minimum per item',help:'The pricer never suggests less than this for an item with installation.',post:'min'},
   {key:'installPerPieceMins',def:0,kind:'int',tab:'shop',group:'Install time suggestion',label:'Extra time per piece',help:'Added for each piece (qty), e.g. 5 min per decal for handling and lining up. 0 = off.',post:'min'},
-  {key:'hardwareList',def:[],kind:'hwlist',tab:'shop',group:'Saved hardware & extras',label:'Your list',help:'One per line: name | price | your cost. E.g. "H-stake | 3.50 | 1.20". Add them to a job with "＋ Add hardware" in the pricer.'},
+  {key:'vendorPct',def:30,kind:'num',tab:'shop',group:'Items made by other shops',label:'You add',help:'Added to what the other shop charges you, shipping included. Used on items priced with "Other shop\'s cost" in the pricer. The client only sees the final price.',post:'%'},
+  {key:'vendorMin',def:30,kind:'num',tab:'shop',group:'Items made by other shops',label:'But at least',help:'The least you add per item line. Design time is charged separately.',pre:'$'},
+  {key:'hardwareList',def:[],kind:'hwlist',tab:'shop',group:'Saved hardware & extras',label:'Your list',help:'One per line: name | price | your cost. E.g. "H-stake | 3.50 | 1.20". For something another shop makes, write "other shop" instead of a price, then what they charge you for one, shipping included: "Item name | other shop | cost". The app works out the price. Leave the cost off until you know it. The client sees the item name, so keep the shop\'s name out of it. Add them to a job with "＋ Add saved item" in the pricer.'},
   {key:'feeFixed',def:0,kind:'num',tab:'shop',group:'Card fee',label:'Card fee — fixed part',help:'Added to the % above (Stripe charges 2.9% + $0.30). 0 = off.',pre:'$'},
   {key:'feeMode',def:'always',kind:'select',tab:'shop',group:'Card fee',label:'When the card fee is charged',options:[['always','In the estimate total, when the job\'s box is ticked'],['cardOnly','Only when the client pays by card (added at checkout)']]},
   // Business tab
@@ -169,6 +171,7 @@ function getRates(src){
     custPrintRate:pd.custPrintRate??2.5, custCutRate:pd.custCutRate??1.5,
     rushPct:pd.rushPct??0, tripBase:pd.tripBase??0, tripPerMile:pd.tripPerMile??0, tripFreeMiles:pd.tripFreeMiles??0,
     qtyBreaks:Array.isArray(pd.qtyBreaks)?pd.qtyBreaks:[], feeFixed:pd.feeFixed??0,
+    vendorPct:pd.vendorPct??30, vendorMin:pd.vendorMin??30,
   };
 }
 function setting(key){ const pd=getPricingData(), e=EXTRA_SETTINGS.find(x=>x.key===key); return pd[key]!=null?pd[key]:(e?e.def:undefined); }
@@ -192,11 +195,13 @@ function rateSnapshot(r){
     installSqftBasic:r.installLevels.basic.sqftPerHr,installSqftStandard:r.installLevels.standard.sqftPerHr,installSqftAdvanced:r.installLevels.advanced.sqftPerHr,
     processingFeeRate:r.processingFeeRate,myCostDesign:r.myCostDesign,myCostInstall:r.myCostInstall,myCostSetup:r.myCostSetup,
     printLaborRate:r.printLaborRate,cutLaborRate:r.cutLaborRate,lamLaborRate:r.lamLaborRate,custPrintRate:r.custPrintRate,custCutRate:r.custCutRate,
-    rushPct:r.rushPct,tripBase:r.tripBase,tripPerMile:r.tripPerMile,tripFreeMiles:r.tripFreeMiles,qtyBreaks:r.qtyBreaks,feeFixed:r.feeFixed};
+    rushPct:r.rushPct,tripBase:r.tripBase,tripPerMile:r.tripPerMile,tripFreeMiles:r.tripFreeMiles,qtyBreaks:r.qtyBreaks,feeFixed:r.feeFixed,
+    vendorPct:r.vendorPct,vendorMin:r.vendorMin};
 }
 function jobRates(pd){ return pd&&pd.rates?getRates({...getPricingData(),...RATES_ADDED_OFF,...pd.rates}):getRates(); }
 function matMarkupOf(cat,name){ const v=getPricingData().matMarkup?.[cat]?.[name]; return v!=null&&v!==''?Number(v):undefined; }
 function matWasteOf(cat,name){ const v=getPricingData().matWaste?.[cat]?.[name]; return v!=null&&v!==''?Number(v):undefined; }
+function vendorPrice(cost,rates){ return cost>0?cost+Math.max(cost*nonNeg(rates.vendorPct)/100,nonNeg(rates.vendorMin)):0; }
 function qtyBreakPct(qty,breaks){ let pct=0; (breaks||[]).forEach(b=>{ if(qty>=b.min)pct=b.pct; }); return pct; }
 function itemMaterialPrice(o,rates){
   const sides=o.sides===2?2:1; // double-sided: everything on the face twice, the board once
@@ -262,6 +267,9 @@ function calcSavedLine(line, fallbackJobType, rates, vinyl, laminate, substrate)
       breakPct=qtyBreakPct(qty,rates.qtyBreaks);
       matTotal=unitPrice*qty*(1-breakPct/100);
       rawMatCost=unitCost*qty;
+    }else if(line.flatSubMode==='vendor'){
+      rawMatCost=nonNeg(line.vendorCost)*(line.vendorEach?qty:1);
+      matTotal=vendorPrice(rawMatCost,rates);
     }else{
       matTotal=nonNeg(line.totalPrice);
       rawMatCost=nonNeg(line.totalCost);
@@ -360,7 +368,7 @@ function gatherPricerPDFDataFromSaved(p){
   const processingFeeOn=!!pd.processingFeeOn, taxExempt=!!pd.taxExempt, minCharge=!!pd.minCharge;
   const m=priceJob(lineData,{setupTotal:setupHrsTotal*rates.setupRate,hardware:nonNeg(pd.hardware),subs:nonNeg(pd.subs),
     dtype,dval,minCharge,minChargeVal:nonNeg(pd.minChargeVal),taxExempt,taxRate,feeOn:processingFeeOn&&pd.feeMode!=='cardOnly',feeRate:rates.processingFeeRate,feeFixed:rates.feeFixed,
-    rush:!!pd.rush,rushPct:rates.rushPct,trip:!!pd.trip,tripMiles:nonNeg(pd.tripMiles),tripBase:rates.tripBase,tripPerMile:rates.tripPerMile,tripFreeMiles:rates.tripFreeMiles});
+    rush:!!pd.rush,rushPct:pd.rushPct!=null?nonNeg(pd.rushPct):rates.rushPct,trip:!!pd.trip,tripMiles:nonNeg(pd.tripMiles),tripBase:rates.tripBase,tripPerMile:rates.tripPerMile,tripFreeMiles:rates.tripFreeMiles});
 
   const clients=getClients();
   const client=f.clientId?clients.find(c=>c.id===f.clientId):null;
@@ -402,4 +410,4 @@ export function withSettings(data, fn) {
   pricingData = data || {};
   try { return fn(); } finally { pricingData = {}; }
 }
-export { getRates, setting, parseSchedule, getBusinessInfo, rateSnapshot, jobRates, matMarkupOf, matWasteOf, qtyBreakPct, itemMaterialPrice, cents, nonNeg, lineQty, discountAmount, shownDiscountVal, priceJob, calcSavedLine, getVinyl, getLaminate, getSubstrate, estimateValidUntil, gatherPricerPDFDataFromSaved, pricerCosts, estDigits, estNoFor, invNoFor, invNoForEst };
+export { getRates, setting, parseSchedule, getBusinessInfo, rateSnapshot, jobRates, matMarkupOf, matWasteOf, vendorPrice, qtyBreakPct, itemMaterialPrice, cents, nonNeg, lineQty, discountAmount, shownDiscountVal, priceJob, calcSavedLine, getVinyl, getLaminate, getSubstrate, estimateValidUntil, gatherPricerPDFDataFromSaved, pricerCosts, estDigits, estNoFor, invNoFor, invNoForEst };

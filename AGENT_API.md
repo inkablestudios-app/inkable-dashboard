@@ -70,7 +70,7 @@ Rules:
 ```
 
 - `production`: `print` or `cut`. Optional per item: `laminate`, `substrate`, `doubleSided`, `install: false` (skip install on that item).
-- `saved` items come from Settings → Shop → Saved hardware & extras. That's also where prices for items from other shops go.
+- `saved` items come from Settings → Shop → Saved hardware & extras. That's also where prices for items from other shops go. Those are priced from Nick's saved cost; one with no cost saved yet comes back as a question for the owner.
 - Design time is in steps of 15 minutes. Install time is worked out from Settings.
 - `designMinutes` and `designLevel` also work on `saved` items.
 - An existing client is found by email; what's on file is never overwritten, only blanks are filled.

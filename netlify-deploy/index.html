@@ -178,6 +178,8 @@ body{font-family:'DM Sans',sans-serif;background:var(--black);color:var(--text);
 .li-fm-btn{background:var(--dark);border:none;border-right:1px solid var(--border);color:var(--muted);font-size:10px;font-weight:600;padding:4px 10px;cursor:pointer;font-family:'DM Sans',sans-serif}
 .li-fm-btn:last-child{border-right:none}
 .li-fm-btn.active{background:var(--blue);color:#fff}
+.li-vendor-out{font-size:12px;color:var(--text);line-height:1.5;margin:2px 0 8px}
+.li-vendor-out span{display:block;font-size:10.5px;color:var(--muted)}
 .line-grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin-bottom:7px}
 .line-field label{font-size:9px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:3px}
 .line-field select,.line-field input{width:100%;background:var(--dark);border:1px solid var(--border);border-radius:6px;padding:5px 9px;color:var(--text);font-size:12px;font-family:'DM Sans',sans-serif;outline:none}
@@ -4438,6 +4440,7 @@ function copyJobToNewEstimate(id){
   if(!p)return;
   if(!pricerCanLeave())return;
   loadPricerFromSaved(p);
+  pricerState.rushPct=null; // rush is decided per job: a copy starts at the Settings %
   useTodaysRates(true); // a new estimate is priced at today's rates
   pricerState.quotedTotal=NaN;
   const projNum=nextProjectNum();
@@ -4456,7 +4459,7 @@ function copyJobToNewEstimate(id){
   // estimate follows the shop rule instead: fee box on.
   // The job-level settings follow today's new-estimate defaults (Settings →
   // Business) and the client's own settings, like any new estimate; the items,
-  // notes, description, rush and trip are copied.
+  // notes, description, the Rush box and trip are copied.
   const $=id=>document.getElementById(id);
   const setupDef=Number(setting('defaultSetupMins'))||0;
   $('setupHrs').value=String(Math.floor(setupDef/60)); $('setupMins').value=String(setupDef%60);
@@ -5615,6 +5618,7 @@ function getRates(src){
     custPrintRate:pd.custPrintRate??2.5, custCutRate:pd.custCutRate??1.5,
     rushPct:pd.rushPct??0, tripBase:pd.tripBase??0, tripPerMile:pd.tripPerMile??0, tripFreeMiles:pd.tripFreeMiles??0,
     qtyBreaks:Array.isArray(pd.qtyBreaks)?pd.qtyBreaks:[], feeFixed:pd.feeFixed??0,
+    vendorPct:pd.vendorPct??30, vendorMin:pd.vendorMin??30,
   };
 }
 // The proof emails (whiteboard, "Design Workflow"): the owner sends each one from
@@ -5694,14 +5698,16 @@ const EXTRA_SETTINGS=[
   {key:'lamLaborRate',def:0.15,kind:'num',tab:'shop',group:'Production labor (added to each item)',label:'Laminating labor',help:'$/sqft added to laminated items, on top of the laminate itself. 0 = off.',pre:'$'},
   {key:'custPrintRate',def:2.5,kind:'num',tab:'shop',group:"Customer's own material",label:'Print only',help:'$/sqft for an item marked "Customer\'s material" that you print. Replaces the material price, but never charges more than the item would cost with your own material.',pre:'$'},
   {key:'custCutRate',def:1.5,kind:'num',tab:'shop',group:"Customer's own material",label:'Cut only',help:'$/sqft for an item marked "Customer\'s material" that you only cut.',pre:'$'},
-  {key:'rushPct',def:0,kind:'num',tab:'shop',group:'Rush, trips & quantity breaks',label:'Rush fee',help:'Added when "Rush" is ticked in the pricer (on items, design, install and setup). 0 = off.',post:'%'},
+  {key:'rushPct',def:0,kind:'num',tab:'shop',group:'Rush, trips & quantity breaks',label:'Rush fee',help:'Added when "Rush" is ticked in the pricer (on items, design, install and setup). You can change it on each job. 0 = off.',post:'%'},
   {key:'tripBase',def:0,kind:'num',tab:'shop',group:'Rush, trips & quantity breaks',label:'Trip charge — base',help:'Charged when "Trip charge" is ticked in the pricer.',pre:'$'},
   {key:'tripPerMile',def:0,kind:'num',tab:'shop',group:'Rush, trips & quantity breaks',label:'Trip charge — per mile',pre:'$'},
   {key:'tripFreeMiles',def:0,kind:'num',tab:'shop',group:'Rush, trips & quantity breaks',label:'Free miles',help:'Miles included before the per-mile charge starts.',post:'mi'},
   {key:'qtyBreaks',def:[],kind:'breaks',tab:'shop',group:'Rush, trips & quantity breaks',label:'Quantity breaks',help:'Discount on an item by its quantity: "10=5, 50=10" means 10+ pieces 5% off, 50+ pieces 10% off. Blank = off.'},
   {key:'installMinMins',def:15,kind:'int',tab:'shop',group:'Install time suggestion',label:'Minimum per item',help:'The pricer never suggests less than this for an item with installation.',post:'min'},
   {key:'installPerPieceMins',def:0,kind:'int',tab:'shop',group:'Install time suggestion',label:'Extra time per piece',help:'Added for each piece (qty), e.g. 5 min per decal for handling and lining up. 0 = off.',post:'min'},
-  {key:'hardwareList',def:[],kind:'hwlist',tab:'shop',group:'Saved hardware & extras',label:'Your list',help:'One per line: name | price | your cost. E.g. "H-stake | 3.50 | 1.20". Add them to a job with "＋ Add hardware" in the pricer.'},
+  {key:'vendorPct',def:30,kind:'num',tab:'shop',group:'Items made by other shops',label:'You add',help:'Added to what the other shop charges you, shipping included. Used on items priced with "Other shop\'s cost" in the pricer. The client only sees the final price.',post:'%'},
+  {key:'vendorMin',def:30,kind:'num',tab:'shop',group:'Items made by other shops',label:'But at least',help:'The least you add per item line. Design time is charged separately.',pre:'$'},
+  {key:'hardwareList',def:[],kind:'hwlist',tab:'shop',group:'Saved hardware & extras',label:'Your list',help:'One per line: name | price | your cost. E.g. "H-stake | 3.50 | 1.20". For something another shop makes, write "other shop" instead of a price, then what they charge you for one, shipping included: "Item name | other shop | cost". The app works out the price. Leave the cost off until you know it. The client sees the item name, so keep the shop\'s name out of it. Add them to a job with "＋ Add saved item" in the pricer.'},
   {key:'feeFixed',def:0,kind:'num',tab:'shop',group:'Card fee',label:'Card fee — fixed part',help:'Added to the % above (Stripe charges 2.9% + $0.30). 0 = off.',pre:'$'},
   {key:'feeMode',def:'always',kind:'select',tab:'shop',group:'Card fee',label:'When the card fee is charged',options:[['always','In the estimate total, when the job\'s box is ticked'],['cardOnly','Only when the client pays by card (added at checkout)']]},
   // Business tab
@@ -5753,7 +5759,7 @@ function toggleHwPicker(){
   const list=setting('hardwareList')||[];
   box.innerHTML=list.length
     ?`<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-        <select id="hwPick" class="xs-input" style="max-width:260px">${list.map((h,i)=>`<option value="${i}">${escapeHtml(h.name)} — ${fmt(h.price)}</option>`).join('')}</select>
+        <select id="hwPick" class="xs-input" style="max-width:260px">${list.map((h,i)=>`<option value="${i}">${escapeHtml(h.name)} — ${!h.vendor?fmt(h.price):h.cost>0?fmt(h.cost)+' cost, other shop':'other shop, no cost yet'}</option>`).join('')}</select>
         <input type="number" id="hwQty" min="1" step="1" value="1" class="xs-input" style="width:64px" title="Quantity"/>
         <button class="btn btn-primary" style="padding:6px 12px;font-size:12px" onclick="addHardwareItem()">Add</button>
       </div>`
@@ -5764,23 +5770,25 @@ function addHardwareItem(){
   const h=(setting('hardwareList')||[])[parseInt(document.getElementById('hwPick')?.value)];
   if(!h)return;
   const qty=Math.max(1,Math.round(parseFloat(document.getElementById('hwQty')?.value)||1));
-  addLineItemFromSaved({desc:h.name,pricingMode:'flat',flatSubMode:'unit',unitPrice:String(h.price),unitCost:String(h.cost||0),qty:String(qty),printed:false});
+  if(h.vendor)addLineItemFromSaved({desc:h.name,pricingMode:'flat',flatSubMode:'vendor',vendorCost:h.cost>0?String(h.cost):'',vendorEach:true,qty:String(qty),printed:false});
+  else addLineItemFromSaved({desc:h.name,pricingMode:'flat',flatSubMode:'unit',unitPrice:String(h.price),unitCost:String(h.cost||0),qty:String(qty),printed:false});
   document.getElementById('hwPicker').style.display='none';
   recalc();
 }
-// "H-stake | 3.50 | 1.20" per line → [{name,price,cost}] (null if a line can't be read)
+// "H-stake | 3.50 | 1.20" per line → [{name,price,cost}] (null if a line can't be read).
+// "Name | other shop | 45" → {name,price:0,cost:45,vendor:true}: priced from the cost; cost 0 = not known yet.
 function parseHwList(text){
   const out=[];
   for(const raw of String(text||'').split('\n')){
     const line=raw.trim(); if(!line)continue;
     const parts=line.split('|').map(x=>x.trim());
-    const name=parts[0], price=parseFloat((parts[1]||'').replace(/[$,]/g,'')), cost=parts[2]?parseFloat(parts[2].replace(/[$,]/g,'')):0;
+    const name=parts[0], vendor=/^other shop$/i.test(parts[1]||''), price=vendor?0:parseFloat((parts[1]||'').replace(/[$,]/g,'')), cost=parts[2]?parseFloat(parts[2].replace(/[$,]/g,'')):0;
     if(!name||!(price>=0)||!(cost>=0))return null;
-    out.push({name:name.slice(0,80),price,cost});
+    out.push({name:name.slice(0,80),price,cost,...(vendor?{vendor:true}:{})});
   }
   return out;
 }
-function hwListText(list){ return (list||[]).map(h=>`${h.name} | ${h.price}${h.cost?' | '+h.cost:''}`).join('\n'); }
+function hwListText(list){ return (list||[]).map(h=>`${h.name} | ${h.vendor?'other shop':h.price}${h.cost?' | '+h.cost:''}`).join('\n'); }
 function qtyBreaksText(list){ return (list||[]).map(b=>b.min+'='+b.pct).join(', '); }
 // "50/40/10" → [50,40,10] (must add up to 100), [] when blank, null if it can't be read
 function parseSchedule(text){
@@ -5847,7 +5855,7 @@ function readExtraSettings(s){
       s[e.key]=e.kind==='int'?Math.round(v):v;
     }else if(e.kind==='bool')s[e.key]=!!el.checked;
     else if(e.kind==='select')s[e.key]=typeof e.def==='number'?Number(el.value):el.value;
-    else if(e.kind==='hwlist'){ const l=parseHwList(el.value); if(l===null)return 'Hardware list: one per line, like "H-stake | 3.50 | 1.20" (name | price | your cost).'; s[e.key]=l; }
+    else if(e.kind==='hwlist'){ const l=parseHwList(el.value); if(l===null)return 'Saved list: one per line, like "H-stake | 3.50 | 1.20" (name | price | your cost) or "Item name | other shop | cost".'; s[e.key]=l; }
     else if(e.kind==='breaks'){ const b=parseQtyBreaks(el.value); if(b===null)return 'Quantity breaks: write them like "10=5, 50=10" (quantity = % off, below 100%).'; s[e.key]=b; }
     else if(e.kind==='schedule'){ const t=el.value.trim(); if(parseSchedule(t)===null)return 'Payment schedule: write it like "50/40/10" — at least 2 payments that add up to 100.'; s[e.key]=t; }
     else if(e.kind==='color'){ const t=el.value.trim(); if(t&&!/^#[0-9a-f]{6}$/i.test(t))return 'Client page color: use a color code like #00a8e8, or leave it blank.'; s[e.key]=t; }
@@ -5876,9 +5884,11 @@ function rateSnapshot(r){
     installSqftBasic:r.installLevels.basic.sqftPerHr,installSqftStandard:r.installLevels.standard.sqftPerHr,installSqftAdvanced:r.installLevels.advanced.sqftPerHr,
     processingFeeRate:r.processingFeeRate,myCostDesign:r.myCostDesign,myCostInstall:r.myCostInstall,myCostSetup:r.myCostSetup,
     printLaborRate:r.printLaborRate,cutLaborRate:r.cutLaborRate,lamLaborRate:r.lamLaborRate,custPrintRate:r.custPrintRate,custCutRate:r.custCutRate,
-    rushPct:r.rushPct,tripBase:r.tripBase,tripPerMile:r.tripPerMile,tripFreeMiles:r.tripFreeMiles,qtyBreaks:r.qtyBreaks,feeFixed:r.feeFixed};
+    rushPct:r.rushPct,tripBase:r.tripBase,tripPerMile:r.tripPerMile,tripFreeMiles:r.tripFreeMiles,qtyBreaks:r.qtyBreaks,feeFixed:r.feeFixed,
+    vendorPct:r.vendorPct,vendorMin:r.vendorMin};
 }
 // Jobs saved before a rate existed were priced without it: missing = off.
+// (vendorPct / vendorMin aren't here: those jobs have no such items, and one added later must not go out with nothing added.)
 const RATES_ADDED_OFF={printLaborRate:0,cutLaborRate:0,lamLaborRate:0,rushPct:0,tripBase:0,tripPerMile:0,tripFreeMiles:0,qtyBreaks:[],feeFixed:0};
 // A saved job's own rates. Jobs saved before rates were kept per job use today's.
 function jobRates(pd){ return pd&&pd.rates?getRates({...getPricingData(),...RATES_ADDED_OFF,...pd.rates}):getRates(); }
@@ -5887,6 +5897,9 @@ function pricerRates(){ return (typeof pricerState!=='undefined'&&pricerState&&p
 // Settings markup / waste % for one material (undefined = shop markup / none).
 function matMarkupOf(cat,name){ const v=getPricingData().matMarkup?.[cat]?.[name]; return v!=null&&v!==''?Number(v):undefined; }
 function matWasteOf(cat,name){ const v=getPricingData().matWaste?.[cat]?.[name]; return v!=null&&v!==''?Number(v):undefined; }
+// An item another shop makes: their charge (shipping included) plus your %,
+// and never less than your minimum per item line. No cost typed = no price yet.
+function vendorPrice(cost,rates){ return cost>0?cost+Math.max(cost*nonNeg(rates.vendorPct)/100,nonNeg(rates.vendorMin)):0; }
 function qtyBreakPct(qty,breaks){ let pct=0; (breaks||[]).forEach(b=>{ if(qty>=b.min)pct=b.pct; }); return pct; }
 // Price and your cost for one by-material item. The media area includes the
 // material's waste %, the board area the board's. Labor per sqft is on the
@@ -7213,6 +7226,7 @@ function refreshOpenPricerAfterSettingsSave(){
       if(sel)setMaterialSelect(sel,obj,name,el.dataset[k+'cost']!==undefined&&el.dataset[k+'name']===name);
     });
   });
+  syncChargeFields();
   recalc();
 }
 
@@ -7234,6 +7248,9 @@ function calcSavedLine(line, fallbackJobType, rates, vinyl, laminate, substrate)
       breakPct=qtyBreakPct(qty,rates.qtyBreaks);
       matTotal=unitPrice*qty*(1-breakPct/100);
       rawMatCost=unitCost*qty;
+    }else if(line.flatSubMode==='vendor'){
+      rawMatCost=nonNeg(line.vendorCost)*(line.vendorEach?qty:1);
+      matTotal=vendorPrice(rawMatCost,rates);
     }else{
       matTotal=nonNeg(line.totalPrice);
       rawMatCost=nonNeg(line.totalCost);
@@ -7481,7 +7498,11 @@ function missingMaterialMessage(){
 function priceWarnings(){
   const msgs=[];
   document.querySelectorAll('.line-item').forEach(el=>{
-    if((el.dataset.pricingMode||'material')==='flat')return;
+    if((el.dataset.pricingMode||'material')==='flat'){
+      if(el.dataset.flatSubMode==='vendor'&&!(nonNeg(el.querySelector('.li-vendor-cost')?.value)>0))
+        msgs.push(`"${(el.querySelector('.line-desc')?.value||'').trim()||(el.querySelector('.line-num')?.textContent||'An item')}" has no cost from the other shop yet, so it's priced at $0.00.`);
+      return;
+    }
     const w=nonNeg(el.querySelector('.li-w')?.value), h=nonNeg(el.querySelector('.li-h')?.value);
     if(w>0&&h>0)return;
     const name=(el.querySelector('.line-desc')?.value||'').trim()||(el.querySelector('.line-num')?.textContent||'An item');
@@ -7564,6 +7585,7 @@ function openPricer(projNum, clientId){
   document.getElementById('processingFeeChk').checked=!!setting('feeBoxDefault');
   document.getElementById('depositPctInput').value=getRates().depositPct;
   document.getElementById('rushChk').checked=false;
+  pricerState.rushPct=null;
   document.getElementById('paySchedule').value=setting('paySchedule')||'';
   pricerState.feeMode=setting('feeMode');
   document.getElementById('tripChk').checked=false;
@@ -7660,6 +7682,7 @@ function loadPricerFromSaved(project){
   document.getElementById('processingFeeChk').checked=!!pd.processingFeeOn;
   document.getElementById('depositPctInput').value=pd.depositPct!=null?pd.depositPct:getRates().depositPct;
   document.getElementById('rushChk').checked=!!pd.rush;
+  pricerState.rushPct=pd.rushPct!=null?nonNeg(pd.rushPct):null;
   document.getElementById('paySchedule').value=(pd.paySchedule||[]).join('/');
   pricerState.feeMode=pd.feeMode||'always';
   document.getElementById('tripChk').checked=!!pd.trip;
@@ -7744,14 +7767,16 @@ function addLineItemFromSaved(line){
   // Flat / unit pricing
   if(line.pricingMode==='flat'){
     setItemPricingMode(el.id,el.querySelector('.li-pm-btn[data-pm="flat"]'));
-    if(line.flatSubMode==='unit'){
-      setItemFlatSubMode(el.id,el.querySelector('.li-fm-btn[data-fm="unit"]'));
+    if(line.flatSubMode==='unit'||line.flatSubMode==='vendor'){
+      setItemFlatSubMode(el.id,el.querySelector('.li-fm-btn[data-fm="'+line.flatSubMode+'"]'));
     }
   }
   el.querySelector('.li-total-price').value=line.totalPrice||'0';
   el.querySelector('.li-total-cost').value=line.totalCost||'0';
   el.querySelector('.li-unit-price').value=line.unitPrice||'0';
   el.querySelector('.li-unit-cost').value=line.unitCost||'0';
+  el.querySelector('.li-vendor-cost').value=line.vendorCost||'';
+  el.querySelector('.li-vendor-per').value=line.vendorEach?'each':'line';
 
   // Design
   if(line.designChk){
@@ -7853,13 +7878,15 @@ function addLineItem(){
       <input type="number" class="li-qty" min="1" value="1" oninput="recalc()"/>
     </div>
 
-    <!-- FLAT / UNIT PRICE — vended goods, no sqft math. Two sub-modes:
+    <!-- FLAT / UNIT PRICE — vended goods, no sqft math. Three sub-modes:
          a single lump sum (you got one price from a vendor for the whole
-         batch), or a per-unit price the tool multiplies by qty for you. -->
+         batch), a per-unit price the tool multiplies by qty for you, or
+         another shop's cost that your % and minimum are added to. -->
     <div class="li-flat-fields" style="display:none">
       <div class="li-flat-submode">
         <button type="button" class="li-fm-btn active" data-fm="total" onclick="setItemFlatSubMode('${id}',this)">Total Price</button>
         <button type="button" class="li-fm-btn" data-fm="unit" onclick="setItemFlatSubMode('${id}',this)">Price Per Unit</button>
+        <button type="button" class="li-fm-btn" data-fm="vendor" onclick="setItemFlatSubMode('${id}',this)">Other Shop's Cost</button>
       </div>
       <div class="li-flat-total-fields">
         <div class="line-grid">
@@ -7884,6 +7911,19 @@ function addLineItem(){
             <input type="number" class="li-unit-cost" min="0" step="0.01" placeholder="0.00" oninput="recalc()"/>
           </div>
         </div>
+      </div>
+      <div class="li-flat-vendor-fields" style="display:none">
+        <div class="line-grid">
+          <div class="line-field">
+            <label>What they charge you ($)</label>
+            <input type="number" class="li-vendor-cost" min="0" step="0.01" placeholder="shipping included" oninput="recalc()"/>
+          </div>
+          <div class="line-field">
+            <label>That cost is</label>
+            <select class="li-vendor-per" onchange="recalc()"><option value="line">For all of them</option><option value="each">For each one</option></select>
+          </div>
+        </div>
+        <div class="li-vendor-out"></div>
       </div>
     </div>
 
@@ -8081,13 +8121,29 @@ function useTodaysRates(silent){
       const sel=el.querySelector(cls); if(sel)setMaterialSelect(sel,obj,sel.value||sel.dataset.missing||'');
     });
   });
+  syncChargeFields();
   recalc();
   if(!silent)showToast('🔄','Using today\'s rates','The pricer now shows this job at today\'s Settings. Nothing changes until you press Save.',{color:'var(--blue)',duration:7000});
 }
-// Rush label shows the % from Settings; trip miles box only when Trip is ticked.
+// Rush %: the one typed on this job, or the job's own rate (Settings on a new one).
+function pricerRushPct(){ return pricerState.rushPct??pricerRates().rushPct; }
+function setPricerRushPct(v){
+  const n=parseFloat(v), own=pricerRates().rushPct;
+  pricerState.rushPct=n>=0&&n!==own?n:null; // blank, or back to the usual %: nothing special on this job
+  rushLabelText(); recalc();
+}
+// Ticking Rush on a job priced before a rush fee was set starts at today's Settings.
+function rushTicked(){
+  const today=Number(setting('rushPct'))||0;
+  if(document.getElementById('rushChk').checked&&pricerState.rushPct==null&&!(pricerRates().rushPct>0)&&today>0)pricerState.rushPct=today;
+  syncChargeFields(); recalc();
+}
+function rushLabelText(){ const l=document.getElementById('rushLabel'), p=pricerRushPct(); if(l)l.textContent=p>0?`Rush (+${p}%)`:'Rush'; }
+// The rush % and trip miles boxes show only when Rush / Trip is ticked.
 function syncChargeFields(){
-  const r=pricerRates();
-  const rl=document.getElementById('rushLabel'); if(rl)rl.textContent=r.rushPct>0?`Rush (+${r.rushPct}%)`:'Rush (set % in Settings)';
+  rushLabelText();
+  const rf=document.getElementById('rushPctField'); if(rf)rf.style.display=document.getElementById('rushChk')?.checked?'':'none';
+  const ri=document.getElementById('rushPctInput'); if(ri)ri.value=String(pricerRushPct());
   const tf=document.getElementById('tripMilesField'); if(tf)tf.style.display=document.getElementById('tripChk')?.checked?'':'none';
   const fl=document.getElementById('processingFeeLabel'); if(fl)fl.textContent=(pricerState.feeMode||setting('feeMode'))==='cardOnly'?'Card fee if paid by card':'Processing Fee';
 }
@@ -8203,11 +8259,12 @@ function setItemFlatSubMode(lineId,btn){
   if(!el)return;
   el.dataset.flatSubMode=btn.dataset.fm;
   el.querySelectorAll('.li-fm-btn').forEach(b=>b.classList.toggle('active',b===btn));
-  const isTotal=btn.dataset.fm==='total';
   const totalFields=el.querySelector('.li-flat-total-fields');
   const unitFields=el.querySelector('.li-flat-unit-fields');
-  if(totalFields)totalFields.style.display=isTotal?'block':'none';
-  if(unitFields)unitFields.style.display=isTotal?'none':'block';
+  const vendorFields=el.querySelector('.li-flat-vendor-fields'), fm=btn.dataset.fm;
+  if(totalFields)totalFields.style.display=fm==='total'?'block':'none';
+  if(unitFields)unitFields.style.display=fm==='unit'?'block':'none';
+  if(vendorFields)vendorFields.style.display=fm==='vendor'?'block':'none';
   recalc();
 }
 
@@ -8345,6 +8402,9 @@ function calcLine(el){
       breakPct=qtyBreakPct(qty,rates.qtyBreaks);
       matTotal=unitPrice*qty*(1-breakPct/100);
       rawMatCost=unitCost*qty;
+    }else if(flatSubMode==='vendor'){
+      rawMatCost=nonNeg(el.querySelector('.li-vendor-cost')?.value)*(el.querySelector('.li-vendor-per')?.value==='each'?qty:1);
+      matTotal=vendorPrice(rawMatCost,rates);
     }else{
       // One lump sum for the whole batch — e.g. "50 brochures from the
       // vendor for $30 total." Qty is just descriptive here, not multiplied.
@@ -8464,6 +8524,10 @@ function recalc(){
     const subEl=document.getElementById('sub_'+el.id);
     const itemTotal=matTotal+designCost+installCost;
     if(subEl)subEl.textContent=fmt(itemTotal);
+    const vOut=el.querySelector('.li-vendor-out');
+    if(vOut&&el.dataset.flatSubMode==='vendor')vOut.innerHTML=(rawMatCost>0
+      ?`Client pays <b>${fmt(matTotal)}</b>: ${fmt(rawMatCost)} + ${rawMatCost*rates.vendorPct/100>=rates.vendorMin?rates.vendorPct+'%':'your '+fmt(rates.vendorMin)+' minimum'}.`
+      :'Type what the other shop charges you to get the price.')+' <span>The client sees the description and the price, never the cost. Keep the other shop\'s name out of the description.</span>';
     summaryRows.push({desc,sqft:sqft.toFixed(2),mat:matTotal,inst:installCost,design:designCost});
 
     // Live cost badges next to Design/Install level toggles — immediate
@@ -8664,6 +8728,7 @@ function collectPricerData(){
         totalCost:el.querySelector('.li-total-cost')?.value||'0',
         unitPrice:el.querySelector('.li-unit-price')?.value||'0',
         unitCost:el.querySelector('.li-unit-cost')?.value||'0',
+        ...(el.dataset.flatSubMode==='vendor'?{vendorCost:el.querySelector('.li-vendor-cost')?.value||'',vendorEach:el.querySelector('.li-vendor-per')?.value==='each'}:{}),
         printed:el.querySelector('.li-printed-chk')?.checked!==false,
         vinyl:el.querySelector('.li-vinyl').value,
         lam:el.querySelector('.li-lam').value,
@@ -8701,9 +8766,11 @@ function collectPricerData(){
             vinylWaste:lineMatProp(el,'v',v,'waste',matWasteOf('vinyl',v),r.markup),subWaste:lineMatProp(el,'s',sb,'waste',matWasteOf('substrate',sb),r.markup)}; })(),
       })),
       rush:!!document.getElementById('rushChk')?.checked,
+      // Only when changed on this job; otherwise the job's own rate counts.
+      ...(document.getElementById('rushChk')?.checked&&pricerState.rushPct!=null?{rushPct:pricerState.rushPct}:{}),
       trip:!!document.getElementById('tripChk')?.checked,
       tripMiles:document.getElementById('tripMiles')?.value||'',
-      rates:pricerState.rates||rateSnapshot(),
+      rates:pricerState.rates?{vendorPct:pricerRates().vendorPct,vendorMin:pricerRates().vendorMin,...pricerState.rates}:rateSnapshot(),
       setupHrs:document.getElementById('setupHrs').value,
       setupMins:document.getElementById('setupMins').value,
       hardware:document.getElementById('pricerHardware').value,
@@ -9300,7 +9367,7 @@ function gatherPricerPDFData(){
     hardware:nonNeg(document.getElementById('pricerHardware')?.value),subs:nonNeg(document.getElementById('pricerSubs')?.value),
     dtype,dval,minCharge:minChargeOn,minChargeVal:nonNeg(document.getElementById('minChargeVal')?.value),
     taxExempt,taxRate,feeOn:processingFeeOn&&feeMode!=='cardOnly',feeRate:rates.processingFeeRate,feeFixed:rates.feeFixed,
-    rush:!!document.getElementById('rushChk')?.checked,rushPct:rates.rushPct,
+    rush:!!document.getElementById('rushChk')?.checked,rushPct:pricerRushPct(),
     trip:!!document.getElementById('tripChk')?.checked,tripMiles:nonNeg(document.getElementById('tripMiles')?.value),
     tripBase:rates.tripBase,tripPerMile:rates.tripPerMile,tripFreeMiles:rates.tripFreeMiles});
 
@@ -9365,7 +9432,7 @@ function gatherPricerPDFDataFromSaved(p){
   const processingFeeOn=!!pd.processingFeeOn, taxExempt=!!pd.taxExempt, minCharge=!!pd.minCharge;
   const m=priceJob(lineData,{setupTotal:setupHrsTotal*rates.setupRate,hardware:nonNeg(pd.hardware),subs:nonNeg(pd.subs),
     dtype,dval,minCharge,minChargeVal:nonNeg(pd.minChargeVal),taxExempt,taxRate,feeOn:processingFeeOn&&pd.feeMode!=='cardOnly',feeRate:rates.processingFeeRate,feeFixed:rates.feeFixed,
-    rush:!!pd.rush,rushPct:rates.rushPct,trip:!!pd.trip,tripMiles:nonNeg(pd.tripMiles),tripBase:rates.tripBase,tripPerMile:rates.tripPerMile,tripFreeMiles:rates.tripFreeMiles});
+    rush:!!pd.rush,rushPct:pd.rushPct!=null?nonNeg(pd.rushPct):rates.rushPct,trip:!!pd.trip,tripMiles:nonNeg(pd.tripMiles),tripBase:rates.tripBase,tripPerMile:rates.tripPerMile,tripFreeMiles:rates.tripFreeMiles});
 
   const clients=getClients();
   const client=f.clientId?clients.find(c=>c.id===f.clientId):null;
@@ -10108,7 +10175,7 @@ function drawTotalsBlock(doc,W,M,y,d,onNewPage){
         <div class="line-items" id="lineItemsContainer"></div>
         <button class="add-line-btn" onclick="addLineItem();recalc()">＋ Add Item</button>
         <div class="hw-add" id="hwAddBox">
-          <button class="add-line-btn" style="margin-top:8px" onclick="toggleHwPicker()">＋ Add hardware</button>
+          <button class="add-line-btn" style="margin-top:8px" onclick="toggleHwPicker()">＋ Add saved item</button>
           <div id="hwPicker" style="display:none;margin-top:8px"></div>
         </div>
 
@@ -10168,7 +10235,7 @@ function drawTotalsBlock(doc,W,M,y,d,onNewPage){
               <span id="processingFeeLabel">Processing Fee</span>
             </label>
             <label class="pricing-toggle">
-              <input type="checkbox" id="rushChk" onchange="recalc()"/>
+              <input type="checkbox" id="rushChk" onchange="rushTicked()"/>
               <span id="rushLabel">Rush</span>
             </label>
             <label class="pricing-toggle">
@@ -10177,6 +10244,7 @@ function drawTotalsBlock(doc,W,M,y,d,onNewPage){
             </label>
           </div>
           <div class="charge-fields">
+            <span id="rushPctField" style="display:none">Rush <input type="number" id="rushPctInput" min="0" step="1" oninput="setPricerRushPct(this.value)" onchange="syncChargeFields()"/> % <span style="color:var(--muted2)">this job only</span></span>
             <span id="tripMilesField" style="display:none">Trip <input type="number" id="tripMiles" min="0" step="1" placeholder="0" oninput="recalc()"/> miles</span>
             <span>Tax rate <input type="number" id="pricerTaxRate" min="0" max="20" step="0.01" oninput="setPricerTaxRate(this.value)"/> %</span>
             <span title="Big jobs paid in stages, e.g. 50/40/10. Blank = deposit, then the balance.">Payment schedule <input type="text" id="paySchedule" placeholder="e.g. 50/40/10" style="width:90px" oninput="recalc()"/></span>
