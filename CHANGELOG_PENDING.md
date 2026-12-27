@@ -475,3 +475,7 @@
   top, and so do the payment buttons.
 - If the price changes after they accepted it online, the estimate and the accept box come back until they accept the new total.
 - A job that was never accepted online can pay its deposit or balance at the proof step without accepting first.
+
+## Terms easier to read on the client page (Dec 26)
+- Bigger letters, a space between points, and the title of each numbered point in bold ("2. **Deposit.** We start…"). Write each point on its own line in
+  Settings → Default terms. Terms written as one paragraph show as before, only bigger. Printing the page keeps the small letters. The PDFs don't change.

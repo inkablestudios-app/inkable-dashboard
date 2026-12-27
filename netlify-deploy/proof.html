@@ -50,7 +50,9 @@
   .pp-block{margin-top:16px; font-size:11px; color:#000}
   .pp-block b{font-size:11px}
   .pp-text{white-space:pre-wrap; color:#333; margin-top:4px; line-height:1.5}
-  .pp-terms{font-size:10px; color:#444}
+  .pp-terms{font-size:13px; color:#222; white-space:normal; overflow-wrap:anywhere}
+  .pp-terms b{font-size:inherit; color:#000}
+  .pp-terms p{margin:9px 0 0}
   .pp-valid{font-weight:700; font-size:10.5px; line-height:1.5}
   .pp-foot{display:flex; gap:22px; flex-wrap:wrap; border-top:1px solid #000; margin-top:20px; padding-top:10px; font-size:10px; color:#555}
   .pp-foot b{color:#000}
@@ -69,6 +71,8 @@
     #estimatePaper{position:absolute; left:0; top:0; width:100%; box-shadow:none; border-radius:0; padding:0.25in; outline:1.5px solid #000; outline-offset:0}
     .pp-head{flex-direction:row}
     .pp-title{text-align:right}
+    .pp-terms{font-size:10px}
+    .pp-terms p{margin-top:4px; break-inside:avoid}
     .pp-table th, .pp-total{-webkit-print-color-adjust:exact; print-color-adjust:exact}
   }
 
@@ -312,7 +316,7 @@
           </div>
           ${data.notes ? `<div class="pp-block"><b>NOTES:</b><div class="pp-text">${esc(data.notes)}</div></div>` : ''}
           ${showValidity ? `<div class="pp-block pp-valid">${esc(validityText(data))}</div>` : ''}
-          ${data.terms ? `<div class="pp-block"><b>TERMS &amp; CONDITIONS:</b><div class="pp-text pp-terms">${esc(data.terms)}</div></div>` : ''}
+          ${data.terms ? `<div class="pp-block"><b>TERMS &amp; CONDITIONS:</b><div class="pp-text pp-terms">${termsText(data.terms)}</div></div>` : ''}
           <div class="pp-foot">
             <div><b>Questions?</b></div>
             <div><b>Email:</b><br/>${esc(biz.email || 'inkablestudios@gmail.com')}</div>
@@ -553,6 +557,15 @@
   // Accept the estimate — one step with paying: a tick for
   // agreement to the price, terms and how long the price is
   // valid, then straight to Stripe. "Accept now, pay later" for cash/check.
+
+  // One paragraph per line of the terms, with the short title of a numbered
+  // point ("2. Deposit. We start…") in bold. Other text shows as it was typed.
+  function termsText(terms){
+    return String(terms).split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => {
+      const m = l.match(/^(\d+[.)]\s+[^\s.]+(?:\s+[^\s.]+){0,3}\.)(\s+\S.*)$/);
+      return `<p>${m ? `<b>${esc(m[1])}</b>${esc(m[2])}` : esc(l)}</p>`;
+    }).join('');
+  }
   function validityText(data){
     if(!data.validUntil) return '';
     return `This estimate is valid for ${data.validDays} days, through ${fmtDate(data.validUntil)}. Due to fluctuating material costs, pricing is subject to change after this date.`;
