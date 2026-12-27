@@ -131,7 +131,7 @@ export default async (req) => {
     if (next) { amount = next.amount; description = next.label; }
     else if (paid > 0.005) { amount = toCents(balance); description = "Remaining balance"; }
     else { amount = toCents(summary.total); description = "Full payment"; }
-    const cardFee = cardFeeFor(summary, amount);
+    const { total: cardFee, tax: cardFeeTax } = cardFeeFor(summary, amount);
     if (amount < STRIPE_MIN) {
       return Response.json({ error: `The amount left ($${amount.toFixed(2)}) is too small to pay by card. Please contact us to settle it.` }, { status: 400 });
     }
@@ -173,10 +173,11 @@ export default async (req) => {
       // Jobs that add the card fee only when paying by card: a second line.
       ...(cardFee > 0 ? {
         "line_items[1][price_data][currency]": "usd",
-        "line_items[1][price_data][product_data][name]": "Card processing fee",
+        "line_items[1][price_data][product_data][name]": cardFeeTax > 0 ? "Card processing fee (sales tax included)" : "Card processing fee",
         "line_items[1][price_data][unit_amount]": String(Math.round(cardFee * 100)),
         "line_items[1][quantity]": "1",
         "metadata[card_fee]": cardFee.toFixed(2),
+        ...(cardFeeTax > 0 ? { "metadata[card_fee_tax]": cardFeeTax.toFixed(2) } : {}),
       } : {}),
       "metadata[project_id]": r.project_id,
       "metadata[token]": token,

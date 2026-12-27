@@ -58,7 +58,7 @@ export async function bootServer(){
     if(m&&!opts.method){ const s=S[m[1]]; if(!s)return new Response('{}',{status:404}); return new Response(JSON.stringify({id:s.id,status:s.status,payment_status:s.paid?'paid':'unpaid',amount_total:s.amount,payment_intent:s.paid?'pi_'+s.id:null})); }
     if(url.endsWith('/checkout/sessions')){ const p=new URLSearchParams(opts.body); const id=opt.prefix+(++n);
       let amount=0; for(let i=0;p.has(`line_items[${i}][price_data][unit_amount]`);i++)amount+=+p.get(`line_items[${i}][price_data][unit_amount]`)*(+p.get(`line_items[${i}][quantity]`)||1);
-      S[id]={id,status:'open',paid:false,p,amount,base:+p.get('line_items[0][price_data][unit_amount]'),cardFee:p.get('metadata[card_fee]'),lines:[...p.keys()].filter(k=>/unit_amount/.test(k)).length,project:p.get('metadata[project_id]'),desc:p.get('metadata[description]'),name:p.get('line_items[0][price_data][product_data][name]'),email:p.get('customer_email')};
+      S[id]={id,status:'open',paid:false,p,amount,base:+p.get('line_items[0][price_data][unit_amount]'),cardFee:p.get('metadata[card_fee]'),cardFeeTax:p.get('metadata[card_fee_tax]'),lines:[...p.keys()].filter(k=>/unit_amount/.test(k)).length,project:p.get('metadata[project_id]'),desc:p.get('metadata[description]'),name:p.get('line_items[0][price_data][product_data][name]'),email:p.get('customer_email')};
       created.push(S[id]); return new Response(JSON.stringify({id,url:'https://checkout.stripe.com/'+id})); }
     if(url.includes('/v1/refunds')){
       if(!opts.method)return J({data:refunds.filter(r=>r.payment_intent===new URL(url).searchParams.get('payment_intent'))});
@@ -73,7 +73,7 @@ export async function bootServer(){
   const stripe={S,created,refunds,opt,
     // the client finishes paying on Stripe's page, then Stripe calls the webhook
     async pay(session){ session.paid=true; session.status='complete';
-      const body=JSON.stringify({type:'checkout.session.completed',data:{object:{id:session.id,payment_intent:'pi_'+session.id,amount_total:session.amount,payment_status:'paid',metadata:{project_id:session.project,description:session.desc,...(session.cardFee?{card_fee:session.cardFee}:{})}}}});
+      const body=JSON.stringify({type:'checkout.session.completed',data:{object:{id:session.id,payment_intent:'pi_'+session.id,amount_total:session.amount,payment_status:'paid',metadata:{project_id:session.project,description:session.desc,...(session.cardFee?{card_fee:session.cardFee}:{}),...(session.cardFeeTax?{card_fee_tax:session.cardFeeTax}:{})}}}});
       const t=Math.floor(Date.now()/1000); const sig=crypto.createHmac('sha256','whsec_t').update(t+'.'+body).digest('hex');
       const r=await H['stripe-webhook'](new Request('https://x/api/stripe-webhook',{method:'POST',headers:{'stripe-signature':'t='+t+',v1='+sig},body}));
       return r.status; }};
@@ -225,8 +225,9 @@ export function expected(sc,rates,mats){
   let taxable=cent(sub-disc), minAdj=0;
   if(j.minCharge!=null&&taxable<+j.minCharge){ minAdj=cent(+j.minCharge-taxable); taxable=cent(taxable+minAdj); }
   const taxRate=sc.taxRate??rates.taxRate;
-  const tax=j.taxExempt?0:cent(taxable*taxRate/100);
-  const fee=j.fee===false?0:cent((taxable+tax)*rates.feeRate/100);
+  const priceTax=j.taxExempt?0:cent(taxable*taxRate/100);
+  const fee=j.fee===false?0:cent((taxable+priceTax)*rates.feeRate/100);
+  const tax=j.taxExempt?0:cent((taxable+fee)*taxRate/100); // the card fee is taxed with the price
   const total=cent(taxable+tax+fee);
   const depPct=j.depositPct!=null?Math.min(100,+j.depositPct):rates.depositPct;
   const toCents=n=>Number(Math.round(Number(n)+'e2')+'e-2');

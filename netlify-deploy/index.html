@@ -3478,6 +3478,7 @@ function drawJobPage(){
   }).join(''):'<div class="cp-box" style="font-size:12px;color:var(--muted2)">No items on this job.</div>';
 
   const sumRow=(k,v,style)=>`<div class="cp-row"${style?` style="${style}"`:''}><span style="color:var(--muted)">${k}</span><b style="font-family:'DM Mono',monospace">${v}</b></div>`;
+  const feeRow=s?.processingFee>0.005?sumRow('Card processing fee',fmt(s.processingFee)):'';
   const totalsHtml=s?[
     sumRow('Items',fmt(frozenLines.reduce((a,l)=>a+(parseFloat(l.matTotal)||0),0))),
     s.designTotal>0.005?sumRow('Design',fmt(s.designTotal)):'',
@@ -3488,8 +3489,9 @@ function drawJobPage(){
     s.tripTotal>0.005?sumRow('Trip charge',fmt(s.tripTotal)):'',
     s.minChargeAdj>0.005?sumRow('Minimum charge',fmt(s.minChargeAdj)):'',
     s.disc>0.005?sumRow('Discount','−'+fmt(s.disc)):'',
+    s.cardFeeTaxed?feeRow:'',
     s.taxExempt?sumRow('Tax','exempt'):sumRow('Tax',fmt(s.tax||0)),
-    s.processingFee>0.005?sumRow('Card processing fee',fmt(s.processingFee)):'',
+    s.cardFeeTaxed?'':feeRow,
     chargeRowsHtml(id,s.taxExempt),
     sumRow('Total',fmt(total),'font-size:14px'),
   ].join(''):chargeRowsHtml(id)+sumRow('Total',fmt(total));
@@ -4227,6 +4229,8 @@ function getJobFinancials(p){
     d={total,taxable:total/1.0825,tax:total-total/1.0825,taxExempt:false};
   }
 
+  // A taxed card fee is part of the taxable sale.
+  if(d.cardFeeTaxed&&Number(d.processingFee)>0)d={...d,taxable:cents((Number(d.taxable)||0)+Number(d.processingFee))};
   // Extra revisions: their sales tax is inside the amount.
   const revisions=chargesTotal(p.id);
   if(revisions>0){
@@ -4256,7 +4260,7 @@ function getJobResult(p,fin){
     return{kept,cost:fin.cost.total,profit:kept-fin.cost.total};
   }
   const all=getPeriodRange('all'), pays=getPayments(p.id), sum=k=>pays.reduce((t,x)=>t+(Number(x[k])||0),0);
-  const kept=sum('amount')*(1-(fin.revenue>0?fin.tax/fin.revenue:0))+sum('cardFee');
+  const kept=sum('amount')*(1-(fin.revenue>0?fin.tax/fin.revenue:0))+sum('cardFee')-sum('cardFeeTax');
   const cost=fin.cost.extra+(fin.cost.total-fin.cost.extra)*Math.max(0,costShareInRange(p,fin,all,false));
   return{kept,cost,profit:kept-cost};
 }
@@ -4364,8 +4368,9 @@ function costShareInRange(p,fin,range,committed){
   }
   return share;
 }
-// The part of each payment that is sales tax, and the part that is taxable sales: the
-// pre-tax price, so not the card fee, and nothing for a tax-exempt job.
+// The part of each payment that is sales tax, and the part that is taxable sales: the pre-tax
+// price (with the card fee when that is taxed), and nothing for a tax-exempt job. A card fee
+// added at checkout is apart: `cardFee` on the payment, with its tax (`cardFeeTax`) inside.
 function paymentShares(fin){
   return {taxRatio:fin.revenue>0?fin.tax/fin.revenue:0,taxableRatio:fin.revenue>0&&!fin.taxExempt?(Number(fin.taxable)||0)/fin.revenue:0};
 }
@@ -4400,9 +4405,10 @@ function computeReportsDataForRange(range){
     const {taxRatio,taxableRatio}=paymentShares(fin);
     getPayments(p.id).forEach(pmt=>{
       if(dateInRange(pmt.date,range)){
-        revenueCollected+=pmt.amount+(Number(pmt.cardFee)||0); // a card fee paid at checkout is money in too (not taxed)
-        taxCollected+=pmt.amount*taxRatio;
-        taxableCollected+=pmt.amount*taxableRatio;
+        revenueCollected+=pmt.amount+(Number(pmt.cardFee)||0); // a card fee paid at checkout is money in too
+        const feeTax=Number(pmt.cardFeeTax)||0;
+        taxCollected+=pmt.amount*taxRatio+feeTax;
+        taxableCollected+=pmt.amount*taxableRatio+(feeTax?Number(pmt.cardFee)-feeTax:0);
       }
     });
     if(!committed)return; // open estimates aren't owed money
@@ -5886,7 +5892,7 @@ function getRates(src){
     printLaborRate:pd.printLaborRate??0, cutLaborRate:pd.cutLaborRate??0, lamLaborRate:pd.lamLaborRate??0.15,
     custPrintRate:pd.custPrintRate??2.5, custCutRate:pd.custCutRate??1.5,
     rushPct:pd.rushPct??0, tripBase:pd.tripBase??0, tripPerMile:pd.tripPerMile??0, tripFreeMiles:pd.tripFreeMiles??0,
-    qtyBreaks:Array.isArray(pd.qtyBreaks)?pd.qtyBreaks:[], feeFixed:pd.feeFixed??0,
+    qtyBreaks:Array.isArray(pd.qtyBreaks)?pd.qtyBreaks:[], feeFixed:pd.feeFixed??0, taxCardFee:pd.taxCardFee??true,
     vendorPct:pd.vendorPct??30, vendorMin:pd.vendorMin??30,
   };
 }
@@ -5978,6 +5984,7 @@ const EXTRA_SETTINGS=[
   {key:'vendorMin',def:30,kind:'num',tab:'shop',group:'Items made by other shops',label:'But at least',help:'The least you add per item line. Design time is charged separately.',pre:'$'},
   {key:'hardwareList',def:[],kind:'hwlist',tab:'shop',group:'Saved hardware & extras',label:'Your list',help:'One per line: name | price | your cost. E.g. "H-stake | 3.50 | 1.20". For something another shop makes, write "other shop" instead of a price, then what they charge you for one, shipping included: "Item name | other shop | cost". The app works out the price. Leave the cost off until you know it. The client sees the item name, so keep the shop\'s name out of it. Add them to a job with "＋ Add saved item" in the pricer.'},
   {key:'feeFixed',def:0,kind:'num',tab:'shop',group:'Card fee',label:'Card fee — fixed part',help:'Added to the % above (Stripe charges 2.9% + $0.30). 0 = off.',pre:'$'},
+  {key:'taxCardFee',def:true,kind:'bool',tab:'shop',group:'Card fee',label:'Charge sales tax on the card fee',help:'On taxable jobs only. Texas counts a card fee as part of a taxable sale (Comptroller memo 202406004M, 2024). Jobs already saved keep the price they were quoted.'},
   {key:'feeMode',def:'always',kind:'select',tab:'shop',group:'Card fee',label:'When the card fee is charged',options:[['always','In the estimate total, when the job\'s box is ticked'],['cardOnly','Only when the client pays by card (added at checkout)']]},
   // Business tab
   {key:'bizAddress',def:'',kind:'text',tab:'business',group:'More contact details',label:'Address',help:'On estimates, invoices, receipts and the client page. Blank = left off.'},
@@ -6153,12 +6160,12 @@ function rateSnapshot(r){
     installSqftBasic:r.installLevels.basic.sqftPerHr,installSqftStandard:r.installLevels.standard.sqftPerHr,installSqftAdvanced:r.installLevels.advanced.sqftPerHr,
     processingFeeRate:r.processingFeeRate,myCostDesign:r.myCostDesign,myCostInstall:r.myCostInstall,myCostSetup:r.myCostSetup,
     printLaborRate:r.printLaborRate,cutLaborRate:r.cutLaborRate,lamLaborRate:r.lamLaborRate,custPrintRate:r.custPrintRate,custCutRate:r.custCutRate,
-    rushPct:r.rushPct,tripBase:r.tripBase,tripPerMile:r.tripPerMile,tripFreeMiles:r.tripFreeMiles,qtyBreaks:r.qtyBreaks,feeFixed:r.feeFixed,
+    rushPct:r.rushPct,tripBase:r.tripBase,tripPerMile:r.tripPerMile,tripFreeMiles:r.tripFreeMiles,qtyBreaks:r.qtyBreaks,feeFixed:r.feeFixed,taxCardFee:r.taxCardFee,
     vendorPct:r.vendorPct,vendorMin:r.vendorMin};
 }
 // Jobs saved before a rate existed were priced without it: missing = off.
 // (vendorPct / vendorMin aren't here: those jobs have no such items, and one added later must not go out with nothing added.)
-const RATES_ADDED_OFF={printLaborRate:0,cutLaborRate:0,lamLaborRate:0,rushPct:0,tripBase:0,tripPerMile:0,tripFreeMiles:0,qtyBreaks:[],feeFixed:0};
+const RATES_ADDED_OFF={printLaborRate:0,cutLaborRate:0,lamLaborRate:0,rushPct:0,tripBase:0,tripPerMile:0,tripFreeMiles:0,qtyBreaks:[],feeFixed:0,taxCardFee:false};
 // A saved job's own rates. Jobs saved before rates were kept per job use today's.
 function jobRates(pd){ return pd&&pd.rates?getRates({...getPricingData(),...RATES_ADDED_OFF,...pd.rates}):getRates(); }
 // The rates the open pricer works with: the job's own while editing a saved job.
@@ -7754,10 +7761,13 @@ function priceJob(lineData,o){
   const disc=cents(discountAmount(o.dtype,o.dval,sub));
   let taxable=cents(sub-disc), minChargeAdj=0;
   if(o.minCharge&&taxable<nonNeg(o.minChargeVal)){ minChargeAdj=cents(nonNeg(o.minChargeVal)-taxable); taxable=add([taxable,minChargeAdj]); }
-  const tax=o.taxExempt?0:cents(taxable*o.taxRate/100);
-  const processingFee=o.feeOn&&taxable+tax>0.005?cents((taxable+tax)*o.feeRate/100+nonNeg(o.feeFixed)):0;
+  // The fee is worked out on the price with its tax. On a taxable job the fee is taxed too
+  // (feeTaxed), so the tax is then on the price and the fee together.
+  const priceTax=o.taxExempt?0:cents(taxable*o.taxRate/100), cardFeeTaxed=!!o.feeTaxed&&!o.taxExempt;
+  const processingFee=o.feeOn&&taxable+priceTax>0.005?cents((taxable+priceTax)*o.feeRate/100+nonNeg(o.feeFixed)):0;
+  const tax=cardFeeTaxed&&processingFee>0?cents(add([taxable,processingFee])*o.taxRate/100):priceTax;
   const total=add([taxable,tax,processingFee]);
-  return {lineData,totalMat,designTotal,totalInstall,setupTotal,hardwareOnly,subsTotal,hardwareTotal,rushPct,rushTotal,tripTotal,sub,disc,taxable,minChargeAdj,tax,processingFee,total};
+  return {lineData,totalMat,designTotal,totalInstall,setupTotal,hardwareOnly,subsTotal,hardwareTotal,rushPct,rushTotal,tripTotal,sub,disc,taxable,minChargeAdj,tax,processingFee,cardFeeTaxed,total};
 }
 // Leaving a number box in the pricer: negatives become 0, qty below 1
 // becomes 1 and a % discount over 100 becomes 100, so the box shows what is
@@ -9043,6 +9053,7 @@ function renderLivePreview(d){
   if(d.rushTotal>0)extraRows+=`<div class="lp-row"><span>Rush Fee (${d.rushPct}%)</span><span>${fmt(d.rushTotal)}</span></div>`;
   if(d.tripTotal>0)extraRows+=`<div class="lp-row"><span>Trip Charge</span><span>${fmt(d.tripTotal)}</span></div>`;
 
+  const feeRow=d.processingFeeOn&&d.processingFee>0?`<div class="lp-row"><span>Card Processing Fee</span><span>${fmt(d.processingFee)}</span></div>`:'';
   let discRow='';
   if(d.disc>0)discRow=`<div class="lp-row discount"><span>Discount${d.dtype==='pct'?' ('+d.dval+'%)':''}</span><span>${fmt(-(d.disc))}</span></div>`;
   if(d.minChargeApplied&&d.minChargeAdj>0)discRow+=`<div class="lp-row"><span>Minimum Job Charge Adjustment</span><span>+${fmt(d.minChargeAdj)}</span></div>`;
@@ -9065,8 +9076,9 @@ function renderLivePreview(d){
       ${extraRows}
       <div class="lp-row subtotal"><span>Subtotal</span><span>${fmt(d.sub)}</span></div>
       ${discRow}
+      ${d.cardFeeTaxed?feeRow:''}
       <div class="lp-row"><span>Tax ${d.taxExempt?'(Exempt)':'('+(d.taxRate??8.25)+'%)'}</span><span>${d.taxExempt?'$0.00':fmt(d.tax)}</span></div>
-      ${d.processingFeeOn&&d.processingFee>0?`<div class="lp-row"><span>Card Processing Fee</span><span>${fmt(d.processingFee)}</span></div>`:''}
+      ${d.cardFeeTaxed?'':feeRow}
       <div class="lp-total-row"><span>Total</span><span class="val">${fmt(d.total)}</span></div>
     </div>
   `;
@@ -9273,7 +9285,7 @@ function savePricerProject(again=()=>savePricerProject()){
       minChargeAdj:d.minChargeAdj||0,
       depositPct:JSON.parse(state.form.pricerData).depositPct,
       paySchedule:JSON.parse(state.form.pricerData).paySchedule||[],
-      cardFeeOnCard:!!d.cardFeeOnCard,cardFeePct:d.cardFeePct,cardFeeFixed:d.cardFeeFixed,taxCert:d.taxCert||'',
+      cardFeeOnCard:!!d.cardFeeOnCard,cardFeePct:d.cardFeePct,cardFeeFixed:d.cardFeeFixed,cardFeeTaxed:!!d.cardFeeTaxed,taxCert:d.taxCert||'',
       quotedAt:JSON.parse(state.form.pricerData).quotedAt,
       validDays:JSON.parse(state.form.pricerData).validDays,
     };
@@ -9586,7 +9598,7 @@ function paymentListRows(range){
     getPayments(p.id).forEach(pm=>{
       if(!dateInRange(pm.date,range))return;
       rows.push({at:new Date(pm.date).getTime(),client:cl?cl.name:(p.state?.form?.billingName||''),estNo:p.estNo||'',job:jobDescOf(p)||jobItemsSummary(p),
-        amount:Number(pm.amount)||0,fee:Number(pm.cardFee)||0,method:String(pm.method||'').replace(/^Refund — /,''),...shares});
+        amount:Number(pm.amount)||0,fee:Number(pm.cardFee)||0,feeTax:Number(pm.cardFeeTax)||0,method:String(pm.method||'').replace(/^Refund — /,''),...shares});
     });
   });
   rows.sort((a,b)=>a.at-b.at||a.estNo.localeCompare(b.estNo,undefined,{numeric:true}));
@@ -9597,6 +9609,8 @@ function paymentListRows(range){
     tax+=r.amount*r.taxRatio; taxable+=r.amount*r.taxableRatio;
     r.tax=cents(cents(tax)-t0); r.taxable=cents(cents(taxable)-s0);
     r.beforeTax=cents(r.amount-r.tax); r.total=cents(r.amount+r.fee);
+    // A card fee added at checkout, and the tax on it, each in its own column.
+    r.fee=cents(r.fee-r.feeTax); r.tax=cents(r.tax+r.feeTax); if(r.feeTax)r.taxable=cents(r.taxable+r.fee);
   });
   return rows;
 }
@@ -9615,7 +9629,7 @@ function paymentListCsv(rows,covers){
     [text('Total: the money received. It is the same as "Revenue collected" in Reports.')],
     [text('Sales tax: the tax inside each payment. It is the same as "Sales tax collected" in Reports.')],
     [text('Taxable sales: the price that tax was charged on. Tax-exempt jobs show 0.')],
-    [text('Card fee: a fee the client paid on top at checkout. The app does not charge sales tax on it. A card fee that is already part of the price is inside "Price before tax".')],
+    [text('Card fee: a fee the client paid on top at checkout, before tax. When the card fee is already in the estimate, it is inside "Price before tax". The tax on card fees is in "Sales tax". Jobs quoted before Dec 27, 2026 were charged no tax on them.')],
     [text('Jobs marked Exclude in Sales are not here.')],
   ];
   return '\ufeff'+lines.map(l=>l.join(',')).join('\r\n')+'\r\n';
@@ -9731,8 +9745,8 @@ function printTaxReport(){
 
   const rep=computeReportsData(period,offset);
   const grossSales=rep.revenueCollected;
-  // The taxable part of each payment (from the estimate as saved): not the
-  // tax itself, not the card fee, nothing from tax-exempt jobs.
+  // The taxable part of each payment (from the estimate as saved): not the tax
+  // itself, a card fee only if it was taxed, nothing from tax-exempt jobs.
   const taxableSales=rep.taxableCollected;
 
   const body=`
@@ -9744,7 +9758,7 @@ function printTaxReport(){
     <br/>
     <table><thead><tr><th>Sales Summary</th><th class="num"></th></tr></thead><tbody>
       <tr><td>Gross sales collected</td><td class="num">${fmt(grossSales)}</td></tr>
-      <tr><td>Taxable sales (before tax; card fees and tax-exempt jobs left out)</td><td class="num">${fmt(taxableSales)}</td></tr>
+      <tr><td>Taxable sales (before tax; tax-exempt jobs and card fees that weren't taxed left out)</td><td class="num">${fmt(taxableSales)}</td></tr>
       <tr><td><b>Sales tax collected</b></td><td class="num"><b>${fmt(rep.taxCollected)}</b></td></tr>
     </tbody></table>
     <div class="summary">
@@ -9786,7 +9800,7 @@ function gatherPricerPDFData(){
   const m=priceJob(lineData,{setupTotal:setupHrsTotal*rates.setupRate,
     hardware:nonNeg(document.getElementById('pricerHardware')?.value),subs:nonNeg(document.getElementById('pricerSubs')?.value),
     dtype,dval,minCharge:minChargeOn,minChargeVal:nonNeg(document.getElementById('minChargeVal')?.value),
-    taxExempt,taxRate,feeOn:processingFeeOn&&feeMode!=='cardOnly',feeRate:rates.processingFeeRate,feeFixed:rates.feeFixed,
+    taxExempt,taxRate,feeOn:processingFeeOn&&feeMode!=='cardOnly',feeRate:rates.processingFeeRate,feeFixed:rates.feeFixed,feeTaxed:rates.taxCardFee,
     rush:!!document.getElementById('rushChk')?.checked,rushPct:pricerRushPct(),
     trip:!!document.getElementById('tripChk')?.checked,tripMiles:nonNeg(document.getElementById('tripMiles')?.value),
     tripBase:rates.tripBase,tripPerMile:rates.tripPerMile,tripFreeMiles:rates.tripFreeMiles});
@@ -9851,7 +9865,7 @@ function gatherPricerPDFDataFromSaved(p){
   // never silently add a fee to a job that was priced without it.
   const processingFeeOn=!!pd.processingFeeOn, taxExempt=!!pd.taxExempt, minCharge=!!pd.minCharge;
   const m=priceJob(lineData,{setupTotal:setupHrsTotal*rates.setupRate,hardware:nonNeg(pd.hardware),subs:nonNeg(pd.subs),
-    dtype,dval,minCharge,minChargeVal:nonNeg(pd.minChargeVal),taxExempt,taxRate,feeOn:processingFeeOn&&pd.feeMode!=='cardOnly',feeRate:rates.processingFeeRate,feeFixed:rates.feeFixed,
+    dtype,dval,minCharge,minChargeVal:nonNeg(pd.minChargeVal),taxExempt,taxRate,feeOn:processingFeeOn&&pd.feeMode!=='cardOnly',feeRate:rates.processingFeeRate,feeFixed:rates.feeFixed,feeTaxed:rates.taxCardFee,
     rush:!!pd.rush,rushPct:pd.rushPct!=null?nonNeg(pd.rushPct):rates.rushPct,trip:!!pd.trip,tripMiles:nonNeg(pd.tripMiles),tripBase:rates.tripBase,tripPerMile:rates.tripPerMile,tripFreeMiles:rates.tripFreeMiles});
 
   const clients=getClients();
@@ -9891,7 +9905,7 @@ function savedPDFData(p){
   return{...d,lineData,totalMat:lineData.reduce((a,l)=>a+l.matTotal,0),
     setupTotal:n(s.setupTotal),designTotal:n(s.designTotal),totalInstall:n(s.totalInstall),hardwareTotal:n(s.hardwareTotal),
     hardwareOnly:s.hardwareOnly!=null?n(s.hardwareOnly):undefined,subsTotal:n(s.subsTotal),rushTotal:n(s.rushTotal),rushPct:n(s.rushPct),tripTotal:n(s.tripTotal),
-    cardFeeOnCard:!!s.cardFeeOnCard,cardFeePct:n(s.cardFeePct),cardFeeFixed:n(s.cardFeeFixed),paySchedule:s.paySchedule||[],taxCert:s.taxCert||d.taxCert||'',
+    cardFeeOnCard:!!s.cardFeeOnCard,cardFeePct:n(s.cardFeePct),cardFeeFixed:n(s.cardFeeFixed),cardFeeTaxed:!!s.cardFeeTaxed,paySchedule:s.paySchedule||[],taxCert:s.taxCert||d.taxCert||'',
     sub:n(s.sub),dtype:s.dtype||'none',dval:n(s.dval),disc:n(s.disc),taxable:n(s.taxable),tax:n(s.tax),total:n(s.total),
     taxExempt:!!s.taxExempt,minChargeAdj,minChargeApplied:minChargeAdj>0.005,
     processingFee:n(s.processingFee),processingFeeOn:!!s.processingFeeOn};
@@ -10505,11 +10519,13 @@ function drawTotalsBlock(doc,W,M,y,d,onNewPage){
   if(d.disc>0) row('Discount',-d.disc,d.dtype==='pct'?'('+d.dval+'%)':null);
   if(d.minChargeApplied&&d.minChargeAdj>0) row('Minimum Job Charge Adj.',d.minChargeAdj);
   row('Subtotal',d.taxable); // includes the minimum-charge adjustment above, so the rows add up
+  const feeRow=()=>{ if(d.processingFeeOn&&d.processingFee>0) row('Card Processing Fee',d.processingFee); };
+  if(d.cardFeeTaxed)feeRow(); // taxed: above the tax, so it reads as part of what is taxed
   row(d.taxExempt?'Sales Tax (Exempt)':'Sales Tax',d.tax,d.taxExempt?(d.taxCert?'Certificate #'+d.taxCert:null):'('+(d.taxRate??8.25)+'%)');
-  if(d.processingFeeOn&&d.processingFee>0) row('Card Processing Fee',d.processingFee);
+  if(!d.cardFeeTaxed)feeRow();
   if(d.extraTotal>0) row(extraRevisionsLabel(d.extraCount),d.extraTotal,d.taxExempt?null:'(tax included)');
   const BAR_H=30, afterBar=[];
-  if(d.cardFeeOnCard)afterBar.push(`Paying by card adds a ${d.cardFeePct}%${d.cardFeeFixed>0?' + '+fmt(d.cardFeeFixed):''} card fee.`);
+  if(d.cardFeeOnCard)afterBar.push(`Paying by card adds a ${d.cardFeePct}%${d.cardFeeFixed>0?' + '+fmt(d.cardFeeFixed):''} card fee${d.cardFeeTaxed?', plus sales tax on it':''}.`);
   if(Array.isArray(d.paySchedule)&&d.paySchedule.length>1)afterBar.push('Payments: '+d.paySchedule.map((p,i)=>`${p}% (${fmt(cents((d.estimateTotal??d.total)*p/100))})`).join(' · '));
   doc.setFont('helvetica','normal');doc.setFontSize(8);
   const small=afterBar.map(t=>doc.splitTextToSize(t,TOTALS_W));

@@ -23,7 +23,7 @@ await setX({feeMode:'cardOnly',feeFixed:0.3});
   check(near(+s.total,108.25)&&!(+s.processingFee>0),'estimate total leaves the card fee out ($108.25)',s.total);
   check(s.cardFeeOnCard===true&&s.cardFeePct===2.9&&s.cardFeeFixed===0.3,'job remembers: fee 2.9% + $0.30 at card checkout');
   const tok=await share(p.id); let doc=await page(tok); let t=txt(doc);
-  const depFee=cent(54.13*0.029+0.3);
+  const depFee=cent(cent(54.13*0.029+0.3)*1.0825); // the fee and its sales tax
   check(t.includes(`Accept & Pay 50% Deposit — $54.13 + $${depFee.toFixed(2)} card fee`),'client page: deposit button shows the card fee',t.slice(0,0));
   check(/No fee for cash, check or Zelle/.test(t),'client page explains the fee');
   check(await accept(tok,108.25)===200,'accepted');

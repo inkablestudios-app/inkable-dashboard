@@ -1,5 +1,5 @@
 import { db } from "./_shared/db.js";
-import { jobDepositPct, depositAmount, paidSoFar, settledSoFar, notOwed, needsAcceptance, isProofing, nextPayment, cardFeeFor, STRIPE_MIN, depositWaived, withWaiver, withCharges, baseTotalOf, estimateValidity, acceptName } from "./_shared/pay.js";
+import { jobDepositPct, depositAmount, paidSoFar, settledSoFar, notOwed, needsAcceptance, isProofing, nextPayment, cardFeeTaxRate, STRIPE_MIN, depositWaived, withWaiver, withCharges, baseTotalOf, estimateValidity, acceptName } from "./_shared/pay.js";
 
 
 // Converts a Google Drive "view" link into the embeddable "preview" format
@@ -150,7 +150,7 @@ export default async (req) => {
         nextPayment: estimateSummary ? nextPayment(estimateSummary, settings, settled) : null,
         paySchedule: estimateSummary?.paySchedule || null,
         // Jobs set to add the card fee only when paying by card.
-        cardFee: estimateSummary?.cardFeeOnCard ? { pct: Number(estimateSummary.cardFeePct) || 0, fixed: Number(estimateSummary.cardFeeFixed) || 0 } : null,
+        cardFee: estimateSummary?.cardFeeOnCard ? { pct: Number(estimateSummary.cardFeePct) || 0, fixed: Number(estimateSummary.cardFeeFixed) || 0, taxRate: cardFeeTaxRate(estimateSummary) } : null,
         minCardAmount: STRIPE_MIN,
         business: {
           email: settings.bizEmail ?? "inkablestudios@gmail.com",

@@ -46,7 +46,7 @@ Written after a read-through of v2.38 on 2026-10-16. Keep this updated when the 
 
 ## Money
 - Job total = items + setup + hardware - discount, + 8.25% tax (unless tax-exempt),
-  + card processing fee if that box is ticked. One routine (`priceJob`) does this for the pricer,
+  + card processing fee if that box is ticked. On taxable jobs the fee is taxed too (`taxCardFee`, Settings → Shop, on by default; jobs saved before Dec 27, 2026 keep it off). One routine (`priceJob`) does this for the pricer,
   saved jobs, PDFs and the client page: each amount is rounded to the cent first (half up), then
   totals are built from the rounded amounts.
 - Each job keeps the rates it was priced with (`pricerData.rates`) and each item its material

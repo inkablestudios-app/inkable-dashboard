@@ -93,6 +93,7 @@ export default async (req) => {
       const description = session.metadata?.description || "Payment";
       // A card fee added at checkout is money in, but not part of the job's price.
       const cardFee = Math.max(0, Number(session.metadata?.card_fee) || 0);
+      const cardFeeTax = Math.max(0, Number(session.metadata?.card_fee_tax) || 0); // the sales tax inside that fee
       const amount = Math.round((session.amount_total || 0) - cardFee * 100) / 100;
 
       if (projectId && amount > 0) {
@@ -117,6 +118,7 @@ export default async (req) => {
           date: today,
           stripeSessionId: session.id,
           ...(cardFee > 0 ? { cardFee } : {}),
+          ...(cardFeeTax > 0 ? { cardFeeTax } : {}),
         };
         // One atomic statement: append to whatever is in the database at
         // this instant (no read-then-write gap a Dashboard save could slip

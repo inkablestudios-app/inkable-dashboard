@@ -270,6 +270,7 @@
     const minAdj = summary.minChargeAdj != null ? summary.minChargeAdj
       : Math.max(0, (summary.taxable||afterDisc) - afterDisc);
     const hw = summary.hardwareOnly != null ? summary.hardwareOnly : summary.hardwareTotal;
+    const feeRow = summary.processingFeeOn && summary.processingFee > 0 ? ['Card Processing Fee', summary.processingFee] : null;
     const rows = [
       ['Setup Time', summary.setupTotal || 0],
       summary.designTotal > 0 ? ['Design & Prep', summary.designTotal] : null,
@@ -281,13 +282,14 @@
       summary.disc > 0 ? ['Discount', -summary.disc, summary.dtype === 'pct' && summary.dval ? '(' + summary.dval + '%)' : ''] : null,
       minAdj > 0.005 ? ['Minimum Job Charge Adj.', minAdj] : null,
       ['Subtotal', afterDisc + minAdj],
+      summary.cardFeeTaxed ? feeRow : null, // taxed: above the tax, like on the PDF
       [summary.taxExempt ? 'Sales Tax (Exempt)' : 'Sales Tax', summary.tax || 0,
         summary.taxExempt ? (summary.taxCert ? 'Certificate #' + summary.taxCert : '') : ((summary.taxRate ?? data.taxRate) != null ? '(' + (summary.taxRate ?? data.taxRate) + '%)' : '')],
-      summary.processingFeeOn && summary.processingFee > 0 ? ['Card Processing Fee', summary.processingFee] : null,
+      summary.cardFeeTaxed ? null : feeRow,
       summary.extraTotal > 0 ? [extraLabel(summary), summary.extraTotal, summary.taxExempt ? '' : '(tax included)'] : null,
     ].filter(Boolean).map(([lbl, amt, sub]) => `<div class="pp-row"><span>${esc(lbl)}${sub ? `<small>${esc(sub)}</small>` : ''}</span><span>${fmtMoney(amt)}</span></div>`).join('');
     const after = [];
-    if(summary.cardFeeOnCard) after.push(`Paying by card adds a ${summary.cardFeePct}%${summary.cardFeeFixed > 0 ? ' + ' + fmtMoney(summary.cardFeeFixed) : ''} card fee.`);
+    if(summary.cardFeeOnCard) after.push(`Paying by card adds a ${summary.cardFeePct}%${summary.cardFeeFixed > 0 ? ' + ' + fmtMoney(summary.cardFeeFixed) : ''} card fee${summary.cardFeeTaxed ? ', plus sales tax on it' : ''}.`);
     if(Array.isArray(summary.paySchedule) && summary.paySchedule.length > 1)
       after.push('Payments: ' + summary.paySchedule.map(p => `${p}% (${fmtMoney(Math.round((summary.baseTotal ?? summary.total) * p) / 100)})`).join(' · '));
     const contact = [[data.clientAddr, data.clientCityLine].filter(Boolean).join(', '), data.clientPhone, data.clientEmail].filter(Boolean).join('  ·  ');
@@ -837,15 +839,17 @@
   // The card fee, for jobs that add it only when paying by card.
   function cardFeeOf(data, amount){
     if(!data.cardFee) return 0;
-    return Number(Math.round(Math.abs(amount * data.cardFee.pct / 100 + data.cardFee.fixed) + 'e2') + 'e-2');
+    const cent = n => Number(Math.round(Math.abs(n) + 'e2') + 'e-2');
+    const fee = cent(amount * data.cardFee.pct / 100 + data.cardFee.fixed);
+    return cent(fee + cent(fee * (data.cardFee.taxRate || 0) / 100)); // same steps as the server (pay.js)
   }
   function payAmt(data, amount){
     const f = cardFeeOf(data, amount);
-    return fmtMoney(amount) + (f > 0 ? ` + ${fmtMoney(f)} card fee` : '');
+    return fmtMoney(amount) + (f > 0 ? ` + ${fmtMoney(f)} card fee${data.cardFee.taxRate > 0 ? ' and tax' : ''}` : '');
   }
   function cardFeeNote(data){
     if(!data.cardFee) return '';
-    return `<div style="font-size:11px;color:var(--muted);margin-top:8px">Paying by card adds a ${data.cardFee.pct}%${data.cardFee.fixed > 0 ? ' + ' + fmtMoney(data.cardFee.fixed) : ''} card processing fee. No fee for cash, check or Zelle.</div>`;
+    return `<div style="font-size:11px;color:var(--muted);margin-top:8px">Paying by card adds a ${data.cardFee.pct}%${data.cardFee.fixed > 0 ? ' + ' + fmtMoney(data.cardFee.fixed) : ''} card processing fee${data.cardFee.taxRate > 0 ? ', plus sales tax on the fee' : ''}. No fee for cash, check or Zelle.</div>`;
   }
 
   async function startCheckout(amountType){

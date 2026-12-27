@@ -58,10 +58,17 @@ export function nextPayment(summary, settings, paid) {
   return { amount: depositAmount(summary, dep), label: dep + "% deposit" };
 }
 
-// Card fee added at checkout, for jobs set to charge it only when paying by card.
+// The sales tax rate on a card fee added at checkout (0 = not taxed). Jobs quoted
+// before the fee was taxed don't have cardFeeTaxed and keep what they were quoted.
+export const cardFeeTaxRate = summary => summary?.cardFeeTaxed && !summary.taxExempt ? Number(summary.taxRate) || 0 : 0;
+
+// Card fee added at checkout, for jobs set to charge it only when paying by card:
+// { tax, total }, where total is what the client pays on top, tax included.
 export function cardFeeFor(summary, amount) {
-  if (!summary?.cardFeeOnCard) return 0;
-  return toCents(amount * (Number(summary.cardFeePct) || 0) / 100 + (Number(summary.cardFeeFixed) || 0));
+  if (!summary?.cardFeeOnCard) return { tax: 0, total: 0 };
+  const fee = toCents(amount * (Number(summary.cardFeePct) || 0) / 100 + (Number(summary.cardFeeFixed) || 0));
+  const tax = toCents(fee * cardFeeTaxRate(summary) / 100);
+  return { tax, total: toCents(fee + tax) };
 }
 
 export function depositAmount(summary, pct) {

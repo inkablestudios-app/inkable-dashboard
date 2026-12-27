@@ -554,7 +554,6 @@ Compared with numbers worked out by hand. The money, tax, cost and owed totals i
 - A **cancelled job** showed the profit of its full price on the Sales tab and the job page, even if nothing was paid. Now it shows what you kept and its share of the costs, like Reports.
 - **Printed Sales list**: cancelled jobs said Estimate or Partial with a balance. Now they say Cancelled and owe nothing, and "Total collected" includes a deposit you kept, so it matches Reports.
 - Reports: profit is written with commas like the other amounts. Top clients and lead sources include a card fee paid at checkout, so they add up to the revenue shown.
-- Not changed: the card fee isn't taxed (being decided with the owner).
 - Tests: `tests/pass/new-r.mjs`.
 
 ## Refunds, "Who owes me" and the payment list (Dec 27)
@@ -567,3 +566,11 @@ Compared with numbers worked out by hand. The money, tax, cost and owed totals i
 - **Reports → Payment List.** A spreadsheet file with every payment and refund in the period shown: client, job, price before tax, sales tax, card fee, total and taxable sales. Totals match Reports and the Tax Report, and each column is explained at the bottom.
 - The job number on the Sales tab opens the job.
 - Tests: `tests/pass/new-s.mjs`.
+
+## Sales tax on the card fee (Dec 27, owner's decision; the owner will confirm the rule with the state)
+- The card fee on a taxable job is taxed like the rest of the price ($400 job: fee $12.56, tax $34.04 instead of $33.00, total $446.60). Tax-exempt clients pay the fee without tax.
+- Works both ways the fee can be charged: in the estimate total, or added at checkout when they pay by card. On documents a taxed fee is listed above the sales tax.
+- Jobs already saved keep the price they were quoted. "Use today's rates" in the pricer, or Settings → Re-price open estimates, adds the tax. Payments already made don't change.
+- Reports, the Tax Report and the payment list count a taxed fee as taxable sales. Fees charged before without tax stay out.
+- To turn it off: Settings → Shop → Card fee → "Charge sales tax on the card fee".
+- Tests: `tests/pass/new-t.mjs`.

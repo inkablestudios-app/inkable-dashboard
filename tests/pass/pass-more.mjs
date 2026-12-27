@@ -86,7 +86,7 @@ export default async function more(P){
     E(`editInPricer('${s.pid}')`); await sleep(15); check(E('gatherPricerPDFData().taxRate')===8.25,'reopening the old job keeps its 8.25%',E('gatherPricerPDFData().taxRate')); E('closePricer()');
     const cid=P.clients['Katy Coffee Co']; const n=P.bump(); E(`openPricer(${n},'${cid}')`); await sleep(15);
     U.pick(items()[0].querySelector('.li-vinyl'),'Fellers Black Label Banner'); U.type(items()[0].querySelector('.li-w'),48); U.type(items()[0].querySelector('.li-h'),24);
-    const g=E('gatherPricerPDFData()'); check(g.taxRate===8.5&&near(g.tax,g.taxable*0.085),'new estimate uses 8.5%');
+    const g=E('gatherPricerPDFData()'); check(g.taxRate===8.5&&near(g.tax,(g.taxable+g.processingFee)*0.085),'new estimate uses 8.5%');
     E('pricerCleanState=pricerSnapshot();closePricer()');
     await settings(async()=>{ U.type($('settingTaxRate'),8.25); }); }
 

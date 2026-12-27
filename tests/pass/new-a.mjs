@@ -85,7 +85,7 @@ await setX({tripBase:25,tripPerMile:1.5,tripFreeMiles:10});
 
 startScenario('A7','Tax rate for one job','new');
 { await job(()=>{ item(0,{desc:'x',mode:'flat',price:100}); U.type($('pricerTaxRate'),6.25); },{setupMins:0});
-  const x=g(); check(x.taxRate===6.25&&near(x.tax,6.25),'6.25% on this job',x.tax);
+  const x=g(); check(x.taxRate===6.25&&near(x.tax,6.44),'6.25% on this job, price and card fee',x.tax);
   const p=await save(num-1); check(JSON.parse(p.state.form.pricerData).taxRate===6.25,'saved with the job');
   const est=await pdfOf(()=>E(`generateSavedPDF('${p.id}','estimate')`)); check(/6\.25%/.test(est),'estimate PDF shows 6.25%');
   check(E('getRates().taxRate')===8.25,'shop rate unchanged'); }

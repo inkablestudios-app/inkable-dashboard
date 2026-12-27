@@ -30,3 +30,4 @@ Later tests, same setup:
 - `new-q.mjs`: the app's own pop-ups instead of the browser's (every question, yes and no). In the other tests `pass-lib.mjs` answers them right away.
 - `new-r.mjs`: Sales, Reports and the printed list against numbers worked out by hand (payments on both sides of a month end, refunds, cancelled jobs, extra revision, rush, other shop, tax-exempt).
 - `new-s.mjs`: refunds that aren't owed again (by hand, by card, client page), costs after a refund, the calendar on cancelled and deleted jobs, "Who owes me" and the payment list.
+- `new-t.mjs`: sales tax on the card fee (in the estimate, at checkout, tax-exempt, jobs quoted before, refunds, Reports, the switch in Settings).

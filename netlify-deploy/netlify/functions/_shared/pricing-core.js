@@ -107,6 +107,7 @@ const EXTRA_SETTINGS=[
   {key:'vendorMin',def:30,kind:'num',tab:'shop',group:'Items made by other shops',label:'But at least',help:'The least you add per item line. Design time is charged separately.',pre:'$'},
   {key:'hardwareList',def:[],kind:'hwlist',tab:'shop',group:'Saved hardware & extras',label:'Your list',help:'One per line: name | price | your cost. E.g. "H-stake | 3.50 | 1.20". For something another shop makes, write "other shop" instead of a price, then what they charge you for one, shipping included: "Item name | other shop | cost". The app works out the price. Leave the cost off until you know it. The client sees the item name, so keep the shop\'s name out of it. Add them to a job with "＋ Add saved item" in the pricer.'},
   {key:'feeFixed',def:0,kind:'num',tab:'shop',group:'Card fee',label:'Card fee — fixed part',help:'Added to the % above (Stripe charges 2.9% + $0.30). 0 = off.',pre:'$'},
+  {key:'taxCardFee',def:true,kind:'bool',tab:'shop',group:'Card fee',label:'Charge sales tax on the card fee',help:'On taxable jobs only. Texas counts a card fee as part of a taxable sale (Comptroller memo 202406004M, 2024). Jobs already saved keep the price they were quoted.'},
   {key:'feeMode',def:'always',kind:'select',tab:'shop',group:'Card fee',label:'When the card fee is charged',options:[['always','In the estimate total, when the job\'s box is ticked'],['cardOnly','Only when the client pays by card (added at checkout)']]},
   // Business tab
   {key:'bizAddress',def:'',kind:'text',tab:'business',group:'More contact details',label:'Address',help:'On estimates, invoices, receipts and the client page. Blank = left off.'},
@@ -141,7 +142,7 @@ const EXTRA_SETTINGS=[
   {key:'holdMonths',def:8,kind:'int',tab:'reminders',group:'More reminders',label:'Job on hold too long',help:'Remind me to cancel a job after this many months On Hold. 0 = off.',post:'months'},
   {key:'taxFiling',def:'quarterly',kind:'select',tab:'reminders',group:'More reminders',label:'Sales tax filing',options:[['monthly','Monthly'],['quarterly','Quarterly'],['yearly','Yearly']]},
 ];
-const RATES_ADDED_OFF={printLaborRate:0,cutLaborRate:0,lamLaborRate:0,rushPct:0,tripBase:0,tripPerMile:0,tripFreeMiles:0,qtyBreaks:[],feeFixed:0};
+const RATES_ADDED_OFF={printLaborRate:0,cutLaborRate:0,lamLaborRate:0,rushPct:0,tripBase:0,tripPerMile:0,tripFreeMiles:0,qtyBreaks:[],feeFixed:0,taxCardFee:false};
 const DEFAULT_BUSINESS={bizEmail:'inkablestudios@gmail.com',bizPhone:'',bizInstagram:'@inkablehtx',defaultNotes:'',defaultTerms:''};
 const PRICER_COST_CATS=[['materials','Materials'],['design','Design Labor'],['install','Install Labor'],['setup','Setup'],['hardware','Hardware']];
 function getRates(src){
@@ -170,7 +171,7 @@ function getRates(src){
     printLaborRate:pd.printLaborRate??0, cutLaborRate:pd.cutLaborRate??0, lamLaborRate:pd.lamLaborRate??0.15,
     custPrintRate:pd.custPrintRate??2.5, custCutRate:pd.custCutRate??1.5,
     rushPct:pd.rushPct??0, tripBase:pd.tripBase??0, tripPerMile:pd.tripPerMile??0, tripFreeMiles:pd.tripFreeMiles??0,
-    qtyBreaks:Array.isArray(pd.qtyBreaks)?pd.qtyBreaks:[], feeFixed:pd.feeFixed??0,
+    qtyBreaks:Array.isArray(pd.qtyBreaks)?pd.qtyBreaks:[], feeFixed:pd.feeFixed??0, taxCardFee:pd.taxCardFee??true,
     vendorPct:pd.vendorPct??30, vendorMin:pd.vendorMin??30,
   };
 }
@@ -195,7 +196,7 @@ function rateSnapshot(r){
     installSqftBasic:r.installLevels.basic.sqftPerHr,installSqftStandard:r.installLevels.standard.sqftPerHr,installSqftAdvanced:r.installLevels.advanced.sqftPerHr,
     processingFeeRate:r.processingFeeRate,myCostDesign:r.myCostDesign,myCostInstall:r.myCostInstall,myCostSetup:r.myCostSetup,
     printLaborRate:r.printLaborRate,cutLaborRate:r.cutLaborRate,lamLaborRate:r.lamLaborRate,custPrintRate:r.custPrintRate,custCutRate:r.custCutRate,
-    rushPct:r.rushPct,tripBase:r.tripBase,tripPerMile:r.tripPerMile,tripFreeMiles:r.tripFreeMiles,qtyBreaks:r.qtyBreaks,feeFixed:r.feeFixed,
+    rushPct:r.rushPct,tripBase:r.tripBase,tripPerMile:r.tripPerMile,tripFreeMiles:r.tripFreeMiles,qtyBreaks:r.qtyBreaks,feeFixed:r.feeFixed,taxCardFee:r.taxCardFee,
     vendorPct:r.vendorPct,vendorMin:r.vendorMin};
 }
 function jobRates(pd){ return pd&&pd.rates?getRates({...getPricingData(),...RATES_ADDED_OFF,...pd.rates}):getRates(); }
@@ -249,10 +250,13 @@ function priceJob(lineData,o){
   const disc=cents(discountAmount(o.dtype,o.dval,sub));
   let taxable=cents(sub-disc), minChargeAdj=0;
   if(o.minCharge&&taxable<nonNeg(o.minChargeVal)){ minChargeAdj=cents(nonNeg(o.minChargeVal)-taxable); taxable=add([taxable,minChargeAdj]); }
-  const tax=o.taxExempt?0:cents(taxable*o.taxRate/100);
-  const processingFee=o.feeOn&&taxable+tax>0.005?cents((taxable+tax)*o.feeRate/100+nonNeg(o.feeFixed)):0;
+  // The fee is worked out on the price with its tax. On a taxable job the fee is taxed too
+  // (feeTaxed), so the tax is then on the price and the fee together.
+  const priceTax=o.taxExempt?0:cents(taxable*o.taxRate/100), cardFeeTaxed=!!o.feeTaxed&&!o.taxExempt;
+  const processingFee=o.feeOn&&taxable+priceTax>0.005?cents((taxable+priceTax)*o.feeRate/100+nonNeg(o.feeFixed)):0;
+  const tax=cardFeeTaxed&&processingFee>0?cents(add([taxable,processingFee])*o.taxRate/100):priceTax;
   const total=add([taxable,tax,processingFee]);
-  return {lineData,totalMat,designTotal,totalInstall,setupTotal,hardwareOnly,subsTotal,hardwareTotal,rushPct,rushTotal,tripTotal,sub,disc,taxable,minChargeAdj,tax,processingFee,total};
+  return {lineData,totalMat,designTotal,totalInstall,setupTotal,hardwareOnly,subsTotal,hardwareTotal,rushPct,rushTotal,tripTotal,sub,disc,taxable,minChargeAdj,tax,processingFee,cardFeeTaxed,total};
 }
 function calcSavedLine(line, fallbackJobType, rates, vinyl, laminate, substrate){
   // Same guards as the live pricer (calcLine): qty at least 1, nothing negative.
@@ -367,7 +371,7 @@ function gatherPricerPDFDataFromSaved(p){
   // never silently add a fee to a job that was priced without it.
   const processingFeeOn=!!pd.processingFeeOn, taxExempt=!!pd.taxExempt, minCharge=!!pd.minCharge;
   const m=priceJob(lineData,{setupTotal:setupHrsTotal*rates.setupRate,hardware:nonNeg(pd.hardware),subs:nonNeg(pd.subs),
-    dtype,dval,minCharge,minChargeVal:nonNeg(pd.minChargeVal),taxExempt,taxRate,feeOn:processingFeeOn&&pd.feeMode!=='cardOnly',feeRate:rates.processingFeeRate,feeFixed:rates.feeFixed,
+    dtype,dval,minCharge,minChargeVal:nonNeg(pd.minChargeVal),taxExempt,taxRate,feeOn:processingFeeOn&&pd.feeMode!=='cardOnly',feeRate:rates.processingFeeRate,feeFixed:rates.feeFixed,feeTaxed:rates.taxCardFee,
     rush:!!pd.rush,rushPct:pd.rushPct!=null?nonNeg(pd.rushPct):rates.rushPct,trip:!!pd.trip,tripMiles:nonNeg(pd.tripMiles),tripBase:rates.tripBase,tripPerMile:rates.tripPerMile,tripFreeMiles:rates.tripFreeMiles});
 
   const clients=getClients();

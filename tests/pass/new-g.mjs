@@ -28,7 +28,7 @@ E(`openPricer(${num++},'${cid}')`); await sleep(15);
 check($('minChargeVal').value==='40','new estimate starts at the pickup minimum ($40)');
 L.fillItem(D,items()[0],{desc:'Decal',vinyl:'Oracal 651 Intermediate Cal',printed:false,w:12,h:12,install:{hrs:0,mins:15}}); E('recalc()');
 check($('minChargeVal').value==='150','an item with installation → $150 minimum',$('minChargeVal').value);
-{ const tax=cent(150*0.0825), fee=cent((150+tax)*0.029); check(near(g().total,cent(150+tax+fee)),'job billed at the install minimum',g().total); }
+{ const fee=cent((150+cent(150*0.0825))*0.029), tax=cent((150+fee)*0.0825); check(near(g().total,cent(150+tax+fee)),'job billed at the install minimum',g().total); }
 U.tick(items()[0].querySelector('.li-install-chk'),false); E('recalc()'); check($('minChargeVal').value==='40','install unticked → back to $40');
 U.type($('minChargeVal'),60); U.tick(items()[0].querySelector('.li-install-chk'),true); E('recalc()');
 check($('minChargeVal').value==='60','a minimum you typed yourself is kept');

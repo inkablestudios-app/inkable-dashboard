@@ -87,6 +87,10 @@ export default async (req) => {
     const priceBack = payments.filter(recorded).reduce((s, p) => s - (Number(p.amount) || 0), 0);
     const total = refund.amount / 100;
     const fee = Number(pm.cardFee) > 0 ? toCents(Math.max(0, total - Math.max(0, pm.amount - priceBack))) : 0;
+    // The sales tax inside that fee goes back with it, in proportion (to the cent over all refunds).
+    const feeBack = payments.filter(recorded).reduce((s, p) => s - (Number(p.cardFee) || 0), 0);
+    const feeTaxAt = f => toCents(f * (Number(pm.cardFeeTax) || 0) / Number(pm.cardFee));
+    const feeTax = fee > 0 ? toCents(feeTaxAt(feeBack + fee) - feeTaxAt(feeBack)) : 0;
     // The part of the price the client doesn't have to pay again.
     const off = Math.min(Math.max(0, toCents(Number(notOwed) || 0)), toCents(total - fee));
     const entry = {
@@ -99,6 +103,7 @@ export default async (req) => {
       refundOf: paymentId,
       ...(off > 0 ? { notOwed: off } : {}),
       ...(fee > 0 ? { cardFee: -fee } : {}),
+      ...(feeTax > 0 ? { cardFeeTax: -feeTax } : {}),
     };
 
     // The money is already on its way: whatever happens from here, say so.

@@ -30,7 +30,7 @@ items()[1].querySelector('.line-del').click(); await sleep(5);
 check(E('pricerSnapshot()===pricerCleanState'),'removing it again: back to unchanged');
 note.querySelector('button').click(); await sleep(10);
 const t2=E('gatherPricerPDFData().total');
-const exp2=L.r2(((0.6+0.15)*8+3.1*8)*3+10); const exp2t=L.r2(L.r2(exp2+L.r2(exp2*0.0825))+L.r2((exp2+L.r2(exp2*0.0825))*0.029));
+const exp2=L.r2(((0.6+0.15)*8+3.1*8)*3+10); const fee2=L.r2((exp2+L.r2(exp2*0.0825))*0.029), exp2t=L.r2(exp2+fee2+L.r2((exp2+fee2)*0.0825)); // today's rates tax the card fee
 check(near(t2,exp2t,0.011),`"Use today's rates": re-priced at markup 3 and today's prices (${exp2t})`,t2);
 check(note.style.display==='block'&&/Using today's rates/.test(note.textContent)&&!note.querySelector('button'),'notice now says it uses today\'s rates',note.textContent);
 check(!E('pricerSnapshot()===pricerCleanState'),'now counts as a change (asks before closing)');

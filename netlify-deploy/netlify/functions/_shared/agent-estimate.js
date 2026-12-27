@@ -148,7 +148,7 @@ function build(job, prefs, now) {
     subsTotal: d.subsTotal, rushTotal: d.rushTotal, rushPct: d.rushPct, tripTotal: d.tripTotal, disc: d.disc, dtype: d.dtype, dval: d.dval,
     sub: d.sub, taxable: d.taxable, tax: d.tax, taxRate: d.taxRate, total: d.total, taxExempt: d.taxExempt,
     processingFee: d.processingFee, processingFeeOn: d.processingFeeOn, minChargeAdj: d.minChargeAdj || 0,
-    depositPct: pd.depositPct, paySchedule: pd.paySchedule, cardFeeOnCard: !!d.cardFeeOnCard, cardFeePct: d.cardFeePct, cardFeeFixed: d.cardFeeFixed,
+    depositPct: pd.depositPct, paySchedule: pd.paySchedule, cardFeeOnCard: !!d.cardFeeOnCard, cardFeePct: d.cardFeePct, cardFeeFixed: d.cardFeeFixed, cardFeeTaxed: !!d.cardFeeTaxed,
     taxCert: d.taxCert || "", quotedAt: pd.quotedAt, validDays: pd.validDays,
   };
   if (!(d.total > 0)) return { missing: [{ who: "owner", field: "job", message: "This job prices at $0.00. Check the materials in Settings." }], warnings, assumptions };
