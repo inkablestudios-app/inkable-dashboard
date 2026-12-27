@@ -1,5 +1,5 @@
 import { db } from "./_shared/db.js";
-import { jobDepositPct, depositAmount, paidSoFar, needsAcceptance, nextPayment, cardFeeFor, STRIPE_MIN, toCents, withWaiver } from "./_shared/pay.js";
+import { jobDepositPct, depositAmount, paidSoFar, needsAcceptance, isProofing, nextPayment, cardFeeFor, STRIPE_MIN, toCents, withWaiver } from "./_shared/pay.js";
 
 
 // Raw REST calls to Stripe's API — no SDK, to keep this dependency-free
@@ -54,7 +54,7 @@ export default async (req) => {
 
     const rows = await db.sql`
       SELECT ps.token, ps.project_id, ps.checkout_session_id, c.email AS client_email,
-             ps.estimate_accepted_at, ps.estimate_accepted_total, p.name AS job_name, p.est_no, p.state, jm.payments, jm.status, jm.tags
+             ps.estimate_accepted_at, ps.estimate_accepted_total, p.name AS job_name, p.est_no, p.state, jm.payments, jm.status, jm.tags, jm.proof_link
       FROM proof_shares ps
       JOIN projects p ON p.id = ps.project_id
       LEFT JOIN job_meta jm ON jm.project_id = ps.project_id
@@ -90,7 +90,7 @@ export default async (req) => {
     // and again if the job was re-priced after the client accepted.
     // Expired estimates can't be accepted, so this also blocks paying one.
     const accepted = !!(r.estimate_accepted_at && Math.abs(Number(r.estimate_accepted_total) - Number(summary.total)) < 0.005);
-    if (needsAcceptance({ accepted, acceptedAt: r.estimate_accepted_at, paid })) {
+    if (needsAcceptance({ accepted, acceptedAt: r.estimate_accepted_at, paid, proofing: isProofing(r.proof_link, r.status) })) {
       return Response.json({ error: paid > 0.005 ? "This estimate was updated. Please review and accept the new total first." : "Please accept the estimate first." }, { status: 400 });
     }
     // The client's last checkout may already be paid while Stripe's notice

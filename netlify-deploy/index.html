@@ -3288,7 +3288,7 @@ function drawJobPage(){
     <div class="cp-section"><span>Send to client</span></div>
     <div class="cp-box jp-send" style="font-size:12px;margin-bottom:18px">
       <div id="clientLinkSection-${pid}"><div style="font-size:10.5px;color:var(--muted)">Checking for a client link…</div></div>
-      <div style="font-size:10.5px;color:var(--muted2);margin-top:8px;line-height:1.5">One private link for this job: the client sees the estimate, accepts and pays there, and the proof shows up on the same link once it's uploaded.</div>
+      <div style="font-size:10.5px;color:var(--muted2);margin-top:8px;line-height:1.5">One private link for this job: the client sees the estimate, accepts and pays there. Once the proof is up, it takes the estimate's place on the same link, and the total and payment stay.</div>
     </div>
     <div class="cp-cols">
       <div>
@@ -5065,7 +5065,7 @@ function buildNotifs(){
   let accepted=readJSONKey(ACCEPT_KEY,{})||{};
   Object.entries(accepted).forEach(([pid,a])=>{
     const p=byId.get(pid); if(!p)return;
-    addNews(item('accept|'+pid+'|'+a.at,'accept',p,new Date(a.at).getTime(),`Accepted the estimate (${fmt(Number(a.total))}), signed "${a.name||''}"`,{icon:'✍️'}));
+    addNews(item('accept|'+pid+'|'+a.at,'accept',p,new Date(a.at).getTime(),`Accepted the estimate (${fmt(Number(a.total))})`,{icon:'✍️'}));
   });
   projects.forEach(p=>{
     let sum=0;
@@ -6566,7 +6566,7 @@ function buildClientLinkEmail(jobId,shareUrl){
   const job=(p&&jobDescOf(p))||p?.name||'your project';
   const subject=`Your project with Inkable Studios${p?.estNo?' — '+p.estNo:''}`;
   const what=meta.proofLink
-    ?'you can see your proof and estimate, and pay any balance,'
+    ?'you can see your proof and pay any balance'
     :'here are your estimate and project details'+(depositWaived(jobId)?'':'. You can also pay the deposit to get started');
   const body=`Hi ${first},\n\nThanks for choosing Inkable Studios! For ${job}, ${what} at this link:\n\n${shareUrl}\n\nAny questions, just reply to this email.\n\nInkable Studios`;
   return {to:cl?.email||'',subject,body};

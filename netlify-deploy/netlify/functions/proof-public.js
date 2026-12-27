@@ -1,5 +1,5 @@
 import { db } from "./_shared/db.js";
-import { jobDepositPct, depositAmount, paidSoFar, needsAcceptance, nextPayment, cardFeeFor, STRIPE_MIN, depositWaived, withWaiver } from "./_shared/pay.js";
+import { jobDepositPct, depositAmount, paidSoFar, needsAcceptance, isProofing, nextPayment, cardFeeFor, STRIPE_MIN, depositWaived, withWaiver } from "./_shared/pay.js";
 
 
 // Converts a Google Drive "view" link into the embeddable "preview" format
@@ -124,7 +124,8 @@ export default async (req) => {
       const paymentConfirmed = !!session && (payments || []).some(p => p.stripeSessionId === session);
       const accepted = !!(r.estimate_accepted_at && estimateSummary &&
         Math.abs(Number(r.estimate_accepted_total) - Number(estimateSummary.total)) < 0.005);
-      const mustAccept = !!estimateSummary && needsAcceptance({ accepted, acceptedAt: r.estimate_accepted_at, paid });
+      const proofing = isProofing(r.proof_link, r.status);
+      const mustAccept = !!estimateSummary && needsAcceptance({ accepted, acceptedAt: r.estimate_accepted_at, paid, proofing });
       const validity = estimateValidity(estimateSummary);
       // Expiry only matters while the client still has to accept this price.
       const expired = !!(validity.expiresAt && Date.now() > validity.expiresAt && mustAccept);
@@ -166,6 +167,9 @@ export default async (req) => {
         paymentConfirmed,
         // Accept box shown (first payment, or re-priced since accepting).
         needsAcceptance: mustAccept,
+        // With a proof up, the page leaves the estimate out (the total and the
+        // payment stay), unless there's a new price to accept.
+        hideEstimate: proofing && !mustAccept,
         // This job's own deposit % if it has one, else the shop default, and
         // the exact amount Stripe would charge for it.
         depositPct,
@@ -194,20 +198,20 @@ export default async (req) => {
     if (req.method === "POST") {
       const body = await req.json();
 
-      // Client accepts the estimate: typed name as signature + the exact
-      // total they saw. Doesn't change the job status (that stays yours);
+      // Client accepts the estimate: the exact total they saw, recorded with
+      // the date and the client's name on the job (they don't type one). Doesn't change the job status (that stays yours);
       // it marks the job as committed and alerts you on the Dashboard.
       if (body.action === "accept-estimate") {
-        const name = String(body.name || "").trim().slice(0, 120);
-        if (name.length < 2) return Response.json({ error: "Please type your full name." }, { status: 400 });
         const rows = await db.sql`
-          SELECT ps.project_id, p.state, jm.status FROM proof_shares ps JOIN projects p ON p.id = ps.project_id
+          SELECT ps.project_id, p.state, jm.status, c.name AS client_name FROM proof_shares ps JOIN projects p ON p.id = ps.project_id
+          LEFT JOIN clients c ON c.id = p.client_id
           LEFT JOIN job_meta jm ON jm.project_id = ps.project_id
           WHERE ps.token = ${token}`;
         if (!rows.length) return Response.json({ error: "This link isn't valid." }, { status: 404 });
         if (rows[0].status === "cancelled") return Response.json({ error: "This job was cancelled." }, { status: 400 });
         let st = rows[0].state;
         if (typeof st === "string") { try { st = JSON.parse(st); } catch { st = {}; } }
+        const name = String(rows[0].client_name || st?.form?.billingName || "").trim().slice(0, 120) || "the client";
         const total = Number(st?.form?.estimateSummary?.total);
         if (!(total > 0)) return Response.json({ error: "There's no estimate to accept yet." }, { status: 400 });
         // Record only the price the client was looking at. If the job was

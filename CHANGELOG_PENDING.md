@@ -467,3 +467,11 @@
   but it can't open Google.
 - `pdfjs/` is Mozilla's free PDF viewer code, kept with the app. Each viewing uses a little Netlify bandwidth, about the size of the file
   (Netlify's pricing page: 20 credits per GB, so about 0.1 credit for a 5 MB proof).
+
+## Shorter client page: no name to write, no estimate once the proof is up (Dec 26)
+- **No name box.** To accept the estimate the client ticks one box ("I accept this estimate … and agree to the terms above") and pays. The app records the
+  date, the total and the client's name from the job.
+- Once a job has a proof and is past Awaiting Artwork, the client page leaves out the estimate, its visual and the accept box. The total stays at the
+  top, and so do the payment buttons.
+- If the price changes after they accepted it online, the estimate and the accept box come back until they accept the new total.
+- A job that was never accepted online can pay its deposit or balance at the proof step without accepting first.

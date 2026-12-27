@@ -62,10 +62,15 @@ export function paidSoFar(payments) {
 // The client must (re)accept before paying when nothing is paid yet, or
 // when they accepted a different total (the job was re-priced since).
 // Older jobs paid before online acceptance existed have no record and
-// carry on as before.
-export function needsAcceptance({ accepted, acceptedAt, paid }) {
-  return !accepted && (paid <= 0.005 || !!acceptedAt);
+// carry on as before. Once the proof is up, a job that never had an online
+// acceptance isn't asked for one any more (it was agreed another way), but a
+// new price after accepting still is.
+export function needsAcceptance({ accepted, acceptedAt, paid, proofing }) {
+  return !accepted && ((paid <= 0.005 && !proofing) || !!acceptedAt);
 }
+
+// The job has moved past the estimate: a proof is up for the client.
+export const isProofing = (proofLink, status) => !!proofLink && !["send", "art", "cancelled"].includes(status || "send");
 
 // Stripe won't take a card payment under 50 cents.
 export const STRIPE_MIN = 0.5;
