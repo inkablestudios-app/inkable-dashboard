@@ -532,3 +532,12 @@ No price, tax or business rule changed.
 - **Odd characters** (&, <, quotes) in names, notes and addresses show as typed everywhere.
 - **Tablet held sideways / small windows (821 to 1120px).** Projects, Sales and the pricer's Total fit the screen. Tags wrap instead of covering the date.
 - Tests: `tests/pass/new-o.mjs`.
+
+## Replacing a proof that's already approved (Dec 27)
+- Uploading a new file on a job at Proof Approved, In Production or Done opens a pop-up after the file is picked: "This proof is already approved. Should the client approve the new version too?"
+  - **Yes, ask them again**: the client's old approval is cleared and the job goes back to Awaiting Proof Approval. If the server can't be reached, the old proof stays up.
+  - **No, keep it approved**: only the file changes. The status and the client's approval stay, so their page shows the new version as approved.
+  - Closed without a choice: nothing is uploaded and the old proof stays.
+- It also asks when the client approved and this device hadn't heard yet. Before, the approval was cleared while the job still said Proof Approved.
+- Neither choice adds the $20 extra revision. If the client is asked again and then asks for changes, that counts as a revision like any other, and is added once.
+- Every proof upload goes through `putProofOnJob`. Tests: `tests/pass/new-p.mjs`.

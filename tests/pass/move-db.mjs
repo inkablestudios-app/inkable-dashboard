@@ -30,7 +30,7 @@ E("{const s=getPricingData();s.markup=2.7;localStorage.setItem(PRICING_KEY,JSON.
 check((await old.query('SELECT COUNT(*)::int n FROM projects')).rows[0].n===1,'job saved in the old database');
 const newProjects=(await neu.query(`SELECT COUNT(*)::int n FROM projects`)).rows[0].n;
 check(newProjects===0,'new database has the tables but no data yet');
-check((await neu.query('SELECT COUNT(*)::int n FROM inkable_migrations')).rows[0].n===16,'all 16 migrations set up in the new database');
+check((await neu.query('SELECT COUNT(*)::int n FROM inkable_migrations')).rows[0].n===19,'all 19 migrations set up in the new database');
 let st=(await api('db-transfer')).body;
 check(st.configured&&!st.moved&&st.oldCounts.projects===1&&st.oldCounts.proof_shares===1&&st.oldCounts.app_auth===1&&st.newCounts.projects===0,'status: ready to move, counts shown',JSON.stringify(st));
 
@@ -52,7 +52,7 @@ const before=(await old.query('SELECT COUNT(*)::int n FROM projects')).rows[0].n
 E(`openPricer(2002,'${cid}')`); await sleep(15); L.fillItem(D,items()[0],{desc:'Banner',mode:'flat',price:90}); L.fillJob(D,{setupMins:0}); E('recalc()'); $('pricerSaveBtn').click(); await sleep(90); E('closePricer()');
 check((await neu.query('SELECT COUNT(*)::int n FROM projects')).rows[0].n===2&&(await old.query('SELECT COUNT(*)::int n FROM projects')).rows[0].n===before,'a new job goes to the new database; the old one is untouched');
 const pub=(await api('proof-public?token='+tok)).body;
-check(pub.estimateAccepted&&pub.estimateAccepted.name==='Pat Client'&&near(pub.paid,100),'an existing client link still works (acceptance and payment shown)',JSON.stringify({a:pub.estimateAccepted,paid:pub.paid}));
+check(pub.estimateAccepted&&pub.estimateAccepted.name==='Brazos Valley Plumbing'&&near(pub.paid,100),'an existing client link still works (acceptance and payment shown)',JSON.stringify({a:pub.estimateAccepted,paid:pub.paid}));
 const sync=(await api('sync-all')).body;
 check(sync.projects.length===2&&sync.clients.length===1&&sync.pricing?.markup===2.7||sync.projects.length===2&&sync.clients.length===1,'sync brings everything from the new database',JSON.stringify({p:sync.projects?.length,c:sync.clients?.length}));
 check((await neu.query(`SELECT password_hash FROM app_auth WHERE id=1`)).rows[0].password_hash==='hash123','login password came over (same password works)');

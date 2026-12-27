@@ -508,6 +508,9 @@ summary.nt-sub{padding:8px 0;cursor:pointer}
 .modal-tag-btn.active-hold{background:#292524;color:#a8a29e;border-color:#44403c}
 .jp-date{background:var(--dark);border:1px solid var(--border);border-radius:6px;padding:5px 8px;color:var(--text);font-size:12px;font-family:inherit;color-scheme:dark}
 .jp-nodep,.jp-due{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);font-size:12px;color:var(--muted);line-height:1.5}
+.proof-again{display:block;width:100%;box-sizing:border-box;text-align:left;padding:12px 14px;margin-bottom:8px;border-radius:8px;border:1px solid var(--border);background:var(--dark);color:var(--text);font-size:13px;font-family:'DM Sans',sans-serif;cursor:pointer}
+.proof-again:hover,.proof-again:focus-visible{border-color:var(--blue)}
+.proof-again span{display:block;font-size:11.5px;color:var(--muted);line-height:1.45;margin-top:3px}
 .cancel-reasons{display:flex;flex-wrap:wrap;gap:8px}
 .cancel-reason{padding:10px 14px;border-radius:8px;border:1px solid var(--border);background:var(--dark);color:var(--text);font-size:13px;font-weight:600;font-family:'DM Sans',sans-serif;cursor:pointer}
 .cancel-reason.on{border-color:var(--blue);background:var(--blue);color:#fff}
@@ -1398,6 +1401,23 @@ summary.nt-sub{padding:8px 0;cursor:pointer}
     <div class="modal-actions">
       <button class="btn btn-ghost" onclick="closeWipeJob()">Keep the job</button>
       <button class="btn danger-btn" id="wipeJobGo" onclick="confirmWipeJob()" disabled>Delete the job</button>
+    </div>
+  </div>
+</div>
+
+<!-- A new file for a proof that's already approved: ask the client again, or not -->
+<div class="modal-overlay" id="proofAgainModal">
+  <div class="modal" style="width:420px" role="dialog" aria-modal="true" aria-labelledby="proofAgainTitle">
+    <div class="modal-header">
+      <h2 id="proofAgainTitle">Replace the approved proof?</h2>
+      <button class="modal-close" aria-label="Close" onclick="answerProofAgain(null)">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="proofAgainLine" style="font-size:12px;color:var(--muted);margin-bottom:12px;overflow-wrap:anywhere"></div>
+      <div style="font-size:14px;font-weight:600;color:var(--text);line-height:1.45;margin-bottom:14px">This proof is already approved. Should the client approve the new version too?</div>
+      <button type="button" class="proof-again" id="proofAgainYes" onclick="answerProofAgain('ask')"><b>Yes, ask them again</b><span id="proofAgainYesNote"></span></button>
+      <button type="button" class="proof-again" id="proofAgainNo" onclick="answerProofAgain('keep')"><b>No, keep it approved</b><span id="proofAgainNoNote"></span></button>
+      <div id="proofAgainFoot" style="font-size:11px;color:var(--muted);line-height:1.5;margin-top:12px"></div>
     </div>
   </div>
 </div>
@@ -5528,6 +5548,7 @@ const ESCAPE_CLOSE_ORDER=[
   ['clientLogModal',closeClientLog],
   ['clientFormModal',closeClientForm],
   ['clientDetailModal',closeClientDetail],
+  ['proofAgainModal',()=>answerProofAgain(null)],
   ['cancelJobModal',closeCancelJob],
   ['refundModal',closeRefund],
   ['wipeJobModal',closeWipeJob],
@@ -6518,6 +6539,63 @@ async function uploadProofFile(jobId,file){
   return {link:linkData.webViewLink,fileId:uploaded.id};
 }
 
+// Puts a new proof file on a job. Every proof upload goes through here.
+// If the job's proof is already approved, a pop-up asks first whether the client
+// has to approve the new version too. Returns false if it was closed without a
+// choice: then nothing is uploaded and the old proof stays.
+async function putProofOnJob(jobId,file){
+  const choice=await approvedProofChoice(jobId,file);
+  if(choice===null)return false;
+  const {link}=await uploadProofFile(jobId,file);
+  if(choice==='ask'){
+    // The old approval goes first. If the server can't be reached, the old proof stays up:
+    // the client's page must never show the new version as approved by them.
+    let hasLink;
+    try{ hasLink=await clearClientAnswer(jobId); }
+    catch(e){ throw new Error('The server couldn\'t be reached, so the old proof is still up. Try again.'); }
+    const meta=getJobMeta(jobId);
+    setJobMeta(jobId,{...meta,proofLink:link,status:meta.status==='cancelled'?meta.status:'awaiting'});
+    renderProjects(); renderSales();
+    if(hasLink&&document.getElementById('clientLinkSection-'+jobId))loadClientLinkStatus(jobId);
+    showToast('✅','New proof is up','It needs the client\'s approval again. '+(hasLink?'Send them the proof email from the job.':'Get the client link from the job and send it to them.'),{duration:9000});
+  }else{
+    setJobMeta(jobId,{...getJobMeta(jobId),proofLink:link});
+    renderProjects();
+    // A new version goes back to "waiting on them", with fresh Approve / Request
+    // Changes buttons, and adds the extra revision if it is one. Not when it stays approved.
+    if(choice==='keep')showToast('✅','New proof is up','The job stays approved. The client wasn\'t asked again.',{duration:7000});
+    else await resetClientResponseAndMarkAwaiting(jobId,true);
+  }
+  return true;
+}
+// 'ask' or 'keep' from the pop-up, null if it was closed, '' if there's nothing to ask.
+async function approvedProofChoice(jobId,file){
+  if(!getJobMeta(jobId).proofLink)return '';
+  // The client may have answered since this device last looked.
+  let share=null;
+  try{ share=await getProofShare(jobId); if(share.exists)takeClientAnswer(jobId,share); }catch(e){}
+  const status=getJobMeta(jobId).status;
+  if(!['approved','prod','done'].includes(status))return '';
+  return askProofAgain(jobId,file,status,share?.response==='approved');
+}
+let proofAgainDone=null;
+function askProofAgain(jobId,file,status,clientApproved){
+  if(proofAgainDone)answerProofAgain(null);
+  const p=getProjects().find(x=>x.id===jobId), cl=getClients().find(c=>c.id===p?.clientId), set=(id,t)=>document.getElementById(id).textContent=t;
+  set('proofAgainLine',(cl?cl.name:(p?.state?.form?.billingName||'—'))+' — '+(p?.estNo||'')+' · '+file.name);
+  set('proofAgainYesNote',`The job goes back to "${STATUS_LABELS.awaiting}".`);
+  set('proofAgainNoNote',`The job stays at "${STATUS_LABELS[status]}".`+(clientApproved?' Their page will show the new version as approved by them.':''));
+  set('proofAgainFoot',(Number(setting('revisionFee'))>0?`Neither choice adds the ${feeText()} extra revision. If this one should be charged, press "＋ Extra revision" on the job. `:'')+'Close this window to leave the old proof up.');
+  document.getElementById('proofAgainModal').classList.add('open');
+  document.getElementById('proofAgainYes').focus();
+  return new Promise(done=>{ proofAgainDone=done; });
+}
+function answerProofAgain(choice){
+  document.getElementById('proofAgainModal').classList.remove('open');
+  const done=proofAgainDone; proofAgainDone=null;
+  if(done)done(choice);
+}
+
 // Row-level proof upload — clicking the paperclip directly in the
 // Projects list, with no proof yet, should go straight to a file picker,
 // not require opening the job first. Reuses the same upload pipeline the
@@ -6536,15 +6614,9 @@ function handleRowProofFileSelected(inputEl){
   if(!file)return;
   if(btn){ btn.textContent='⏳'; btn.disabled=true; }
   if(jpStatus){ jpStatus.textContent='Uploading…'; jpStatus.style.color='var(--muted)'; }
-  uploadProofFile(jobId,file).then(async ({link})=>{
-    const meta=getJobMeta(jobId);
-    setJobMeta(jobId,{...meta,proofLink:link});
+  putProofOnJob(jobId,file).then(done=>{
     renderProjects();
-    // Same as the job window: a new proof on a job that already has a client
-    // link sends it back to "waiting on them" with fresh Approve/Request
-    // Changes buttons (this button used to skip that).
-    await resetClientResponseAndMarkAwaiting(jobId,true);
-    renderProjects();
+    const st=document.getElementById('jp-proof-status'); if(st&&!done){ st.textContent='Not replaced. The old proof is still up.'; st.style.color='var(--muted)'; }
   }).catch(err=>{
     console.error('Proof upload error:',err);
     alert('Proof upload failed: '+err.message);
@@ -6559,18 +6631,9 @@ function handleProofFileSelected(jobId,inputEl){
   if(!file)return;
   const statusEl=document.getElementById('proofUploadStatus');
   if(statusEl){ statusEl.textContent='Uploading…'; statusEl.style.color='var(--muted)'; }
-  uploadProofFile(jobId,file).then(async ({link})=>{
-    const meta=getJobMeta(jobId);
-    setJobMeta(jobId,{...meta,proofLink:link});
-    if(statusEl){ statusEl.textContent='Uploaded ✓'; statusEl.style.color='var(--green)'; }
+  putProofOnJob(jobId,file).then(done=>{
     renderProofSection(jobId);
     renderProjects();
-
-    // If a client link already exists, this is a resend after changes —
-    // not a first upload — so the job goes back to "waiting on them,"
-    // and their old response gets cleared so the page shows fresh
-    // Approve/Request Changes options for the updated proof.
-    await resetClientResponseAndMarkAwaiting(jobId,true);
   }).catch(err=>{
     console.error('Proof upload error:',err);
     if(statusEl){ statusEl.textContent='Upload failed: '+err.message; statusEl.style.color='var(--red)'; }
@@ -6655,6 +6718,33 @@ function handleEstimateVisualSelected(jobId,inputEl){
 function fmtShareDate(iso){
   return iso?new Date(iso).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}):'';
 }
+function proofShareHeaders(){
+  const token=localStorage.getItem(AUTH_TOKEN_KEY);
+  return {'Content-Type':'application/json',...(token?{'Authorization':'Bearer '+token}:{})};
+}
+async function getProofShare(jobId){
+  const res=await fetch(CLOUD_API_BASE+'/proof-share?projectId='+encodeURIComponent(jobId),{headers:proofShareHeaders()});
+  if(!res.ok)throw new Error('Server returned '+res.status);
+  return res.json();
+}
+// Takes the client's answer off their page. False if the job has no client link yet.
+async function clearClientAnswer(jobId){
+  if(!(await getProofShare(jobId)).exists)return false;
+  const res=await fetch(CLOUD_API_BASE+'/proof-share',{method:'POST',headers:proofShareHeaders(),body:JSON.stringify({projectId:jobId,resetResponse:true})});
+  if(!res.ok)throw new Error('Server returned '+res.status);
+  return true;
+}
+// The client answers on their page, so this device may not know yet. Only an answer
+// newer than the job's last status change counts, and a job already in production, done
+// or cancelled stays where it is. The server already holds this status, so it's only
+// updated on this device. True if it changed.
+function takeClientAnswer(jobId,data){
+  if(!data.response)return false;
+  const status=data.response==='approved'?'approved':'revision', at=new Date(data.responseAt).getTime()||0, meta=getJobMeta(jobId);
+  if(meta.status===status||!(at>(Number(meta.statusAt)||0))||['prod','done','cancelled'].includes(meta.status))return false;
+  const m=getMeta(); m[jobId]={...meta,status,statusAt:at}; saveMeta(m);
+  return true;
+}
 async function loadClientLinkStatus(jobId){
   const container=document.getElementById('clientLinkSection-'+jobId);
   if(!container)return;
@@ -6664,11 +6754,7 @@ async function loadClientLinkStatus(jobId){
   // background check clobber that manual change when it resolves later.
   const statusBeforeCheck=getJobMeta(jobId).status;
   try{
-    const token=localStorage.getItem(AUTH_TOKEN_KEY);
-    const headers=token?{'Authorization':'Bearer '+token}:{};
-    const res=await fetch(CLOUD_API_BASE+'/proof-share?projectId='+encodeURIComponent(jobId),{headers});
-    if(!res.ok)throw new Error('Server returned '+res.status);
-    const data=await res.json();
+    const data=await getProofShare(jobId);
     clientLinkFetchedAt[jobId]=Date.now();
     renderClientLinkSection(jobId,data.exists?data:null);
 
@@ -6679,21 +6765,11 @@ async function loadClientLinkStatus(jobId){
     // fetching this job's share status anyway, rather than waiting on
     // the next full login to notice. Only apply it if nothing else changed
     // this job's status while we were waiting on the network.
-    if(data.exists&&data.response){
-      const expectedStatus=data.response==='approved'?'approved':'revision';
-      const respondedAt=new Date(data.responseAt).getTime()||0;
-      const meta=getJobMeta(jobId);
-      // Only an answer newer than the job's last status change counts, and a
-      // job already in production, done or cancelled stays where it is. The server
-      // already holds this status, so it's only updated on this device.
-      if(meta.status!==expectedStatus&&meta.status===statusBeforeCheck&&respondedAt>(Number(meta.statusAt)||0)
-         &&!['prod','done','cancelled'].includes(meta.status)){
-        const m=getMeta(); m[jobId]={...meta,status:expectedStatus,statusAt:respondedAt}; saveMeta(m);
-        const statusSelect=document.getElementById('modal-status');
-        if(statusSelect&&currentJobId===jobId)statusSelect.value=expectedStatus;
-        renderProjects();
-        renderSales();
-      }
+    if(data.exists&&getJobMeta(jobId).status===statusBeforeCheck&&takeClientAnswer(jobId,data)){
+      const statusSelect=document.getElementById('modal-status');
+      if(statusSelect&&currentJobId===jobId)statusSelect.value=getJobMeta(jobId).status;
+      renderProjects();
+      renderSales();
     }
   }catch(err){
     console.warn('Could not check client link status:',err);

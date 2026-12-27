@@ -26,3 +26,4 @@ Later tests, same setup:
 - `new-m.mjs`: extra revisions on the last payment, the final invoice's date, and the payment reminders.
 - `new-n.mjs`: the rush % on one job, items made by other shops (cost + %, minimum), what the client can see of them, and the agent with a saved cost.
 - `new-o.mjs`: the Dec 27 bug pass (rows that add up, unsaved notes, the client page while a payment confirms, odd characters, cancelled jobs, Drive and Calendar errors, PDFs, restore).
+- `new-p.mjs`: replacing a proof that's already approved (the pop-up, each answer, the $20 extra revision, no connection).
