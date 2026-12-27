@@ -22,4 +22,4 @@ Later tests, same setup:
 - `new-j.mjs`: refunding a card payment through Stripe, deleting test payments, and deleting a job that has payments.
 - `agent-api.mjs`: the AI agent's address (set `REAL_AUTH=1` with the real `_shared/auth.js` to also check that its key opens nothing else).
 - `new-k.mjs`: the proof emails, what the client confirms when approving, and when they opened the proof.
-- `new-l.mjs`: the file the client page draws the proof from (which files a link can open, big files in pieces, what is refused), and the estimate and name leaving the page once a proof is up.
+- `new-l.mjs`: the file the client page draws the proof from (which files a link can open, big files in pieces, what is refused), the estimate leaving the page once a proof is up, and paying as the acceptance.

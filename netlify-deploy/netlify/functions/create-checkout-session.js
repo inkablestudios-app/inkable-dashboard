@@ -1,5 +1,5 @@
 import { db } from "./_shared/db.js";
-import { jobDepositPct, depositAmount, paidSoFar, needsAcceptance, isProofing, nextPayment, cardFeeFor, STRIPE_MIN, toCents, withWaiver } from "./_shared/pay.js";
+import { jobDepositPct, depositAmount, paidSoFar, needsAcceptance, isProofing, nextPayment, cardFeeFor, STRIPE_MIN, toCents, withWaiver, estimateValidity, acceptName } from "./_shared/pay.js";
 
 
 // Raw REST calls to Stripe's API — no SDK, to keep this dependency-free
@@ -46,14 +46,14 @@ export default async (req) => {
   }
 
   try {
-    const { token, amountType } = await req.json();
+    const { token, amountType, total: seenTotal, terms: seenTerms } = await req.json();
     if (!token) return Response.json({ error: "Missing token" }, { status: 400 });
     if (!["deposit", "next", "full"].includes(amountType)) {
       return Response.json({ error: "amountType must be 'deposit', 'next' or 'full'" }, { status: 400 });
     }
 
     const rows = await db.sql`
-      SELECT ps.token, ps.project_id, ps.checkout_session_id, c.email AS client_email,
+      SELECT ps.token, ps.project_id, ps.checkout_session_id, c.email AS client_email, c.name AS client_name,
              ps.estimate_accepted_at, ps.estimate_accepted_total, p.name AS job_name, p.est_no, p.state, jm.payments, jm.status, jm.tags, jm.proof_link
       FROM proof_shares ps
       JOIN projects p ON p.id = ps.project_id
@@ -85,13 +85,26 @@ export default async (req) => {
     if (balance <= 0.005) {
       return Response.json({ error: "This job is already paid in full." }, { status: 400 });
     }
-    // Paying needs an accepted estimate (name + agreement to the price,
-    // terms and validity) for the CURRENT total: before the first payment,
-    // and again if the job was re-priced after the client accepted.
-    // Expired estimates can't be accepted, so this also blocks paying one.
+    // Paying accepts the estimate (price, terms and validity) for the CURRENT
+    // total: with the first payment, and again if the job was re-priced after
+    // the client accepted. The page sends the total and terms it showed, so
+    // nobody accepts something they never saw. It's only recorded once Stripe
+    // says the payment went through (stripe-webhook).
+    let accepting = null;
     const accepted = !!(r.estimate_accepted_at && Math.abs(Number(r.estimate_accepted_total) - Number(summary.total)) < 0.005);
     if (needsAcceptance({ accepted, acceptedAt: r.estimate_accepted_at, paid, proofing: isProofing(r.proof_link, r.status) })) {
-      return Response.json({ error: paid > 0.005 ? "This estimate was updated. Please review and accept the new total first." : "Please accept the estimate first." }, { status: 400 });
+      if (seenTotal == null) {
+        return Response.json({ error: paid > 0.005 ? "This estimate was updated. Please refresh the page and review the new total first." : "Please refresh the page and review the estimate first." }, { status: 400 });
+      }
+      const terms = state?.form?.terms || "";
+      if (!(Math.abs(Number(seenTotal) - Number(summary.total)) < 0.005) || (seenTerms || "") !== terms) {
+        return Response.json({ error: "This estimate was just updated. Please review it before paying.", changed: true }, { status: 409 });
+      }
+      const v = estimateValidity(summary);
+      if (v.expiresAt && Date.now() > v.expiresAt) {
+        return Response.json({ error: "This estimate has expired. Please contact us for an updated quote." }, { status: 400 });
+      }
+      accepting = { name: acceptName(r.client_name, state), total: Number(summary.total), terms };
     }
     // The client's last checkout may already be paid while Stripe's notice
     // is still on its way; a new checkout now could charge them twice.
@@ -177,7 +190,8 @@ export default async (req) => {
       } : {}),
     });
 
-    await db.sql`UPDATE proof_shares SET checkout_session_id = ${session.id} WHERE token = ${token}`;
+    const accept = accepting ? JSON.stringify({ ...accepting, session: session.id }) : null;
+    await db.sql`UPDATE proof_shares SET checkout_session_id = ${session.id}, checkout_accept = ${accept}::jsonb WHERE token = ${token}`;
 
     return Response.json({ url: session.url });
   } catch (err) {

@@ -25,6 +25,7 @@ export default async (req) => {
         firstViewedAt: r.first_viewed_at, lastViewedAt: r.last_viewed_at, viewCount: r.view_count,
         response: r.response, responseNote: r.response_note, responseAt: r.response_at,
         approvalChecks: r.response === "approved" ? r.approval_checks || "" : "", changesCount: r.changes_count || 0,
+        acceptedTerms: r.estimate_accepted_terms || "",
         // Opens of the proof that's up now (null = none recorded).
         proofOpens: r.proof_opened ? { first: r.proof_first_open_at, last: r.proof_last_open_at, count: r.proof_open_count } : null,
       });

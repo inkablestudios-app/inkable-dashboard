@@ -476,6 +476,13 @@
 - If the price changes after they accepted it online, the estimate and the accept box come back until they accept the new total.
 - A job that was never accepted online can pay its deposit or balance at the proof step without accepting first.
 
-## Terms easier to read on the client page (Dec 26)
-- Bigger letters, a space between points, and the title of each numbered point in bold ("2. **Deposit.** We start…"). Write each point on its own line in
-  Settings → Default terms. Terms written as one paragraph show as before, only bigger. Printing the page keeps the small letters. The PDFs don't change.
+## Terms closed behind a link, and paying is the acceptance (Dec 26)
+- **Terms & Conditions** are closed on the client page and open from a link, on the estimate and in the line by the pay buttons. Open, they have bigger letters, a
+  space between points and the title of each numbered point in bold: write each point on its own line in Settings → Default terms. Printing the page always
+  prints them, small. The PDFs don't change.
+- **No tick box.** By the buttons it says "By paying, you accept this estimate ($…) and our Terms & Conditions".
+- The acceptance is recorded when the payment goes through (before: when they pressed the button, even if they never paid): client's name from the job, date,
+  total, and the terms as they read that moment. The job page shows them under "Terms they accepted". Editing the terms later doesn't change what was accepted.
+- **Without paying online:** "Accept now, pay later (cash or check)" asks for one more tap. Jobs with no deposit keep their Accept button.
+- If the price or the terms change while the client has the page open, they see the new version before they can pay or accept.
+- Needs migration 018 (`proof_shares`).

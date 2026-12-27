@@ -141,6 +141,17 @@ export default async (req) => {
             END,
             updated_at = NOW()
         `;
+        // Paying accepted the estimate: keep what the client saw when they
+        // opened this checkout. Cleared once used, so a repeated notice from
+        // Stripe can't bring an old acceptance back.
+        await db.sql`
+          UPDATE proof_shares SET
+            estimate_accepted_at = NOW(),
+            estimate_accepted_name = checkout_accept->>'name',
+            estimate_accepted_total = (checkout_accept->>'total')::numeric,
+            estimate_accepted_terms = checkout_accept->>'terms',
+            checkout_accept = NULL
+          WHERE project_id = ${projectId} AND checkout_accept->>'session' = ${session.id}`;
       }
     }
   } catch (err) {

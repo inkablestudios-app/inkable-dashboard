@@ -75,4 +75,39 @@ export const isProofing = (proofLink, status) => !!proofLink && !["send", "art",
 // Stripe won't take a card payment under 50 cents.
 export const STRIPE_MIN = 0.5;
 
+// Dates follow the shop's clock (Houston), not the server's (UTC), so the
+// client page, the estimate PDF and this check all agree on the last day.
+const SHOP_TZ = "America/Chicago";
+function shopClock(ms) {
+  const p = {};
+  for (const x of new Intl.DateTimeFormat("en-US", { timeZone: SHOP_TZ, year: "numeric", month: "numeric",
+    day: "numeric", hour: "numeric", minute: "numeric", second: "numeric", hourCycle: "h23" }).formatToParts(new Date(ms))) {
+    p[x.type] = Number(x.value);
+  }
+  return p;
+}
+// The moment a shop-calendar day starts (midnight in Houston).
+function shopMidnight(y, m, d) {
+  const utcMidnight = Date.UTC(y, m - 1, d);
+  let t = utcMidnight;
+  for (let i = 0; i < 2; i++) {
+    const c = shopClock(t);
+    t = utcMidnight - (Date.UTC(c.year, c.month - 1, c.day, c.hour, c.minute, c.second) - t);
+  }
+  return t;
+}
+
+// When an estimate's price stops being valid: quoted date + N days (end of
+// that day, shop time). Estimates saved before this existed have no expiry.
+export function estimateValidity(summary) {
+  const days = Number(summary?.validDays);
+  const q = summary?.quotedAt ? new Date(summary.quotedAt) : null;
+  if (!(days > 0) || !q || isNaN(q)) return { days: 0, expiresAt: 0 };
+  const c = shopClock(q.getTime());
+  return { days, expiresAt: shopMidnight(c.year, c.month, c.day + days + 1) };
+}
+
+// Who accepts: the client on the job (they don't type a name).
+export const acceptName = (clientName, state) => String(clientName || state?.form?.billingName || "").trim().slice(0, 120) || "the client";
+
 export { toCents };

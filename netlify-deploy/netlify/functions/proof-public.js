@@ -1,5 +1,5 @@
 import { db } from "./_shared/db.js";
-import { jobDepositPct, depositAmount, paidSoFar, needsAcceptance, isProofing, nextPayment, cardFeeFor, STRIPE_MIN, depositWaived, withWaiver } from "./_shared/pay.js";
+import { jobDepositPct, depositAmount, paidSoFar, needsAcceptance, isProofing, nextPayment, cardFeeFor, STRIPE_MIN, depositWaived, withWaiver, estimateValidity, acceptName } from "./_shared/pay.js";
 
 
 // Converts a Google Drive "view" link into the embeddable "preview" format
@@ -41,38 +41,6 @@ async function recordOpen(token, seen) {
       proof_last_open_at = NOW(),
       proof_open_link = ${link}
     WHERE token = ${token}`;
-}
-
-// Dates follow the shop's clock (Houston), not the server's (UTC), so the
-// client page, the estimate PDF and this check all agree on the last day.
-const SHOP_TZ = "America/Chicago";
-function shopClock(ms) {
-  const p = {};
-  for (const x of new Intl.DateTimeFormat("en-US", { timeZone: SHOP_TZ, year: "numeric", month: "numeric",
-    day: "numeric", hour: "numeric", minute: "numeric", second: "numeric", hourCycle: "h23" }).formatToParts(new Date(ms))) {
-    p[x.type] = Number(x.value);
-  }
-  return p;
-}
-// The moment a shop-calendar day starts (midnight in Houston).
-function shopMidnight(y, m, d) {
-  const utcMidnight = Date.UTC(y, m - 1, d);
-  let t = utcMidnight;
-  for (let i = 0; i < 2; i++) {
-    const c = shopClock(t);
-    t = utcMidnight - (Date.UTC(c.year, c.month - 1, c.day, c.hour, c.minute, c.second) - t);
-  }
-  return t;
-}
-
-// When an estimate's price stops being valid: quoted date + N days (end of
-// that day, shop time). Estimates saved before this existed have no expiry.
-function estimateValidity(summary) {
-  const days = Number(summary?.validDays);
-  const q = summary?.quotedAt ? new Date(summary.quotedAt) : null;
-  if (!(days > 0) || !q || isNaN(q)) return { days: 0, expiresAt: 0 };
-  const c = shopClock(q.getTime());
-  return { days, expiresAt: shopMidnight(c.year, c.month, c.day + days + 1) };
 }
 
 export default async (req) => {
@@ -154,7 +122,8 @@ export default async (req) => {
         response: r.response,
         responseNote: r.response_note,
         estimateSummary,
-        terms: state?.form?.terms || "",
+        // Once accepted, the terms they accepted, even if the job's were edited since.
+        terms: (accepted && r.estimate_accepted_terms) || state?.form?.terms || "",
         validDays: validity.days || null,
         validUntil: validity.expiresAt ? new Date(validity.expiresAt - 1).toISOString() : null,
         expired,
@@ -198,8 +167,9 @@ export default async (req) => {
     if (req.method === "POST") {
       const body = await req.json();
 
-      // Client accepts the estimate: the exact total they saw, recorded with
-      // the date and the client's name on the job (they don't type one). Doesn't change the job status (that stays yours);
+      // Client accepts without paying online (cash, check, or no deposit; paying
+      // by card accepts by itself, see create-checkout-session): the exact total
+      // they saw, recorded with the date, the terms and the client's name. Doesn't change the job status (that stays yours);
       // it marks the job as committed and alerts you on the Dashboard.
       if (body.action === "accept-estimate") {
         const rows = await db.sql`
@@ -211,13 +181,13 @@ export default async (req) => {
         if (rows[0].status === "cancelled") return Response.json({ error: "This job was cancelled." }, { status: 400 });
         let st = rows[0].state;
         if (typeof st === "string") { try { st = JSON.parse(st); } catch { st = {}; } }
-        const name = String(rows[0].client_name || st?.form?.billingName || "").trim().slice(0, 120) || "the client";
+        const name = acceptName(rows[0].client_name, st), terms = st?.form?.terms || "";
         const total = Number(st?.form?.estimateSummary?.total);
         if (!(total > 0)) return Response.json({ error: "There's no estimate to accept yet." }, { status: 400 });
         // Record only the price the client was looking at. If the job was
         // re-priced after their page loaded, they must see the new total first.
-        if (!(Math.abs(Number(body.total) - total) < 0.005)) {
-          return Response.json({ error: "This estimate was just updated. Please review the new total and accept again.", changed: true }, { status: 409 });
+        if (!(Math.abs(Number(body.total) - total) < 0.005) || (body.terms != null && body.terms !== terms)) {
+          return Response.json({ error: "This estimate was just updated. Please review it and accept again.", changed: true }, { status: 409 });
         }
         const v = estimateValidity(st?.form?.estimateSummary);
         if (v.expiresAt && Date.now() > v.expiresAt) {
@@ -225,7 +195,7 @@ export default async (req) => {
         }
         await db.sql`
           UPDATE proof_shares SET estimate_accepted_at = NOW(), estimate_accepted_name = ${name},
-            estimate_accepted_total = ${total}
+            estimate_accepted_total = ${total}, estimate_accepted_terms = ${terms}
           WHERE token = ${token}`;
         return Response.json({ ok: true });
       }
