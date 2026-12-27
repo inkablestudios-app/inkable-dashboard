@@ -71,5 +71,9 @@ export const MIGRATIONS = [
   {
     "name": "018_accept_by_paying_migration",
     "sql": "-- Paying accepts the estimate. estimate_accepted_terms: the terms as they read\n-- when the client accepted. checkout_accept: what the client saw when they\n-- opened the checkout (session, name, total, terms). It becomes the acceptance\n-- when Stripe reports that checkout as paid, and counts for nothing otherwise.\nALTER TABLE proof_shares ADD COLUMN IF NOT EXISTS estimate_accepted_terms TEXT DEFAULT '';\nALTER TABLE proof_shares ADD COLUMN IF NOT EXISTS checkout_accept JSONB;\n"
+  },
+  {
+    "name": "019_final_payment_migration",
+    "sql": "-- charges: what's added to a job's last payment on top of its estimate (the\n-- extra revisions), as a list of {id, amount, date}. Kept apart from the\n-- estimate, so the price the client accepted doesn't change.\n--\n-- pay_mails: when the final invoice (id \"invoice\") and each payment reminder\n-- were sent, as a list of {id, at}. The days before a payment is late count\n-- from these.\nALTER TABLE job_meta ADD COLUMN IF NOT EXISTS charges JSONB DEFAULT '[]';\nALTER TABLE job_meta ADD COLUMN IF NOT EXISTS pay_mails JSONB DEFAULT '[]';\n"
   }
 ];

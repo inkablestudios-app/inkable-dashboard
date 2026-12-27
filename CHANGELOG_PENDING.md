@@ -403,8 +403,6 @@
 - iPhone and iPad: "Open in Gmail" and "I'll reply myself" open the email in the Gmail app (its own googlegmail:// link; not documented by Google).
   A "Website" link stays next to it. Computers and other phones: as before.
 - The AI agent can ask, tell and read answers (AGENT_API.md). Needs migration 014 (new tables notifications, notif_state).
-- Known gap: the app doesn't record when the final invoice was sent, so "3 days after the invoice" can only be counted
-  once the job is Done. In production it still counts from the estimate's date (Settings, 14 days).
 
 ## Client history, cancel reasons, on hold, % button (Dec 23)
 - **Fix, "% → fill amount" when recording a payment:** the grey "50" in the box was only a hint, so pressing the button without typing
@@ -441,7 +439,7 @@
 - **Emails for the proof** in the job's "Send to client" box, following the whiteboard's Design Workflow: Send proof, Follow up, Extra revision ($20). Each opens in
   your email app already written; nothing is sent until you press Send there. Opening one is logged under Calls & emails ("opened", since the app can't see it was sent).
   Send proof and Follow up also restart the 3-day "no answer" wait. The reminder itself has a Follow up button.
-  Wording, revisions included (2) and the price of an extra one ($20): Settings → Emails. The $20 is not added to the job by itself.
+  Wording, revisions included (2) and the price of an extra one ($20): Settings → Emails.
 - The job shows how many times the client asked for changes on their page (counted from this update on; phone calls and emails don't count).
 - **Approving a proof:** the client ticks spelling, sizes and colors first; the job shows that they did. The server refuses an approval without all three, or for an
   older version than the one that's up.
@@ -486,3 +484,20 @@
 - **Without paying online:** "Accept now, pay later (cash or check)" asks for one more tap. Jobs with no deposit keep their Accept button.
 - If the price or the terms change while the client has the page open, they see the new version before they can pay or accept.
 - Needs migration 018 (`proof_shares`).
+
+## Extra revisions, final invoice date, payment reminders (Dec 27)
+- **Extra revision ($20) added by itself.** When the client asked for changes on their page beyond the included revisions, uploading the new version adds
+  the $20 to the job's last payment. Asking alone adds nothing (they may keep the current proof). One per round. On the job page, under Price: "Take off", and
+  "＋ Extra revision" for one asked by phone or email. The price is in Settings → Emails.
+- It's kept apart from the estimate (`job_meta.charges`): the client isn't asked to accept again, the deposit and payment stages don't change, and only the last
+  payment grows. It shows on the client page, the invoice, Sales and Reports; the estimate PDF stays as accepted.
+- The $20 is what the client pays, with sales tax inside it ($18.48 + $1.52 at 8.25%), and the Tax report counts it that way.
+- **Final invoice and Payment reminder emails** in "Send to client" once the job is In Production. Already written, with the balance and the link; nothing is
+  sent until you press Send. Attach the photo and the invoice PDF yourself. Wording: Settings → Emails.
+- **The date the final invoice was sent** is saved when that email is opened (`job_meta.pay_mails`), and can be picked or changed in the job's Payments box.
+  The invoice PDF carries that date, and net terms count from it.
+- **Late after 3 days** from the final invoice, and again 3 days after each reminder ("Send reminder" is in the notification). After 3 reminders it offers "Close
+  the job" or waiting. Net terms wait for the due date. A job in production with no final invoice date still gets the old 14-day reminder, which now says so.
+- Fix: a client link stopped with "Couldn't load your job" when the job was in production, done or cancelled and the client had never answered the proof on the
+  page, so they couldn't pay there.
+- Needs migration 019 (`job_meta.charges`, `job_meta.pay_mails`).

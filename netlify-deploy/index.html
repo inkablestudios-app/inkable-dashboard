@@ -504,7 +504,8 @@ summary.nt-sub{padding:8px 0;cursor:pointer}
 .modal-tag-btn{padding:7px 14px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid var(--border);color:var(--muted);background:none;transition:all .12s;font-family:'DM Sans',sans-serif}
 .modal-tag-btn.active-rush{background:#7f1d1d;color:#fca5a5;border-color:#7f1d1d}
 .modal-tag-btn.active-hold{background:#292524;color:#a8a29e;border-color:#44403c}
-.jp-nodep{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);font-size:12px;color:var(--muted);line-height:1.5}
+.jp-date{background:var(--dark);border:1px solid var(--border);border-radius:6px;padding:5px 8px;color:var(--text);font-size:12px;font-family:inherit;color-scheme:dark}
+.jp-nodep,.jp-due{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);font-size:12px;color:var(--muted);line-height:1.5}
 .cancel-reasons{display:flex;flex-wrap:wrap;gap:8px}
 .cancel-reason{padding:10px 14px;border-radius:8px;border:1px solid var(--border);background:var(--dark);color:var(--text);font-size:13px;font-weight:600;font-family:'DM Sans',sans-serif;cursor:pointer}
 .cancel-reason.on{border-color:var(--blue);background:var(--blue);color:#fff}
@@ -1653,7 +1654,8 @@ function holdSince(tags,known){ return (tags||[]).includes('hold')?Number(known)
 // server applies: changed fields, plus payments/expenses added, edited or
 // removed (by id).
 const META_FIELDS=['tags','notes','installDate','installTime','proofLink','estimateVisualLink','excluded','calendarEventId'];
-const META_LISTS=[['payments','paymentsUpsert','removedPaymentIds'],['expenses','expensesUpsert','removedExpenseIds']];
+const META_LISTS=[['payments','paymentsUpsert','removedPaymentIds'],['expenses','expensesUpsert','removedExpenseIds'],
+  ['charges','chargesUpsert','removedChargeIds'],['payMails','payMailsUpsert','removedPayMailIds']];
 function jobMetaPatch(before,after){
   before=before||{}; after=after||{};
   const same=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null);
@@ -1704,6 +1706,50 @@ function applyJobMetaChange(cur,body){
   out.holdAt=holdSince(out.tags,cur.holdAt);
   return out;
 }
+// ── Extra revisions: the first proof and N revisions are included, each one after
+// that is added to the job's last payment. Kept apart from the estimate, so the
+// client isn't asked to accept a new price. The amount is what the client pays,
+// with the job's sales tax already in it.
+function getCharges(id){ return (getJobMeta(id).charges||[]).filter(c=>c&&Number(c.amount)>0); }
+function chargesTotal(id){ return cents(getCharges(id).reduce((s,c)=>s+Number(c.amount),0)); }
+function extraRevisionsLabel(n){ return n>1?n+' Extra Revisions':'Extra Revision'; }
+// chargeId: the round of changes it pays for, so the same round is never added twice.
+function addRevisionCharge(id,chargeId){
+  const fee=cents(Number(setting('revisionFee'))||0), meta=getJobMeta(id), charges=meta.charges||[];
+  if(!(fee>0)||charges.some(c=>c.id===chargeId))return false;
+  setJobMeta(id,{...meta,charges:[...charges,{id:chargeId,type:'revision',amount:fee,date:new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}]});
+  return true;
+}
+function addRevisionByHand(id){ if(addRevisionCharge(id,'revm_'+Date.now()))chargesChanged(); }
+function removeCharge(id,chargeId){
+  const meta=getJobMeta(id);
+  setJobMeta(id,{...meta,charges:(meta.charges||[]).filter(c=>c.id!==chargeId)});
+  chargesChanged();
+}
+function chargesChanged(){ refreshReminders(); renderProjects(); renderSales(); renderReports(); if(jobPageVisible())renderJobPage(); }
+
+// ── The final invoice and its payment reminders: when each one was sent.
+const PAY_REMINDERS=3; // after this many, the owner decides: wait or close the job (whiteboard)
+function payMailState(meta){
+  const list=(meta?.payMails||[]).filter(m=>m&&Number(m.at)>0), reminders=list.filter(m=>m.id!=='invoice').sort((a,b)=>a.at-b.at);
+  return {invoiceAt:Number(list.find(m=>m.id==='invoice')?.at)||0,reminders,lastReminderAt:Number(reminders[reminders.length-1]?.at)||0};
+}
+function setPayMail(id,mail){ const meta=getJobMeta(id); setJobMeta(id,{...meta,payMails:[...(meta.payMails||[]).filter(m=>m.id!==mail.id),mail]}); }
+function removePayMail(id,mailId){
+  const meta=getJobMeta(id);
+  setJobMeta(id,{...meta,payMails:(meta.payMails||[]).filter(m=>m.id!==mailId)});
+  refreshReminders(); renderJobPage();
+}
+function dayValue(at){ const d=new Date(at), z=n=>String(n).padStart(2,'0'); return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`; }
+// The date box on the job page: for an invoice sent another way, or to correct the date.
+function setInvoiceDate(id,value){
+  if(!value){ removePayMail(id,'invoice'); return; }
+  const today=dayValue(Date.now());
+  if(value>today){ alert('Pick the day you sent the final invoice: today or earlier.'); renderJobPage(); return; }
+  setPayMail(id,{id:'invoice',at:value===today?Date.now():new Date(value+'T12:00:00').getTime()});
+  refreshReminders(); renderJobPage();
+}
+
 // Marks a job as excluded from Reports totals — for comped jobs, personal
 // projects, anything that happened but shouldn't count toward the real
 // business numbers. The job itself stays fully visible everywhere else;
@@ -2472,7 +2518,7 @@ function fillAmountFromPercent(){
   if(!(pct>0)){ alert('Type the percentage first, for example 50.'); box.focus(); return; }
   const p=getProjects().find(pr=>pr.id===paymentModalProjectId);
   if(!p){ alert('No job selected.'); return; }
-  const total=getProjectAmount(p);
+  const total=pct>=100?getProjectAmount(p):getEstimateAmount(p); // a deposit is a % of the estimate
   if(!(total>0)){ alert('This job has no price yet, so there is nothing to take a percentage of.'); return; }
   document.getElementById('pmtAmount').value=cents(total*pct/100).toFixed(2);
 }
@@ -2513,8 +2559,8 @@ function submitPayment(){
   // the screen. Only fires on the crossing itself, not every payment
   // after a job's already past halfway.
   const paidAfter=paidBefore+amount;
-  const depPct=getJobDepositPct(proj), dep=depPct/100;
-  if(total>0&&paidBefore<total*dep-0.005&&paidAfter>=total*dep-0.005){
+  const depPct=getJobDepositPct(proj), dep=(proj?getEstimateAmount(proj):0)*depPct/100;
+  if(total>0&&paidBefore<dep-0.005&&paidAfter>=dep-0.005){
     const clients=getClients();
     const cl=proj?clients.find(c=>c.id===proj.clientId):null;
     const who=cl?cl.name:(proj?.estNo||'This job');
@@ -3233,8 +3279,10 @@ function drawJobPage(){
     s.disc>0.005?sumRow('Discount','−'+fmt(s.disc)):'',
     s.taxExempt?sumRow('Tax','exempt'):sumRow('Tax',fmt(s.tax||0)),
     s.processingFee>0.005?sumRow('Card processing fee',fmt(s.processingFee)):'',
+    chargeRowsHtml(id,s.taxExempt),
     sumRow('Total',fmt(total),'font-size:14px'),
-  ].join(''):sumRow('Total',fmt(total));
+  ].join(''):chargeRowsHtml(id)+sumRow('Total',fmt(total));
+  const addRevision=meta.status!=='cancelled'&&total>0&&Number(setting('revisionFee'))>0?`<button class="pay-record-btn" style="margin-top:10px" onclick="addRevisionByHand('${pid}')">＋ Extra revision (${feeText()})</button>`:'';
 
   const payments=getPayments(id);
   const payHtml=payments.length?payments.map(pm=>`<div class="cp-row"><span style="color:var(--muted)">${escapeHtml(pm.date||'—')}<br><span style="color:var(--text)">${escapeHtml(pm.method||'')}${pm.cardFee?` <span style="color:var(--muted)">(+ ${fmt(Math.abs(pm.cardFee))} card fee)</span>`:''}</span>${pm.stripeSessionId?`<br>${refundControl(id,pm,'margin-top:5px;display:inline-block')}`:''}</span><b style="color:${pm.amount<0?'var(--amber)':'var(--green)'};font-family:'DM Mono',monospace;white-space:nowrap">${fmt(pm.amount)}</b></div>`).join('')
@@ -3295,7 +3343,7 @@ function drawJobPage(){
         <div class="cp-section"><span>Items (${lines.length})</span></div>
         ${itemsHtml}
         <div class="cp-section"><span>Price</span></div>
-        <div class="cp-box">${totalsHtml}</div>
+        <div class="cp-box">${totalsHtml}${addRevision}</div>
       </div>
       <div>
         <div class="cp-section"><span>Client</span></div>
@@ -3336,7 +3384,7 @@ function drawJobPage(){
           </div>
         </div>
         <div class="cp-section"><span>Payments (${payments.length})</span><button class="pay-record-btn" onclick="openPaymentModal('${pid}')">＋ Add</button></div>
-        <div class="cp-box">${payHtml}${depositStartHtml(p)}</div>
+        <div class="cp-box">${payHtml}${depositStartHtml(p)}${finalInvoiceHtml(p)}</div>
         <div class="cp-section"><span>Profit (only you see this)</span></div>
         <div class="cp-box">${profitHtml}</div>
         <div class="cp-section"><span>Notes</span></div>
@@ -3378,6 +3426,20 @@ function jpToggleTag(id,tag){
   setJobMeta(id,{...meta,tags});
   refreshReminders(); renderProjects();
 }
+// Extra revisions on the job page's Price box, each with a way to take it off.
+function chargeRowsHtml(id,exempt){
+  return getCharges(id).map(c=>`<div class="cp-row"><span style="color:var(--muted)">Extra revision${c.date?` <span style="color:var(--muted2)">· ${escapeHtml(c.date)}${exempt?'':', tax included'}</span>`:''}<br><button class="pay-record-btn" style="margin-top:5px" onclick="removeCharge('${escAttr(id)}','${escAttr(c.id)}')">Take off</button></span><b style="font-family:'DM Mono',monospace">${fmt(c.amount)}</b></div>`).join('');
+}
+// When the final invoice went out, and the reminders after it (job page, Payments).
+function finalInvoiceHtml(p){
+  const id=p.id, meta=getJobMeta(id), mails=payMailState(meta), left=getProjectAmount(p)-getAmountPaid(id), n=mails.reminders.length, pid=escAttr(id);
+  if(meta.status==='cancelled'||!(mails.invoiceAt||(left>0.005&&['prod','done'].includes(meta.status))))return '';
+  const wait=Math.floor(Number(setting('balanceWaitDays'))||0), last=mails.reminders[n-1];
+  return `<div class="jp-due"><div><b>Final invoice sent</b>${mails.invoiceAt?'':`<br>Filled in when you open the email from "Send to client". Sent it another way? Pick the day.`}${mails.invoiceAt&&left>0.005&&wait>0&&!n?`<br>The app reminds you if it isn't paid ${invoiceTermsFor(id,jobPayTerms(p),meta).days?'by its due date':`in ${wait} day${wait===1?'':'s'}`}.`:''}</div>
+    <input type="date" class="jp-date" aria-label="Day the final invoice was sent" value="${mails.invoiceAt?dayValue(mails.invoiceAt):''}" max="${dayValue(Date.now())}" onchange="setInvoiceDate('${pid}',this.value)"/></div>
+    ${n?`<div class="jp-due"><div>${n} payment reminder${n===1?'':'s'} sent, last on ${new Date(last.at).toLocaleDateString('en-US',{month:'short',day:'numeric'})}</div><button class="pay-record-btn" onclick="removePayMail('${pid}','${escAttr(last.id)}')">Undo last</button></div>`:''}`;
+}
+function jobPayTerms(p){ try{ return JSON.parse(p?.state?.form?.pricerData||'{}').payTerms||''; }catch(e){ return ''; } }
 // ── "Start without deposit" (the workflow's "user overrides the deposit in the app") ──
 // Kept as a tag, so nothing is recorded as paid. To move the button, move ${depositStartHtml(p)}.
 function depositStartHtml(p){
@@ -3387,7 +3449,7 @@ function depositStartHtml(p){
   if(depositWaived(id))return box(`<b>Started without a deposit.</b>${left>0.005?` ${fmt(left)} is due before install or pickup.`:''}`,`<button class="pay-record-btn" onclick="setDepositWaived('${pid}',false)">Undo</button>`);
   const pct=getJobDepositPct(p);
   if(!(pct>0)||!(total>0)||getAmountPaid(id)>0.005)return '';
-  return box(`The ${pct}% deposit (${fmt(cents(total*pct/100))}) isn't in yet.`,`<button class="pay-record-btn" onclick="setDepositWaived('${pid}',true)">Start without deposit</button>`);
+  return box(`The ${pct}% deposit (${fmt(cents(getEstimateAmount(p)*pct/100))}) isn't in yet.`,`<button class="pay-record-btn" onclick="setDepositWaived('${pid}',true)">Start without deposit</button>`);
 }
 function setDepositWaived(id,on){
   const meta=getJobMeta(id), before=meta.status||'send', tags=(meta.tags||[]).filter(t=>t!=='nodeposit');
@@ -3943,9 +4005,16 @@ function getJobFinancials(p){
   else{
     // Jobs from the old single-item tool: same total as Sales, which adds
     // 8.25% tax on top (they were counted as $0 here before).
-    const total=getProjectAmount(p);
+    const total=getEstimateAmount(p);
     if(!(total>0))return empty;
     d={total,taxable:total/1.0825,tax:total-total/1.0825,taxExempt:false};
+  }
+
+  // Extra revisions: their sales tax is inside the amount.
+  const revisions=chargesTotal(p.id);
+  if(revisions>0){
+    const rate=d.taxExempt?0:Number(d.taxable)>0?Number(d.tax)/Number(d.taxable):(Number(d.taxRate??8.25))/100, tax=cents(revisions-revisions/(1+rate));
+    d={...d,total:cents(Number(d.total)+revisions),tax:(Number(d.tax)||0)+tax,taxable:(Number(d.taxable)||0)+revisions-tax};
   }
 
   const paid=getAmountPaid(p.id);
@@ -5014,17 +5083,23 @@ function computeReminders(){
 
     // The balance is due once the job is made: before that, nothing is late.
     // On net terms (Net 15/30…): only once the finished job's invoice is past due.
-    if(!['prod','done'].includes(meta.status)||!isJobCommitted(p.id))return;
+    const mails=payMailState(meta), sent=mails.invoiceAt;
+    if(meta.status==='cancelled'||!(['prod','done'].includes(meta.status)||sent)||!isJobCommitted(p.id))return;
     const balance=Math.max(0,getProjectAmount(p)-getAmountPaid(p.id));
     if(balance<=0.005)return;
-    let pt=''; try{ pt=JSON.parse(p.state?.form?.pricerData||'{}').payTerms||''; }catch(e){}
-    const t=invoiceTermsFor(p.id,pt,meta), done=meta.status==='done';
-    const late=t.days>0?done&&now>=new Date(t.due.getFullYear(),t.due.getMonth(),t.due.getDate()+1)
+    // The wait counts from the final invoice (or, without one, from the day the job
+    // was Done), and starts again with each payment reminder.
+    const t=invoiceTermsFor(p.id,jobPayTerms(p),meta), done=meta.status==='done', asked=Math.max(sent,mails.lastReminderAt);
+    const waitedPay=asked?balanceWait>0&&Math.floor((now-asked)/86400000)>=balanceWait:true;
+    const late=t.days>0?(done||sent)&&(!mails.lastReminderAt||waitedPay)&&now>=new Date(t.due.getFullYear(),t.due.getMonth(),t.due.getDate()+1)
+      :asked?waitedPay
       :done?(balanceWait>0&&waited>=balanceWait)||daysOld>=overdueBalanceDays:daysOld>=overdueBalanceDays;
     if(!late)return;
-    const doneFor=done&&Number(meta.statusAt)>0?`, done ${waited<1?'today':nDays(waited)+' ago'}`:`, ${daysOld} days old`;
-    add('overdue','late|'+p.id+'|'+meta.status,since,t.days>0?`${fmt(balance)} past due since ${t.dueStr}`:`${fmt(balance)} still owed${doneFor}`,
-      t.days>0?`${who} has a ${fmt(balance)} balance past due since ${t.dueStr} (${t.label})`:`${who} has a ${fmt(balance)} balance outstanding${doneFor}`);
+    const n=mails.reminders.length, ago=sent?Math.floor((now-sent)/86400000):0;
+    const reminded=n?`. ${n} reminder${n===1?'':'s'} sent${n>=PAY_REMINDERS?': wait, or close the job?':''}`:'';
+    const doneFor=(sent?`, final invoice sent ${ago<1?'today':nDays(ago)+' ago'}`:done&&Number(meta.statusAt)>0?`, done ${waited<1?'today':nDays(waited)+' ago'}`:`, ${daysOld} days old, final invoice not sent yet`)+reminded;
+    add('overdue','late|'+p.id+'|'+meta.status+(asked?'|'+asked:''),sent||since,t.days>0?`${fmt(balance)} past due since ${t.dueStr}${reminded}`:`${fmt(balance)} still owed${doneFor}`,
+      t.days>0?`${who} has a ${fmt(balance)} balance past due since ${t.dueStr} (${t.label})${reminded}`:`${who} has a ${fmt(balance)} balance outstanding${doneFor}`);
   });
   return reminders;
 }
@@ -5075,7 +5150,7 @@ function buildNotifs(){
       // Payment ids carry the moment they were made; the date alone is the fallback.
       const t=Number(/^pmt_(\d{13})_/.exec(pm.id||'')?.[1])||new Date(pm.date).getTime();
       if(!(now-t<=NEWS_HISTORY_DAYS*864e5))return;
-      const total=getProjectAmount(p), dep=total*getJobDepositPct(p)/100;
+      const total=getProjectAmount(p), dep=getEstimateAmount(p)*getJobDepositPct(p)/100;
       const what=total>0&&sum>=total-0.005?' (paid in full)':dep>0&&before<dep-0.005&&sum>=dep-0.005?' (deposit is in)':'';
       addNews(item('pay|'+pm.stripeSessionId,'pay',p,t,`Paid ${fmt(pm.amount)} by card${what}`,{icon:'💳'}));
     });
@@ -5182,6 +5257,11 @@ function notifCard(n,inGroup){
     +`<span class="nt-type"><input class="nt-input" maxlength="2000" placeholder="${(n.options||[]).length?'Or type an answer':'Type your answer'}" value="${escAttr(notifDrafts[n.key]||'')}" oninput="notifDrafts[this.closest('[data-nkey]').dataset.nkey]=this.value" onkeydown="if(event.key==='Enter'){event.preventDefault();notifAct(this,'send')}"/>${btn('send','Send')}</span>${btn('myself','✉ '+REPLY_MYSELF,` title="Closes the question${n.link?' and opens the email':''}. The agent won't write a draft for it."`)}`;
   if(need&&n.type==='todo')acts=btn('done','✓ Done');
   if(need&&n.type==='proof')acts=btn('followup','✉ Follow up',' title="Opens your email app with the follow-up written"');
+  if(need&&n.type==='overdue'){
+    const m=getJobMeta(n.projectId), mails=payMailState(m), over=mails.reminders.length>=PAY_REMINDERS;
+    acts=mails.invoiceAt||m.status==='done'?btn('payreminder',over?'✉ Send another reminder':'✉ Send reminder',' title="Opens your email app with the reminder written"'):btn('payinvoice','✉ Send final invoice',' title="Opens your email app with the email written"');
+    if(over&&m.status!=='done')acts+=btn('canceljob','Close the job');
+  }
   if(need&&n.type==='hold')acts=btn('canceljob','Cancel the job');
   if(need&&n.type==='backup')acts=btn('backup','Open Settings');
   if(need&&!editing)acts+=btn('snooze',`Remind me in ${SNOOZE_DAYS} days`,' style="color:var(--muted)"');
@@ -5197,9 +5277,10 @@ function notifAct(el,act){
   const key=el.closest('[data-nkey]')?.dataset.nkey, n=findNotif(key), now=Date.now();
   if(!n)return;
   if(act==='backup'){ openNotifBackup(); return; }
-  if(act==='followup'){
+  const mail={followup:'followup',payreminder:'reminder',payinvoice:'invoice'}[act];
+  if(mail){
     const link=clientLinkCache[n.projectId];
-    if(link){ window.location.href=mailtoHref(buildProofEmail(n.projectId,'followup',clientLinkUrl(link))); proofEmailOpened(n.projectId,'followup'); }
+    if(link){ window.location.href=mailtoHref(buildJobEmail(n.projectId,mail,clientLinkUrl(link))); jobEmailOpened(n.projectId,mail); }
     else document.getElementById('clientLinkSection-'+n.projectId)?.scrollIntoView({block:'center'});
     return;
   }
@@ -5576,6 +5657,34 @@ Just reply with 1 or 2. The current proof is here:
 Thanks,
 Inkable Studios HTX`},
 };
+// The emails for the last payment (whiteboard, "Production Workflow"): the final
+// invoice, then a reminder each time it's late.
+const PAY_MAILS={
+  invoice:{setting:'mailInvoice',button:'Final invoice',log:'Final invoice email',subject:'Your project is finished',text:`Hi {name},
+
+Good news: {job} is finished! Your final balance is {balance}. {extras}
+
+You can see your project and pay here:
+
+{link}
+
+{due}
+
+Thanks,
+Inkable Studios HTX`},
+  reminder:{setting:'mailPayReminder',button:'Payment reminder',log:'Payment reminder email',subject:'Reminder: balance due on your project',text:`Hi {name},
+
+Just a friendly reminder that {job} is finished and has a balance of {balance}. {due}
+
+You can pay here:
+
+{link}
+
+If you've already paid, thank you, and please ignore this email. If you have any questions, just reply.
+
+Thanks,
+Inkable Studios HTX`},
+};
 // Settings added Oct 26. Every one starts at today's behavior (off / 0 / the
 // value the app used before), so nothing changes until it's filled in.
 const EXTRA_SETTINGS=[
@@ -5614,14 +5723,16 @@ const EXTRA_SETTINGS=[
   {key:'bizLogo',def:'',kind:'logo',tab:'business',group:'Branding',label:'Logo',help:'PNG or JPG, on the estimate PDF and the client page. Blank = built-in logo.'},
   // Emails tab
   {key:'revisionsIncluded',def:2,kind:'int',tab:'emails',group:'Proof revisions',label:'Revisions included',help:'On top of the first proof. Written as {revisions} in the emails.'},
-  {key:'revisionFee',def:20,kind:'num',tab:'emails',group:'Proof revisions',label:'Each extra revision',help:'Written as {fee} in the emails. It isn\'t added to the job by itself.',pre:'$'},
+  {key:'revisionFee',def:20,kind:'num',tab:'emails',group:'Proof revisions',label:'Each extra revision',help:'Written as {fee} in the emails. Added to the job\'s last payment when you upload a new proof after the included ones are used up. The client pays exactly this: sales tax is inside it.',pre:'$'},
   {key:'mailProof',def:PROOF_MAILS.proof.text,kind:'mail',tab:'emails',group:'Proof emails',label:'Proof ready',needs:'{link}'},
   {key:'mailFollowup',def:PROOF_MAILS.followup.text,kind:'mail',tab:'emails',group:'Proof emails',label:'Follow-up, no answer',needs:'{link}'},
   {key:'mailRevision',def:PROOF_MAILS.revision.text,kind:'mail',tab:'emails',group:'Proof emails',label:'Extra revision cost',needs:'{fee}'},
+  {key:'mailInvoice',def:PAY_MAILS.invoice.text,kind:'mail',tab:'emails',group:'Payment emails',label:'Final invoice',needs:'{link}'},
+  {key:'mailPayReminder',def:PAY_MAILS.reminder.text,kind:'mail',tab:'emails',group:'Payment emails',label:'Payment reminder',needs:'{link}'},
   // Reminders tab
   {key:'installReminderDays',def:1,kind:'int',tab:'reminders',group:'More reminders',label:'Upcoming install',help:'Remind me this many days before an install. 0 = off.',post:'days'},
   {key:'quoteWaitDays',def:3,kind:'int',tab:'reminders',group:'More reminders',label:'Quote or artwork waiting on the client',help:'Remind me when a quote has no answer, or the artwork hasn\'t arrived, after this many days. 0 = off.',post:'days'},
-  {key:'balanceWaitDays',def:3,kind:'int',tab:'reminders',group:'More reminders',label:'Finished job not paid',help:'Remind me when a job has been Done this many days with money still owed. 0 = off.',post:'days'},
+  {key:'balanceWaitDays',def:3,kind:'int',tab:'reminders',group:'More reminders',label:'Final invoice not paid',help:'Remind me this many days after the final invoice, and again after each payment reminder. With no invoice date, it counts from the day the job was Done. 0 = off.',post:'days'},
   {key:'proofWaitDays',def:3,kind:'int',tab:'reminders',group:'More reminders',label:'Proof waiting on the client',help:'Remind me when a proof has waited this many days for an answer. 0 = off.',post:'days'},
   {key:'holdMonths',def:8,kind:'int',tab:'reminders',group:'More reminders',label:'Job on hold too long',help:'Remind me to cancel a job after this many months On Hold. 0 = off.',post:'months'},
   {key:'taxFiling',def:'quarterly',kind:'select',tab:'reminders',group:'More reminders',label:'Sales tax filing',options:[['monthly','Monthly'],['quarterly','Quarterly'],['yearly','Yearly']]},
@@ -6348,7 +6459,7 @@ function handleRowProofFileSelected(inputEl){
     // Same as the job window: a new proof on a job that already has a client
     // link sends it back to "waiting on them" with fresh Approve/Request
     // Changes buttons (this button used to skip that).
-    await resetClientResponseAndMarkAwaiting(jobId);
+    await resetClientResponseAndMarkAwaiting(jobId,true);
     renderProjects();
   }).catch(err=>{
     console.error('Proof upload error:',err);
@@ -6375,7 +6486,7 @@ function handleProofFileSelected(jobId,inputEl){
     // not a first upload — so the job goes back to "waiting on them,"
     // and their old response gets cleared so the page shows fresh
     // Approve/Request Changes options for the updated proof.
-    await resetClientResponseAndMarkAwaiting(jobId);
+    await resetClientResponseAndMarkAwaiting(jobId,true);
   }).catch(err=>{
     console.error('Proof upload error:',err);
     if(statusEl){ statusEl.textContent='Upload failed: '+err.message; statusEl.style.color='var(--red)'; }
@@ -6554,7 +6665,7 @@ function revisionCountHtml(jobId,data){
   const n=Number(data.changesCount)||0, included=Number(setting('revisionsIncluded'))||0;
   if(!n||!['awaiting','revision'].includes(getJobMeta(jobId).status))return '';
   const over=revisionsUsedUp(jobId)&&getJobMeta(jobId).status==='revision';
-  return `<div style="font-size:11px;color:${over?'var(--amber)':'var(--muted)'};margin-top:6px">Changes asked on their page: ${n} time${n===1?'':'s'}, ${included} included.${over?` Send the ${feeText()} email before you revise.`:''} <span style="color:var(--muted2)">(A new size, material or quantity isn't a revision: it needs a new price.)</span></div>`;
+  return `<div style="font-size:11px;color:${over?'var(--amber)':'var(--muted)'};margin-top:6px">Changes asked on their page: ${n} time${n===1?'':'s'}, ${included} included.${over?` Send the ${feeText()} email before you revise. Uploading the new version adds it to the last payment.`:''} <span style="color:var(--muted2)">(A new size, material or quantity isn't a revision: it needs a new price.)</span></div>`;
 }
 // "Email link" — opens your own email app with the message already written
 // to the client (nothing is sent until you press Send there).
@@ -6583,13 +6694,42 @@ function greetingName(cl,billingName){
 }
 function mailtoHref(e){ return 'mailto:'+encodeURIComponent(e.to)+'?subject='+encodeURIComponent(e.subject)+'&body='+encodeURIComponent(e.body.replace(/\r?\n/g,'\r\n')); }
 function feeText(){ return fmt(Number(setting('revisionFee'))||0).replace(/\.00$/,''); }
-// One of the proof emails, with this job's details filled in.
-function buildProofEmail(jobId,type,shareUrl){
-  const p=getProjects().find(x=>x.id===jobId), cl=p?getClients().find(c=>c.id===p.clientId):null, mail=PROOF_MAILS[type];
+// One of the proof or payment emails, with this job's details filled in.
+function buildJobEmail(jobId,type,shareUrl){
+  const p=getProjects().find(x=>x.id===jobId), cl=p?getClients().find(c=>c.id===p.clientId):null, mail=PROOF_MAILS[type]||PAY_MAILS[type];
   const n=Number(setting('revisionsIncluded'))||0;
-  const fill={name:greetingName(cl,p?.state?.form?.billingName),job:(p&&jobDescOf(p))||'your project',estimate:p?.estNo||'',link:shareUrl,revisions:`${n} revision${n===1?'':'s'}`,fee:feeText()};
-  const body=(setting(mail.setting)||mail.text).replace(/\{(\w+)\}/g,(m,k)=>k in fill?fill[k]:m);
+  const fill={name:greetingName(cl,p?.state?.form?.billingName),job:(p&&jobDescOf(p))||'your project',estimate:p?.estNo||'',link:shareUrl,revisions:`${n} revision${n===1?'':'s'}`,fee:feeText(),...(PAY_MAILS[type]&&p?payEmailFill(p):{})};
+  const body=(setting(mail.setting)||mail.text).replace(/\{(\w+)\}/g,(m,k)=>k in fill?fill[k]:m).replace(/ +$/gm,'');
   return {to:cl?.email||'',subject:mail.subject+(p?.estNo?' ('+p.estNo+')':''),body};
+}
+function payEmailFill(p){
+  const n=getCharges(p.id).length, meta=getJobMeta(p.id), t=invoiceTermsFor(p.id,jobPayTerms(p),meta), late=new Date()>=new Date(t.due.getFullYear(),t.due.getMonth(),t.due.getDate()+1);
+  return {balance:fmt(Math.max(0,getProjectAmount(p)-getAmountPaid(p.id))),
+    extras:n?`That includes ${n} extra revision${n===1?'':'s'} (${fmt(chargesTotal(p.id))}).`:'',
+    due:t.days?`${late?'It was':'It\'s'} due on ${t.dueStr}.`:meta.status==='done'?'The balance is due now.':'The balance is due before installation or pickup.'};
+}
+// The payment emails that make sense now: the final invoice once the job is being
+// made, then reminders. Nothing to ask for once it's paid.
+function payEmailsFor(jobId){
+  const p=getProjects().find(x=>x.id===jobId), meta=getJobMeta(jobId), sent=payMailState(meta).invoiceAt;
+  if(!p||meta.status==='cancelled'||!(sent||['prod','done'].includes(meta.status))||!isJobCommitted(jobId)||!(getProjectAmount(p)-getAmountPaid(jobId)>0.005))return [];
+  return sent?['reminder','invoice']:meta.status==='done'?['invoice','reminder']:['invoice'];
+}
+function jobEmailOpened(jobId,type){ if(PAY_MAILS[type])payEmailOpened(jobId,type);else proofEmailOpened(jobId,type); }
+// Like the proof emails, "opened" is all the app can see; the job page has a way to undo it.
+// Opening the final invoice again keeps the first date; two reminders on one day count as one.
+function payEmailOpened(jobId,type){
+  const p=getProjects().find(x=>x.id===jobId); if(!p)return;
+  const now=Date.now(), had=payMailState(getJobMeta(jobId)).invoiceAt;
+  if(type==='reminder')setPayMail(jobId,{id:'rem_'+dayValue(now),at:now});
+  else if(!had)setPayMail(jobId,{id:'invoice',at:now});
+  logJobEmail(p,PAY_MAILS[type].log);
+  showToast('✉','The email is ready in your email app',type==='invoice'?'Attach the photo of the finished job and the invoice PDF, then press Send.':'Press Send there.',{duration:8000});
+  refreshReminders(); renderJobPage();
+}
+function logJobEmail(p,name){
+  const note=name+' opened from the app', today=new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+  if(p.clientId&&!getClientLog(p.clientId).some(e=>e.jobId===p.id&&e.date===today&&e.note===note))addClientLogEntry(p.clientId,'email',note,p.id);
 }
 // Which proof emails make sense now, the likely one first.
 function proofEmailsFor(jobId){
@@ -6610,22 +6750,24 @@ function lastProofEmail(jobId){
 // reminder gives them the full wait again.
 function proofEmailOpened(jobId,type){
   const mail=PROOF_MAILS[type], p=getProjects().find(x=>x.id===jobId); if(!p)return;
-  const wait=Math.floor(Number(setting('proofWaitDays'))||0), today=new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}), note=mail.log+' opened from the app';
+  const wait=Math.floor(Number(setting('proofWaitDays'))||0);
   if(type!=='revision'){
     markJobAwaitingApproval(jobId);
     const meta=getJobMeta(jobId);
     if(wait>0&&meta.status==='awaiting')saveNotifStates({['proofwait|'+jobId+'|'+meta.statusAt]:{snoozeUntil:Date.now()+wait*864e5}});
   }
-  if(p.clientId&&!getClientLog(p.clientId).some(e=>e.jobId===jobId&&e.date===today&&e.note===note))addClientLogEntry(p.clientId,'email',note,jobId);
+  logJobEmail(p,mail.log);
   showToast('✉','The email is ready in your email app','Press Send there.'+(type!=='revision'&&wait>0?` If there's no answer in ${wait} day${wait===1?'':'s'}, the app reminds you.`:''),{duration:7000});
   renderJobPage();
 }
 function revisionsUsedUp(jobId){ return (Number(clientLinkCache[jobId]?.changesCount)||0)>(Number(setting('revisionsIncluded'))||0); }
 function emailLinkButtonHtml(jobId,shareUrl){
-  const types=proofEmailsFor(jobId), e=types.length?buildProofEmail(jobId,types[0],shareUrl):buildClientLinkEmail(jobId,shareUrl), last=types.length?lastProofEmail(jobId):null;
+  const pay=payEmailsFor(jobId), types=pay.length?pay:proofEmailsFor(jobId), e=types.length?buildJobEmail(jobId,types[0],shareUrl):buildClientLinkEmail(jobId,shareUrl), last=types.length&&!pay.length?lastProofEmail(jobId):null;
+  // Highlighted only when it's time to send it: not a paid extra before it's needed, nor a reminder before it's late.
+  const quiet=t=>t==='revision'?!revisionsUsedUp(jobId):t==='reminder'?!notifs.needs.some(n=>n.projectId===jobId&&n.type==='overdue'):false;
   // The page is redrawn only after the browser has taken the link.
   const buttons=types.length
-    ?types.map((t,i)=>`<a class="btn ${i||(t==='revision'&&!revisionsUsedUp(jobId))?'btn-ghost':'btn-primary'}" style="font-size:10.5px;padding:5px 12px;text-decoration:none" href="${escAttr(mailtoHref(buildProofEmail(jobId,t,shareUrl)))}" onclick="setTimeout(()=>proofEmailOpened('${escAttr(jobId)}','${t}'),0)">✉ ${PROOF_MAILS[t].button}${t==='revision'?` (${feeText()})`:''}</a>`).join('')
+    ?types.map((t,i)=>`<a class="btn ${i||quiet(t)?'btn-ghost':'btn-primary'}" style="font-size:10.5px;padding:5px 12px;text-decoration:none" href="${escAttr(mailtoHref(buildJobEmail(jobId,t,shareUrl)))}" onclick="setTimeout(()=>jobEmailOpened('${escAttr(jobId)}','${t}'),0)">✉ ${(PROOF_MAILS[t]||PAY_MAILS[t]).button}${t==='revision'?` (${feeText()})`:''}</a>`).join('')
     :`<a class="btn btn-primary" style="font-size:10.5px;padding:5px 12px;text-decoration:none" href="${escAttr(mailtoHref(e))}">✉ Email link</a>`;
   const tip=[types[0]==='revision'?'To send a new version, upload it first.':'',last?`Last: ${last.note.replace(' opened from the app','')}, ${last.date}`:''].filter(Boolean).join(' ');
   return `<div style="margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
@@ -6676,7 +6818,9 @@ function markJobAwaitingApproval(jobId){
 // the client's OLD response cleared server-side, or the client's page
 // would still show their stale approve/changes response instead of
 // fresh Approve/Request Changes options.
-async function resetClientResponseAndMarkAwaiting(jobId){
+// newProof: a new version was just uploaded. If the client had asked for it on their
+// page and the included revisions are used up, that one is added to the last payment.
+async function resetClientResponseAndMarkAwaiting(jobId,newProof){
   try{
     const token=localStorage.getItem(AUTH_TOKEN_KEY);
     const headers={'Content-Type':'application/json'};
@@ -6686,6 +6830,11 @@ async function resetClientResponseAndMarkAwaiting(jobId){
       const shareData=await checkRes.json();
       if(shareData.exists){
         await fetch(CLOUD_API_BASE+'/proof-share',{method:'POST',headers,body:JSON.stringify({projectId:jobId,resetResponse:true})});
+        const round=Number(shareData.changesCount)||0;
+        if(newProof&&shareData.response==='changes'&&round>(Number(setting('revisionsIncluded'))||0)&&!['approved','prod','done','cancelled'].includes(getJobMeta(jobId).status)&&addRevisionCharge(jobId,'rev_'+round)){
+          chargesChanged();
+          showToast('＋',`Extra revision added: ${feeText()}`,'It goes on the last payment. To take it off, open the job and look under Price.',{color:'var(--amber)',duration:9000});
+        }
         markJobAwaitingApproval(jobId);
         if(document.getElementById('clientLinkSection-'+jobId))loadClientLinkStatus(jobId);
       }
@@ -7033,7 +7182,7 @@ function repriceOpenEstimates(apply){
     for(const p of jobs){
       const said=[];
       window.alert=m=>said.push(String(m)); window.confirm=m=>{ said.push(String(m)); return false; };
-      const before=getProjectAmount(p);
+      const before=getEstimateAmount(p);
       loadPricerFromSaved(p); useTodaysRates(true); recalc();
       const after=gatherPricerPDFData().total;
       let ok=true;
@@ -7151,7 +7300,13 @@ function calcSavedLine(line, fallbackJobType, rates, vinyl, laminate, substrate)
   return {sqft,matTotal,rawMatCost,designCost,designHrsTotal,installCost,installHrsTotal,installCostBasis,desc,subLabel,breakPct,cust:!!line.custMat,sides:line.pricingMode!=='flat'&&line.doubleSided?2:1};
 }
 
+// What the client owes for the job: the estimate plus its extra revisions.
 function getProjectAmount(p){
+  const extra=chargesTotal(p?.id), est=getEstimateAmount(p);
+  return extra>0?cents(est+extra):est;
+}
+// The estimate alone: what the client accepted, and what the deposit is a % of.
+function getEstimateAmount(p){
   try{
     const f=p.state?.form;
     if(!f)return 0;
@@ -7173,7 +7328,7 @@ function getProjectAmount(p){
     const taxable=sub-disc;
     return taxable+taxable*0.0825;
   }catch(e){
-    console.error('getProjectAmount error:',e);
+    console.error('getEstimateAmount error:',e);
     return 0;
   }
 }
@@ -8580,14 +8735,15 @@ function pdfFingerprint(p){
 // asked to accept the new total, so check with the owner first.
 function confirmRepriceOfCommittedJob(old,newTotal){
   const fs=old.state?.form?.estimateSummary;
-  const oldTotal=fs&&!isNaN(parseFloat(fs.total))?parseFloat(fs.total):getProjectAmount(old);
+  const extra=chargesTotal(old.id), estTotal=fs&&!isNaN(parseFloat(fs.total))?parseFloat(fs.total):getEstimateAmount(old), oldTotal=cents(estTotal+extra);
+  newTotal=cents(newTotal+extra); // extra revisions stay on top of the new price
   if(Math.abs(newTotal-oldTotal)<0.01)return true;
   const paid=getAmountPaid(old.id), acc=getEstimateAcceptance(old.id);
   if(!(paid>0.005)&&!acc)return true;
   const who=acc?.name||getClients().find(c=>c.id===old.clientId)?.name||old.state?.form?.billingName||'The client';
   const owe=newTotal-paid;
   const msg=`${old.estNo||'This job'}: the total changes from ${fmt(oldTotal)} to ${fmt(newTotal)}.\n\n`+
-    (acc?`${who} accepted ${fmt(oldTotal)} online`+(paid>0.005?` and has paid ${fmt(paid)}.`:'.'):`${who} has paid ${fmt(paid)} so far.`)+
+    (acc?`${who} accepted ${fmt(estTotal)} online`+(paid>0.005?` and has paid ${fmt(paid)}.`:'.'):`${who} has paid ${fmt(paid)} so far.`)+
     `\nIf you save, they will be asked to accept the new total of ${fmt(newTotal)}`+
     (owe>0.005?`, and will then owe ${fmt(owe)}.`:owe<-0.005?`. They have already paid ${fmt(-owe)} more than that (a refund would be due).`:', and will then owe nothing more.')+
     '\n\nSave the new price?';
@@ -9617,12 +9773,13 @@ function drawInvoicePDF(doc,W,H,M,d){
 }
 
 // Invoice terms (Settings → Invoices due, or the client's own). An invoice is
-// dated the day the job was marked Done (today until then) and is due that
+// dated the day the final invoice was sent (else the day the job was marked Done, today until then) and is due that
 // many days later.
 const TERM_DAYS={receipt:0,net7:7,net15:15,net30:30,net45:45,net60:60};
 function invoiceTermsFor(projectId,payTerms,meta){
   meta=meta||(projectId?getJobMeta(projectId):{});
-  const at=meta.status==='done'&&Number(meta.statusAt)>0?new Date(Number(meta.statusAt)):new Date();
+  const sent=payMailState(meta).invoiceAt;
+  const at=sent?new Date(sent):meta.status==='done'&&Number(meta.statusAt)>0?new Date(Number(meta.statusAt)):new Date();
   const terms=TERM_DAYS[payTerms]!=null?payTerms:(TERM_DAYS[setting('invoiceTerms')]!=null?setting('invoiceTerms'):'receipt');
   const days=TERM_DAYS[terms], due=new Date(at.getFullYear(),at.getMonth(),at.getDate()+days);
   const f=x=>x.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
@@ -9630,7 +9787,8 @@ function invoiceTermsFor(projectId,payTerms,meta){
 }
 // Dates the invoice and adds its "Due" line (and the late payment note while a balance is left).
 function prepInvoice(d,projectId){
-  const t=invoiceTermsFor(projectId,d.payTerms);
+  const t=invoiceTermsFor(projectId,d.payTerms), extra=projectId?chargesTotal(projectId):0;
+  if(extra>0)Object.assign(d,{estimateTotal:d.total,extraTotal:extra,extraCount:getCharges(projectId).length,total:cents((Number(d.total)||0)+extra)});
   const paid=(d.payments||[]).reduce((a,x)=>a+(Number(x.amount)||0),0), bal=cents((Number(d.total)||0)-paid);
   d.date=t.invDate;
   d.dueLine=d.total>0&&bal<=0.005?'Paid in full':t.days?'Due: '+t.dueStr+' ('+t.label+')':'Due on receipt';
@@ -9872,6 +10030,7 @@ function drawTotalsBlock(doc,W,M,y,d,onNewPage){
   row('Subtotal',d.taxable); // includes the minimum-charge adjustment above, so the rows add up
   row(d.taxExempt?'Sales Tax (Exempt)':'Sales Tax',d.tax,d.taxExempt?(d.taxCert?'Certificate #'+d.taxCert:null):'('+(d.taxRate??8.25)+'%)');
   if(d.processingFeeOn&&d.processingFee>0) row('Card Processing Fee',d.processingFee);
+  if(d.extraTotal>0) row(extraRevisionsLabel(d.extraCount),d.extraTotal,d.taxExempt?null:'(tax included)');
 
   y+=4;
   const BAR_H=30;
@@ -9879,7 +10038,7 @@ function drawTotalsBlock(doc,W,M,y,d,onNewPage){
   doc.rect(TX,y,TOTALS_W,BAR_H,'F');
   const afterBar=[];
   if(d.cardFeeOnCard)afterBar.push(`Paying by card adds a ${d.cardFeePct}%${d.cardFeeFixed>0?' + '+fmt(d.cardFeeFixed):''} card fee.`);
-  if(Array.isArray(d.paySchedule)&&d.paySchedule.length>1)afterBar.push('Payments: '+d.paySchedule.map((p,i)=>`${p}% (${fmt(cents(d.total*p/100))})`).join(' · '));
+  if(Array.isArray(d.paySchedule)&&d.paySchedule.length>1)afterBar.push('Payments: '+d.paySchedule.map((p,i)=>`${p}% (${fmt(cents((d.estimateTotal??d.total)*p/100))})`).join(' · '));
   doc.setFont('helvetica','bold');doc.setFontSize(13);doc.setTextColor(255,255,255);
   doc.text('TOTAL',TX+10,y+BAR_H/2+4);
   doc.text(fmt(d.total),W-M-8,y+BAR_H/2+4,{align:'right'});
@@ -10316,7 +10475,7 @@ function drawTotalsBlock(doc,W,M,y,d,onNewPage){
 
     <!-- REMINDERS TAB -->
     <div class="settings-tab-panel" id="stab-emails">
-      <div style="font-size:11.5px;color:var(--muted);line-height:1.6">The emails you send from a job's "Send to client" box. They open in your email app, already written; nothing is sent until you press Send there. The app fills in <b>{name}</b>, <b>{job}</b>, <b>{estimate}</b>, <b>{link}</b>, <b>{revisions}</b> and <b>{fee}</b>. Empty a box to get the original wording back.</div>
+      <div style="font-size:11.5px;color:var(--muted);line-height:1.6">The emails you send from a job's "Send to client" box. They open in your email app, already written; nothing is sent until you press Send there. The app fills in <b>{name}</b>, <b>{job}</b>, <b>{estimate}</b>, <b>{link}</b>, <b>{revisions}</b> and <b>{fee}</b>; in the payment emails also <b>{balance}</b>, <b>{extras}</b> (extra revisions, if any) and <b>{due}</b> (when it's due). Empty a box to get the original wording back.</div>
       <div id="extraSettings-emails"></div>
     </div>
     <div class="settings-tab-panel" id="stab-reminders">
@@ -10326,7 +10485,7 @@ function drawTotalsBlock(doc,W,M,y,d,onNewPage){
       </div>
       <div style="background:var(--dark);border:1px solid var(--border);border-radius:10px;padding:16px">
         <div style="font-weight:700;font-size:13px;margin-bottom:8px">Job in production, balance still owed</div>
-        <div style="font-size:11px;color:var(--muted);margin-bottom:10px">Remind me when a job in production still has money owed this many days after its estimate.</div>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:10px">Remind me when a job in production still has money owed this many days after its estimate, until the final invoice is sent.</div>
         <div style="display:flex;align-items:center;gap:8px">
           <input type="number" id="settingOverdueBalanceDays" min="1" step="1" style="width:80px;background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:8px 10px;color:var(--text);font-size:12px;font-family:'DM Mono',monospace;outline:none"/>
           <span style="font-size:12px;color:var(--muted)">days</span>

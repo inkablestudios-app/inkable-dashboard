@@ -3,7 +3,7 @@ import { db } from "./_shared/db.js";
 import { isAgent } from "./_shared/agent-auth.js";
 import { catalog, buildEstimate, numbersFrom, costEntries } from "./_shared/agent-estimate.js";
 import * as P from "./_shared/pricing-core.js";
-import { jobDepositPct, depositAmount, nextPayment, paidSoFar, depositWaived, withWaiver } from "./_shared/pay.js";
+import { jobDepositPct, depositAmount, nextPayment, paidSoFar, depositWaived, withWaiver, withCharges, baseTotalOf } from "./_shared/pay.js";
 
 // The AI agent's door into the app: no browser needed. See AGENT_API.md.
 // It can price a job, save a new estimate, look jobs up, add a note, and move
@@ -115,7 +115,7 @@ async function createEstimate(req, body) {
 async function jobRows(where, value) {
   const email = where === "email" ? value : null, est = where === "estNo" ? value : null, client = where === "client" ? value : null;
   return db.sql`
-    SELECT p.id, p.est_no, p.saved_at, p.state, c.name AS client_name, c.email AS client_email, jm.status, jm.tags, jm.payments,
+    SELECT p.id, p.est_no, p.saved_at, p.state, c.name AS client_name, c.email AS client_email, jm.status, jm.tags, jm.payments, jm.charges,
       jm.notes, jm.install_date, jm.proof_link, jm.estimate_visual_link, jm.is_excluded,
       ps.token, ps.response, ps.response_note, ps.first_viewed_at, ps.estimate_accepted_at, ps.estimate_accepted_total
     FROM projects p LEFT JOIN clients c ON c.id = p.client_id LEFT JOIN job_meta jm ON jm.project_id = p.id LEFT JOIN proof_shares ps ON ps.project_id = p.id
@@ -125,13 +125,14 @@ async function jobRows(where, value) {
     ORDER BY p.updated_at DESC LIMIT 200`;
 }
 function jobOut(req, settings, r) {
-  const form = parse(r.state)?.form || {}, waived = depositWaived(r.tags), s = withWaiver(form.estimateSummary || null, r.tags), total = Number(s?.total) || null;
+  const form = parse(r.state)?.form || {}, waived = depositWaived(r.tags), s = withWaiver(withCharges(form.estimateSummary || null, r.charges), r.tags), total = Number(s?.total) || null;
   const paid = Math.round(paidSoFar(r.payments) * 100) / 100;
   const stage = s ? (s.paySchedule?.length > 1 ? Number(s.paySchedule[0]) : jobDepositPct(s, settings)) : null;
-  const accepted = !!(r.estimate_accepted_at && total && Math.abs(Number(r.estimate_accepted_total) - total) < 0.005);
+  const accepted = !!(r.estimate_accepted_at && total && Math.abs(Number(r.estimate_accepted_total) - baseTotalOf(s)) < 0.005);
   return { estNo: r.est_no, client: r.client_name || form.billingName || "", clientEmail: r.client_email || "", description: form.jobDesc || "", date: r.saved_at,
     status: r.status || "send", tags: (r.tags || []).filter(t => t !== "nodeposit"), total, paid, balance: total ? Math.max(0, Math.round((total - paid) * 100) / 100) : null,
     accepted, depositWaived: waived, depositReceived: waived || !!total && (stage > 0 ? paid >= depositAmount(s, stage) - 0.005 : accepted),
+    extraRevisions: { count: s?.extraCount || 0, amount: s?.extraTotal || 0 }, // already in total and balance
     nextPayment: s ? nextPayment(s, settings, paid)?.amount ?? null : null,
     clientOpenedLink: !!r.first_viewed_at, proofAnswer: r.response || null, proofNote: r.response_note || "", clientLink: linkFor(req, r.token) };
 }
@@ -168,8 +169,9 @@ function itemOut(l, price) {
 // The total as the Dashboard shows it: the saved one, or worked out again for older jobs.
 function totalOf(settings, r, form) {
   const frozen = parseFloat(form.estimateSummary?.total);
-  if (frozen > 0 || !form.pricerData) return frozen > 0 ? frozen : null;
-  try { return P.withSettings(settings, () => P.gatherPricerPDFDataFromSaved({ state: { form }, savedAt: r.saved_at }).total); } catch { return null; }
+  const extra = t => t > 0 ? withCharges({ total: t }, r.charges).total : t;
+  if (frozen > 0 || !form.pricerData) return frozen > 0 ? extra(frozen) : null;
+  try { return extra(P.withSettings(settings, () => P.gatherPricerPDFDataFromSaved({ state: { form }, savedAt: r.saved_at }).total)); } catch { return null; }
 }
 function historyOut(req, settings, r) {
   const form = parse(r.state)?.form || {}, base = jobOut(req, settings, r), lines = parse(form.pricerData).lines || [];

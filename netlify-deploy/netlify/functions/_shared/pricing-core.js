@@ -63,6 +63,32 @@ Just reply with 1 or 2. The current proof is here:
 Thanks,
 Inkable Studios HTX`},
 };
+const PAY_MAILS={
+  invoice:{setting:'mailInvoice',button:'Final invoice',log:'Final invoice email',subject:'Your project is finished',text:`Hi {name},
+
+Good news: {job} is finished! Your final balance is {balance}. {extras}
+
+You can see your project and pay here:
+
+{link}
+
+{due}
+
+Thanks,
+Inkable Studios HTX`},
+  reminder:{setting:'mailPayReminder',button:'Payment reminder',log:'Payment reminder email',subject:'Reminder: balance due on your project',text:`Hi {name},
+
+Just a friendly reminder that {job} is finished and has a balance of {balance}. {due}
+
+You can pay here:
+
+{link}
+
+If you've already paid, thank you, and please ignore this email. If you have any questions, just reply.
+
+Thanks,
+Inkable Studios HTX`},
+};
 const EXTRA_SETTINGS=[
   // Shop tab
   {key:'printLaborRate',def:0,kind:'num',tab:'shop',group:'Production labor (added to each item)',label:'Print & trim labor',help:'$/sqft added to printed items: handling, trimming, masking. 0 = off.',pre:'$'},
@@ -99,14 +125,16 @@ const EXTRA_SETTINGS=[
   {key:'bizLogo',def:'',kind:'logo',tab:'business',group:'Branding',label:'Logo',help:'PNG or JPG, on the estimate PDF and the client page. Blank = built-in logo.'},
   // Emails tab
   {key:'revisionsIncluded',def:2,kind:'int',tab:'emails',group:'Proof revisions',label:'Revisions included',help:'On top of the first proof. Written as {revisions} in the emails.'},
-  {key:'revisionFee',def:20,kind:'num',tab:'emails',group:'Proof revisions',label:'Each extra revision',help:'Written as {fee} in the emails. It isn\'t added to the job by itself.',pre:'$'},
+  {key:'revisionFee',def:20,kind:'num',tab:'emails',group:'Proof revisions',label:'Each extra revision',help:'Written as {fee} in the emails. Added to the job\'s last payment when you upload a new proof after the included ones are used up. The client pays exactly this: sales tax is inside it.',pre:'$'},
   {key:'mailProof',def:PROOF_MAILS.proof.text,kind:'mail',tab:'emails',group:'Proof emails',label:'Proof ready',needs:'{link}'},
   {key:'mailFollowup',def:PROOF_MAILS.followup.text,kind:'mail',tab:'emails',group:'Proof emails',label:'Follow-up, no answer',needs:'{link}'},
   {key:'mailRevision',def:PROOF_MAILS.revision.text,kind:'mail',tab:'emails',group:'Proof emails',label:'Extra revision cost',needs:'{fee}'},
+  {key:'mailInvoice',def:PAY_MAILS.invoice.text,kind:'mail',tab:'emails',group:'Payment emails',label:'Final invoice',needs:'{link}'},
+  {key:'mailPayReminder',def:PAY_MAILS.reminder.text,kind:'mail',tab:'emails',group:'Payment emails',label:'Payment reminder',needs:'{link}'},
   // Reminders tab
   {key:'installReminderDays',def:1,kind:'int',tab:'reminders',group:'More reminders',label:'Upcoming install',help:'Remind me this many days before an install. 0 = off.',post:'days'},
   {key:'quoteWaitDays',def:3,kind:'int',tab:'reminders',group:'More reminders',label:'Quote or artwork waiting on the client',help:'Remind me when a quote has no answer, or the artwork hasn\'t arrived, after this many days. 0 = off.',post:'days'},
-  {key:'balanceWaitDays',def:3,kind:'int',tab:'reminders',group:'More reminders',label:'Finished job not paid',help:'Remind me when a job has been Done this many days with money still owed. 0 = off.',post:'days'},
+  {key:'balanceWaitDays',def:3,kind:'int',tab:'reminders',group:'More reminders',label:'Final invoice not paid',help:'Remind me this many days after the final invoice, and again after each payment reminder. With no invoice date, it counts from the day the job was Done. 0 = off.',post:'days'},
   {key:'proofWaitDays',def:3,kind:'int',tab:'reminders',group:'More reminders',label:'Proof waiting on the client',help:'Remind me when a proof has waited this many days for an answer. 0 = off.',post:'days'},
   {key:'holdMonths',def:8,kind:'int',tab:'reminders',group:'More reminders',label:'Job on hold too long',help:'Remind me to cancel a job after this many months On Hold. 0 = off.',post:'months'},
   {key:'taxFiling',def:'quarterly',kind:'select',tab:'reminders',group:'More reminders',label:'Sales tax filing',options:[['monthly','Monthly'],['quarterly','Quarterly'],['yearly','Yearly']]},

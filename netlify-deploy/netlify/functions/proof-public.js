@@ -1,5 +1,5 @@
 import { db } from "./_shared/db.js";
-import { jobDepositPct, depositAmount, paidSoFar, needsAcceptance, isProofing, nextPayment, cardFeeFor, STRIPE_MIN, depositWaived, withWaiver, estimateValidity, acceptName } from "./_shared/pay.js";
+import { jobDepositPct, depositAmount, paidSoFar, needsAcceptance, isProofing, nextPayment, cardFeeFor, STRIPE_MIN, depositWaived, withWaiver, withCharges, baseTotalOf, estimateValidity, acceptName } from "./_shared/pay.js";
 
 
 // Converts a Google Drive "view" link into the embeddable "preview" format
@@ -52,7 +52,7 @@ export default async (req) => {
     if (req.method === "GET") {
       const rows = await db.sql`
         SELECT ps.*, p.name AS job_name, p.est_no, p.state, p.saved_at, p.client_id,
-               jm.proof_link, jm.estimate_visual_link, jm.status, jm.install_date, jm.payments, jm.tags,
+               jm.proof_link, jm.estimate_visual_link, jm.status, jm.install_date, jm.payments, jm.charges, jm.tags,
                c.name AS client_name, c.addr AS client_addr, c.city AS client_city, c.state AS client_state,
                c.zip AS client_zip, c.phone AS client_phone, c.email AS client_email
         FROM proof_shares ps
@@ -74,7 +74,7 @@ export default async (req) => {
       if (typeof state === "string") {
         try { state = JSON.parse(state); } catch { state = {}; }
       }
-      const estimateSummary = withWaiver(state?.form?.estimateSummary || null, r.tags);
+      const estimateSummary = withWaiver(withCharges(state?.form?.estimateSummary || null, r.charges), r.tags);
 
       let payments = r.payments;
       if (typeof payments === "string") {
@@ -91,7 +91,7 @@ export default async (req) => {
       const session = url.searchParams.get("session");
       const paymentConfirmed = !!session && (payments || []).some(p => p.stripeSessionId === session);
       const accepted = !!(r.estimate_accepted_at && estimateSummary &&
-        Math.abs(Number(r.estimate_accepted_total) - Number(estimateSummary.total)) < 0.005);
+        Math.abs(Number(r.estimate_accepted_total) - baseTotalOf(estimateSummary)) < 0.005);
       const proofing = isProofing(r.proof_link, r.status);
       const mustAccept = !!estimateSummary && needsAcceptance({ accepted, acceptedAt: r.estimate_accepted_at, paid, proofing });
       const validity = estimateValidity(estimateSummary);
@@ -130,7 +130,7 @@ export default async (req) => {
         // Accepted only counts for the total that was actually accepted.
         estimateAccepted: accepted ? { name: r.estimate_accepted_name, at: r.estimate_accepted_at } : null,
         estimateChangedSinceAccepted: !!(r.estimate_accepted_at && estimateSummary &&
-          Math.abs(Number(r.estimate_accepted_total) - Number(estimateSummary.total)) >= 0.005),
+          Math.abs(Number(r.estimate_accepted_total) - baseTotalOf(estimateSummary)) >= 0.005),
         paid,
         balance,
         paymentConfirmed,
@@ -173,7 +173,7 @@ export default async (req) => {
       // it marks the job as committed and alerts you on the Dashboard.
       if (body.action === "accept-estimate") {
         const rows = await db.sql`
-          SELECT ps.project_id, p.state, jm.status, c.name AS client_name FROM proof_shares ps JOIN projects p ON p.id = ps.project_id
+          SELECT ps.project_id, p.state, jm.status, jm.charges, c.name AS client_name FROM proof_shares ps JOIN projects p ON p.id = ps.project_id
           LEFT JOIN clients c ON c.id = p.client_id
           LEFT JOIN job_meta jm ON jm.project_id = ps.project_id
           WHERE ps.token = ${token}`;
@@ -184,9 +184,10 @@ export default async (req) => {
         const name = acceptName(rows[0].client_name, st), terms = st?.form?.terms || "";
         const total = Number(st?.form?.estimateSummary?.total);
         if (!(total > 0)) return Response.json({ error: "There's no estimate to accept yet." }, { status: 400 });
+        const shown = Number(withCharges(st.form.estimateSummary, rows[0].charges).total);
         // Record only the price the client was looking at. If the job was
         // re-priced after their page loaded, they must see the new total first.
-        if (!(Math.abs(Number(body.total) - total) < 0.005) || (body.terms != null && body.terms !== terms)) {
+        if (!(Math.abs(Number(body.total) - shown) < 0.005) || (body.terms != null && body.terms !== terms)) {
           return Response.json({ error: "This estimate was just updated. Please review it and accept again.", changed: true }, { status: 409 });
         }
         const v = estimateValidity(st?.form?.estimateSummary);

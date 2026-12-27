@@ -17,6 +17,18 @@ export function jobDepositPct(summary, settings) {
 export const depositWaived = tags => (Array.isArray(tags) ? tags : []).includes("nodeposit");
 export const withWaiver = (summary, tags) => summary && depositWaived(tags) ? { ...summary, depositPct: 0, paySchedule: null } : summary;
 
+// Extra revisions are added to the last payment, on top of the estimate the
+// client accepted (baseTotal): the deposit and the acceptance stay on that one.
+// The amount already has the job's sales tax in it.
+export function withCharges(summary, charges) {
+  if (typeof charges === "string") { try { charges = JSON.parse(charges); } catch { charges = []; } }
+  const list = (Array.isArray(charges) ? charges : []).filter(c => Number(c?.amount) > 0);
+  if (!summary || !list.length) return summary;
+  const extraTotal = toCents(list.reduce((s, c) => s + Number(c.amount), 0)), baseTotal = Number(summary.total) || 0;
+  return { ...summary, baseTotal, extraTotal, extraCount: list.length, total: toCents(baseTotal + extraTotal) };
+}
+export const baseTotalOf = summary => Number(summary?.baseTotal ?? summary?.total);
+
 // A job paid in stages (e.g. 50/40/10): the stage percentages, else null.
 export function paySchedule(summary) {
   const s = Array.isArray(summary?.paySchedule) ? summary.paySchedule.map(Number) : null;
@@ -34,7 +46,8 @@ export function nextPayment(summary, settings, paid) {
     let target = 0;
     for (let i = 0; i < stages.length; i++) {
       target += stages[i];
-      const due = toCents(total * target / 100 - paid);
+      // The last stage takes whatever is left, extra revisions included.
+      const due = toCents(i === stages.length - 1 ? balance : baseTotalOf(summary) * target / 100 - paid);
       if (due > 0.005) return { amount: Math.min(due, toCents(balance)), label: `Payment ${i + 1} of ${stages.length} (${stages[i]}%)`, stage: i + 1, stages: stages.length };
     }
     return { amount: toCents(balance), label: "Remaining balance" };
@@ -52,7 +65,7 @@ export function cardFeeFor(summary, amount) {
 }
 
 export function depositAmount(summary, pct) {
-  return toCents(Number(summary.total) * pct / 100);
+  return toCents(baseTotalOf(summary) * pct / 100);
 }
 
 export function paidSoFar(payments) {

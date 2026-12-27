@@ -1,5 +1,5 @@
 import { db } from "./_shared/db.js";
-import { jobDepositPct, depositAmount, paidSoFar, needsAcceptance, isProofing, nextPayment, cardFeeFor, STRIPE_MIN, toCents, withWaiver, estimateValidity, acceptName } from "./_shared/pay.js";
+import { jobDepositPct, depositAmount, paidSoFar, needsAcceptance, isProofing, nextPayment, cardFeeFor, STRIPE_MIN, toCents, withWaiver, withCharges, baseTotalOf, estimateValidity, acceptName } from "./_shared/pay.js";
 
 
 // Raw REST calls to Stripe's API — no SDK, to keep this dependency-free
@@ -54,7 +54,7 @@ export default async (req) => {
 
     const rows = await db.sql`
       SELECT ps.token, ps.project_id, ps.checkout_session_id, c.email AS client_email, c.name AS client_name,
-             ps.estimate_accepted_at, ps.estimate_accepted_total, p.name AS job_name, p.est_no, p.state, jm.payments, jm.status, jm.tags, jm.proof_link
+             ps.estimate_accepted_at, ps.estimate_accepted_total, p.name AS job_name, p.est_no, p.state, jm.payments, jm.charges, jm.status, jm.tags, jm.proof_link
       FROM proof_shares ps
       JOIN projects p ON p.id = ps.project_id
       LEFT JOIN job_meta jm ON jm.project_id = ps.project_id
@@ -70,7 +70,7 @@ export default async (req) => {
     if (typeof state === "string") {
       try { state = JSON.parse(state); } catch { state = {}; }
     }
-    const summary = withWaiver(state?.form?.estimateSummary, r.tags);
+    const summary = withWaiver(withCharges(state?.form?.estimateSummary, r.charges), r.tags);
     if (!summary || !summary.total) {
       return Response.json({ error: "No estimate is available to charge against yet." }, { status: 400 });
     }
@@ -91,7 +91,7 @@ export default async (req) => {
     // nobody accepts something they never saw. It's only recorded once Stripe
     // says the payment went through (stripe-webhook).
     let accepting = null;
-    const accepted = !!(r.estimate_accepted_at && Math.abs(Number(r.estimate_accepted_total) - Number(summary.total)) < 0.005);
+    const accepted = !!(r.estimate_accepted_at && Math.abs(Number(r.estimate_accepted_total) - baseTotalOf(summary)) < 0.005);
     if (needsAcceptance({ accepted, acceptedAt: r.estimate_accepted_at, paid, proofing: isProofing(r.proof_link, r.status) })) {
       if (seenTotal == null) {
         return Response.json({ error: paid > 0.005 ? "This estimate was updated. Please refresh the page and review the new total first." : "Please refresh the page and review the estimate first." }, { status: 400 });
@@ -104,7 +104,7 @@ export default async (req) => {
       if (v.expiresAt && Date.now() > v.expiresAt) {
         return Response.json({ error: "This estimate has expired. Please contact us for an updated quote." }, { status: 400 });
       }
-      accepting = { name: acceptName(r.client_name, state), total: Number(summary.total), terms };
+      accepting = { name: acceptName(r.client_name, state), total: baseTotalOf(summary), terms };
     }
     // The client's last checkout may already be paid while Stripe's notice
     // is still on its way; a new checkout now could charge them twice.

@@ -253,6 +253,7 @@
   // ESTIMATE, client, item table, totals with the black TOTAL bar, notes,
   // validity, terms), always showing the current price. "Print / Save as PDF"
   // prints just the sheet on letter paper.
+  const extraLabel = s => s.extraCount > 1 ? s.extraCount + ' Extra Revisions' : 'Extra Revision';
   function estimateHtml(data){
     const summary = data.estimateSummary;
     if(!summary) return '';
@@ -280,11 +281,12 @@
       [summary.taxExempt ? 'Sales Tax (Exempt)' : 'Sales Tax', summary.tax || 0,
         summary.taxExempt ? (summary.taxCert ? 'Certificate #' + summary.taxCert : '') : ((summary.taxRate ?? data.taxRate) != null ? '(' + (summary.taxRate ?? data.taxRate) + '%)' : '')],
       summary.processingFeeOn && summary.processingFee > 0 ? ['Card Processing Fee', summary.processingFee] : null,
+      summary.extraTotal > 0 ? [extraLabel(summary), summary.extraTotal, summary.taxExempt ? '' : '(tax included)'] : null,
     ].filter(Boolean).map(([lbl, amt, sub]) => `<div class="pp-row"><span>${esc(lbl)}${sub ? `<small>${esc(sub)}</small>` : ''}</span><span>${fmtMoney(amt)}</span></div>`).join('');
     const after = [];
     if(summary.cardFeeOnCard) after.push(`Paying by card adds a ${summary.cardFeePct}%${summary.cardFeeFixed > 0 ? ' + ' + fmtMoney(summary.cardFeeFixed) : ''} card fee.`);
     if(Array.isArray(summary.paySchedule) && summary.paySchedule.length > 1)
-      after.push('Payments: ' + summary.paySchedule.map(p => `${p}% (${fmtMoney(Math.round(summary.total * p) / 100)})`).join(' · '));
+      after.push('Payments: ' + summary.paySchedule.map(p => `${p}% (${fmtMoney(Math.round((summary.baseTotal ?? summary.total) * p) / 100)})`).join(' · '));
     const contact = [[data.clientAddr, data.clientCityLine].filter(Boolean).join(', '), data.clientPhone, data.clientEmail].filter(Boolean).join('  ·  ');
     const bizLine = [biz.address, (biz.website || '').replace(/^https?:\/\//i, '').replace(/\/$/, '')].filter(Boolean).join('  ·  ');
     const ownLogo = /^data:image\/(png|jpeg);base64,/.test(biz.logo || '');
@@ -537,7 +539,7 @@
   }
 
   function wireProofActions(data){
-    if(data.response || !data.proofEmbedUrl) return; // nothing to approve (yet)
+    if(!document.getElementById('approveBtn')) return; // nothing to approve: no proof yet, answered, in production, done or cancelled
     document.getElementById('approveBtn').onclick = () => {
       document.getElementById('mainActions').style.display = 'none';
       document.getElementById('approveConfirm').style.display = 'block';
@@ -609,7 +611,7 @@
         <section>
           <div class="estimate">
             <div style="padding:13px 16px;font-size:13px;font-weight:700;color:var(--green)">✓ Estimate accepted</div>
-            <div style="padding:0 16px 14px;font-size:12px;color:var(--muted)">Accepted by ${esc(data.estimateAccepted.name)} on ${fmtDate(data.estimateAccepted.at)} for ${fmtMoney(summary.total)}.</div>
+            <div style="padding:0 16px 14px;font-size:12px;color:var(--muted)">Accepted by ${esc(data.estimateAccepted.name)} on ${fmtDate(data.estimateAccepted.at)} for ${fmtMoney(summary.baseTotal ?? summary.total)}.</div>
           </div>
         </section>`;
     }
@@ -790,6 +792,7 @@
       <section>
         <div class="estimate">
           <div style="padding:13px 16px;font-size:13px;font-weight:600">Payment</div>
+          ${summary.extraTotal > 0 ? `<div id="extraRevisions" style="padding:0 16px 8px;font-size:12px;color:var(--muted)">The total includes ${summary.extraCount > 1 ? summary.extraCount + ' extra revisions' : '1 extra revision'}: ${fmtMoney(summary.extraTotal)}</div>` : ''}
           ${body}
         </div>
       </section>`;

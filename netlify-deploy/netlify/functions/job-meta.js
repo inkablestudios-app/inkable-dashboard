@@ -2,11 +2,15 @@ import { db } from "./_shared/db.js";
 import { requireAuth } from "./_shared/auth.js";
 
 
+// A list from the Dashboard, and the ids it replaces or removes on the server.
+const withIds = list => Array.isArray(list) ? list.filter(x => x && x.id) : [];
+const idList = (list, removed) => JSON.stringify([...list.map(x => x.id), ...(Array.isArray(removed) ? removed : [])].map(String));
+
 const metaOut = row => ({
   status: row.status, tags: row.tags, notes: row.notes,
   installDate: row.install_date, installTime: row.install_time, proofLink: row.proof_link,
   estimateVisualLink: row.estimate_visual_link, statusAt: Number(row.status_at) || 0,
-  payments: row.payments, expenses: row.expenses,
+  payments: row.payments, expenses: row.expenses, charges: row.charges || [], payMails: row.pay_mails || [],
   excluded: row.is_excluded, calendarEventId: row.calendar_event_id, holdAt: Number(row.hold_at) || 0,
 });
 
@@ -32,7 +36,7 @@ export default async (req) => {
           status: r.status, tags: r.tags, notes: r.notes,
           installDate: r.install_date, installTime: r.install_time, proofLink: r.proof_link,
           estimateVisualLink: r.estimate_visual_link, statusAt: Number(r.status_at) || 0,
-          payments: r.payments, expenses: r.expenses,
+          payments: r.payments, expenses: r.expenses, charges: r.charges || [], payMails: r.pay_mails || [],
           excluded: r.is_excluded, calendarEventId: r.calendar_event_id, holdAt: Number(r.hold_at) || 0,
         };
       });
@@ -56,6 +60,9 @@ export default async (req) => {
         const dropPay = JSON.stringify([...upPay.map(p => p.id), ...(Array.isArray(m.removedPaymentIds) ? m.removedPaymentIds : [])].map(String));
         const upExp = Array.isArray(m.expensesUpsert) ? m.expensesUpsert.filter(e => e && e.id) : [];
         const dropExp = JSON.stringify([...upExp.map(e => e.id), ...(Array.isArray(m.removedExpenseIds) ? m.removedExpenseIds : [])].map(String));
+        // Extra revisions, and when the final invoice and payment reminders were sent.
+        const upChg = withIds(m.chargesUpsert), dropChg = idList(upChg, m.removedChargeIds);
+        const upMail = withIds(m.payMailsUpsert), dropMail = idList(upMail, m.removedPayMailIds);
         await db.sql`INSERT INTO job_meta (project_id, updated_at) VALUES (${m.projectId}, NOW()) ON CONFLICT (project_id) DO NOTHING`;
         // Deleting a test card payment: forget its checkout too, or the client's
         // page would keep waiting for that payment to show up and refuse a new one.
@@ -89,6 +96,14 @@ export default async (req) => {
               SELECT jsonb_agg(e) FROM jsonb_array_elements(CASE WHEN jsonb_typeof(expenses) = 'array' THEN expenses ELSE '[]'::jsonb END) AS e
               WHERE NOT jsonb_exists(${dropExp}::jsonb, e->>'id')
             ), '[]'::jsonb) || ${JSON.stringify(upExp)}::jsonb,
+            charges = COALESCE((
+              SELECT jsonb_agg(e) FROM jsonb_array_elements(CASE WHEN jsonb_typeof(charges) = 'array' THEN charges ELSE '[]'::jsonb END) AS e
+              WHERE NOT jsonb_exists(${dropChg}::jsonb, e->>'id')
+            ), '[]'::jsonb) || ${JSON.stringify(upChg)}::jsonb,
+            pay_mails = COALESCE((
+              SELECT jsonb_agg(e) FROM jsonb_array_elements(CASE WHEN jsonb_typeof(pay_mails) = 'array' THEN pay_mails ELSE '[]'::jsonb END) AS e
+              WHERE NOT jsonb_exists(${dropMail}::jsonb, e->>'id')
+            ), '[]'::jsonb) || ${JSON.stringify(upMail)}::jsonb,
             updated_at = NOW()
           WHERE project_id = ${m.projectId}
           RETURNING *
@@ -117,11 +132,14 @@ export default async (req) => {
         ...incomingExpenses.map(e => e && e.id).filter(Boolean),
         ...(Array.isArray(m.removedExpenseIds) ? m.removedExpenseIds : []),
       ].map(String));
+      const charges = withIds(m.charges), keepOutCharges = idList(charges, m.removedChargeIds);
+      const payMails = withIds(m.payMails), keepOutMails = idList(payMails, m.removedPayMailIds);
       const [row] = await db.sql`
-        INSERT INTO job_meta (project_id, status, status_at, tags, notes, install_date, install_time, proof_link, estimate_visual_link, payments, expenses, is_excluded, calendar_event_id, hold_at, updated_at)
+        INSERT INTO job_meta (project_id, status, status_at, tags, notes, install_date, install_time, proof_link, estimate_visual_link, payments, expenses, is_excluded, calendar_event_id, hold_at, charges, pay_mails, updated_at)
         VALUES (${m.projectId}, ${m.status || "send"}, ${statusAt}, ${JSON.stringify(m.tags || [])}, ${m.notes || ""},
                 ${m.installDate || ""}, ${m.installTime || ""}, ${m.proofLink || ""}, ${m.estimateVisualLink || ""}, ${JSON.stringify(incomingPayments)}::jsonb,
-                ${JSON.stringify(incomingExpenses)}::jsonb, ${!!m.excluded}, ${m.calendarEventId || ""}, ${held ? Number(m.holdAt) || now : 0}, NOW())
+                ${JSON.stringify(incomingExpenses)}::jsonb, ${!!m.excluded}, ${m.calendarEventId || ""}, ${held ? Number(m.holdAt) || now : 0},
+                ${JSON.stringify(charges)}::jsonb, ${JSON.stringify(payMails)}::jsonb, NOW())
         ON CONFLICT (project_id) DO UPDATE SET
           status = CASE WHEN EXCLUDED.status_at >= COALESCE(job_meta.status_at, 0) THEN EXCLUDED.status ELSE job_meta.status END,
           status_at = GREATEST(EXCLUDED.status_at, COALESCE(job_meta.status_at, 0)),
@@ -139,6 +157,18 @@ export default async (req) => {
               CASE WHEN jsonb_typeof(job_meta.expenses) = 'array' THEN job_meta.expenses ELSE '[]'::jsonb END
             ) AS e
             WHERE NOT jsonb_exists(${keepOutExpenseIds}::jsonb, e->>'id')
+          ), '[]'::jsonb),
+          charges=EXCLUDED.charges || COALESCE((
+            SELECT jsonb_agg(e) FROM jsonb_array_elements(
+              CASE WHEN jsonb_typeof(job_meta.charges) = 'array' THEN job_meta.charges ELSE '[]'::jsonb END
+            ) AS e
+            WHERE NOT jsonb_exists(${keepOutCharges}::jsonb, e->>'id')
+          ), '[]'::jsonb),
+          pay_mails=EXCLUDED.pay_mails || COALESCE((
+            SELECT jsonb_agg(e) FROM jsonb_array_elements(
+              CASE WHEN jsonb_typeof(job_meta.pay_mails) = 'array' THEN job_meta.pay_mails ELSE '[]'::jsonb END
+            ) AS e
+            WHERE NOT jsonb_exists(${keepOutMails}::jsonb, e->>'id')
           ), '[]'::jsonb),
           is_excluded=EXCLUDED.is_excluded, calendar_event_id=EXCLUDED.calendar_event_id, updated_at=NOW()
         RETURNING *
