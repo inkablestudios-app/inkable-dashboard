@@ -508,6 +508,9 @@ summary.nt-sub{padding:8px 0;cursor:pointer}
 .modal-tag-btn.active-hold{background:#292524;color:#a8a29e;border-color:#44403c}
 .jp-date{background:var(--dark);border:1px solid var(--border);border-radius:6px;padding:5px 8px;color:var(--text);font-size:12px;font-family:inherit;color-scheme:dark}
 .jp-nodep,.jp-due{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);font-size:12px;color:var(--muted);line-height:1.5}
+#appDialogText{padding-top:24px;font-size:13.5px;line-height:1.55;color:var(--text);white-space:pre-line;overflow-wrap:anywhere}
+#appDialog .btn{padding:10px 16px;font-size:13px;justify-content:center;white-space:normal}
+#appDialog .btn-ghost{color:var(--text)}
 .proof-again{display:block;width:100%;box-sizing:border-box;text-align:left;padding:12px 14px;margin-bottom:8px;border-radius:8px;border:1px solid var(--border);background:var(--dark);color:var(--text);font-size:13px;font-family:'DM Sans',sans-serif;cursor:pointer}
 .proof-again:hover,.proof-again:focus-visible{border-color:var(--blue)}
 .proof-again span{display:block;font-size:11.5px;color:var(--muted);line-height:1.45;margin-top:3px}
@@ -1405,6 +1408,17 @@ summary.nt-sub{padding:8px 0;cursor:pointer}
   </div>
 </div>
 
+<!-- The app's own message / question window (appAlert, appConfirm, askFirst), above every other one -->
+<div class="modal-overlay" id="appDialog" style="z-index:1000">
+  <div class="modal" style="width:400px" role="alertdialog" aria-modal="true" aria-describedby="appDialogText">
+    <div class="modal-body" id="appDialogText"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-ghost" id="appDialogNo" onclick="closeAppDialog(false)">Cancel</button>
+      <button type="button" class="btn btn-primary" id="appDialogYes" onclick="closeAppDialog(true)">OK</button>
+    </div>
+  </div>
+</div>
+
 <!-- A new file for a proof that's already approved: ask the client again, or not -->
 <div class="modal-overlay" id="proofAgainModal">
   <div class="modal" style="width:420px" role="dialog" aria-modal="true" aria-labelledby="proofAgainTitle">
@@ -1777,7 +1791,7 @@ function dayValue(at){ const d=new Date(at), z=n=>String(n).padStart(2,'0'); ret
 function setInvoiceDate(id,value){
   if(!value){ removePayMail(id,'invoice'); return; }
   const today=dayValue(Date.now());
-  if(value>today){ alert('Pick the day you sent the final invoice: today or earlier.'); renderJobPage(); return; }
+  if(value>today){ appAlert('Pick the day you sent the final invoice: today or earlier.'); renderJobPage(); return; }
   setPayMail(id,{id:'invoice',at:value===today?Date.now():new Date(value+'T12:00:00').getTime()});
   refreshReminders(); renderJobPage();
 }
@@ -1907,6 +1921,66 @@ function getPaymentStatus(id,total){
   return 'partial';
 }
 
+// ── The app's own pop-ups ─────────────────────────────────────────────
+// Used instead of the browser's alert() and confirm(). Unlike those, the code after
+// the call keeps running: appAlert and appConfirm give back a promise, and
+// askFirst runs the action again once they say yes.
+let appDialogNow=null, popupsTo=null, saidYes=new Set();
+const appDialogQueue=[];
+function openAppDialog(text,opts){
+  return new Promise(done=>{ appDialogQueue.push({text:String(text),opts,done}); if(!appDialogNow)nextAppDialog(); });
+}
+function nextAppDialog(){
+  const box=document.getElementById('appDialog'), now=appDialogNow=appDialogQueue.shift()||null;
+  if(!now){ box.classList.remove('open'); return; }
+  const yes=document.getElementById('appDialogYes'), no=document.getElementById('appDialogNo'), {ask,danger}=now.opts;
+  document.getElementById('appDialogText').textContent=now.text;
+  document.getElementById('appDialogText').scrollTop=0;
+  yes.textContent=now.opts.yes||'OK'; no.textContent=now.opts.no||'Cancel';
+  yes.className='btn '+(danger?'danger-btn':'btn-primary'); no.style.display=ask?'':'none';
+  now.from=document.activeElement;
+  box.classList.add('open');
+  // A moment later, so the Enter that opened this doesn't also answer it.
+  setTimeout(()=>{ if(appDialogNow===now)(ask&&danger?no:yes).focus(); },0);
+}
+function closeAppDialog(answer){
+  const now=appDialogNow; if(!now)return;
+  // Back to the box they were typing in.
+  if(now.from&&now.from!==document.body&&now.from.isConnected&&now.from.focus)now.from.focus({preventScroll:true});
+  nextAppDialog();
+  now.done(!!answer);
+}
+// While it's open the keyboard stays inside it, and a held-down Enter doesn't press its buttons.
+document.addEventListener('keydown',e=>{
+  if(!appDialogNow)return;
+  if(e.key==='Enter'&&e.repeat){ e.preventDefault(); return; }
+  if(e.key!=='Tab')return;
+  e.preventDefault();
+  const btns=['appDialogNo','appDialogYes'].map(id=>document.getElementById(id)).filter(b=>b.style.display!=='none');
+  btns[(btns.indexOf(document.activeElement)+1)%btns.length].focus();
+},true);
+// A message with an OK button.
+function appAlert(text){
+  if(popupsTo){ popupsTo.push(String(text)); return Promise.resolve(); }
+  return openAppDialog(text,{});
+}
+// A question: true for yes. opts: yes / no = the words on the buttons, danger = red.
+function appConfirm(text,opts){ return openAppDialog(text,{...opts,ask:true}); }
+// For a check at the start of an action: if(!askFirst('Delete it?',()=>deleteIt(id)))return;
+// The first time it asks and gives back false. On Yes, `again` runs the action from the start,
+// with everything read fresh, and this same question then counts as answered.
+function askFirst(text,again,opts){
+  if(popupsTo){ popupsTo.push(String(text)); return false; }
+  if(saidYes.has(text))return true;
+  const answered=[...saidYes,text];
+  appConfirm(text,opts).then(yes=>{
+    if(!yes)return;
+    saidYes=new Set(answered);
+    try{ again(); }finally{ saidYes=new Set(); }
+  });
+  return false;
+}
+
 // ── Navigation ────────────────────────────────────────────────────────
 // A real in-app notification, not a browser alert() — for anything that
 // deserves the person's attention without blocking them or looking like
@@ -1962,7 +2036,7 @@ function setStatusFilter(status, btn){
 
 // ── New Estimate ──────────────────────────────────────────────────────
 function newEstimate(projNum, clientId){
-  if(!pricerCanLeave())return; // unsaved estimate open: ask first
+  if(!pricerCanLeave(()=>newEstimate(projNum,clientId)))return; // unsaved estimate open: ask first
   // Fresh "+ New Estimate" click (no args) — ask which customer first,
   // instead of silently landing on "No Client" with no way to fix it.
   if(!projNum && !clientId){
@@ -2073,7 +2147,7 @@ function cpSelectClient(clientId){
 
 function cpCreateAndContinue(){
   const name=document.getElementById('cp-name').value.trim();
-  if(!name){ alert('Enter a customer name.'); return; }
+  if(!name){ appAlert('Enter a customer name.'); return; }
   const client=addClient({
     name,
     phone:document.getElementById('cp-phone').value,
@@ -2263,8 +2337,8 @@ function closeCancelJob(){
 function confirmCancelJob(){
   const id=cancelJobId, text=document.getElementById('cancelJobText').value.replace(/\s+/g,' ').trim();
   if(!id)return;
-  if(!cancelReason){ alert('Pick a reason first.'); return; }
-  if(cancelReason==='Other'&&!text){ alert('Write the reason in the box.'); document.getElementById('cancelJobText').focus(); return; }
+  if(!cancelReason){ appAlert('Pick a reason first.'); return; }
+  if(cancelReason==='Other'&&!text){ appAlert('Write the reason in the box.').then(()=>document.getElementById('cancelJobText').focus()); return; }
   const today=new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
   const line=`[Cancelled, ${today}] Reason: ${cancelReason==='Other'?text:cancelReason+(text?' — '+text:'')}`;
   document.getElementById('cancelJobModal').classList.remove('open');
@@ -2460,12 +2534,12 @@ function deletePaymentFromModal(paymentId){
   // Money that really moved on a card stays on the job. A payment made in
   // Stripe's test mode isn't real money, so it goes, and its fee with it.
   if(pm.stripeRefundId&&!isTestCardPayment(getPayments(projectId).find(x=>x.id===pm.refundOf))){
-    alert(`This ${fmt(-pm.amount)} was really sent back to the client's card, so it stays on the job.`); return;
+    appAlert(`This ${fmt(-pm.amount)} was really sent back to the client's card, so it stays on the job.`); return;
   }
   if(pm.stripeSessionId&&!isTestCardPayment(pm)){
-    alert(`This is a real card payment, so it can't just be deleted: you would still have the client's money.\n\nTo give the money back, use the ↩ Refund button next to it. If the job is off, set its status to "Cancelled".`); return;
+    appAlert(`This is a real card payment, so it can't just be deleted: you would still have the client's money.\n\nTo give the money back, use the ↩ Refund button next to it. If the job is off, set its status to "Cancelled".`); return;
   }
-  if(!confirm(ask+(pm.stripeSessionId?'\n\nIt was made in Stripe\'s test mode, so no real money moved. Its Stripe fee and any refund of it are removed too.':'')))return;
+  if(!askFirst(ask+(pm.stripeSessionId?'\n\nIt was made in Stripe\'s test mode, so no real money moved. Its Stripe fee and any refund of it are removed too.':''),()=>deletePaymentFromModal(paymentId),{yes:'Delete',danger:true}))return;
   if(pm.stripeSessionId){
     getPayments(projectId).filter(x=>x.refundOf===pm.id).forEach(x=>removePayment(projectId,x.id));
     getExpenses(projectId).filter(x=>x.stripeSessionId===pm.stripeSessionId).forEach(x=>removeExpense(projectId,x.id));
@@ -2552,11 +2626,11 @@ async function sendRefund(){
 }
 function fillAmountFromPercent(){
   const box=document.getElementById('pmtPercent'), pct=parseFloat(box.value);
-  if(!(pct>0)){ alert('Type the percentage first, for example 50.'); box.focus(); return; }
+  if(!(pct>0)){ appAlert('Type the percentage first, for example 50.').then(()=>box.focus()); return; }
   const p=getProjects().find(pr=>pr.id===paymentModalProjectId);
-  if(!p){ alert('No job selected.'); return; }
+  if(!p){ appAlert('No job selected.'); return; }
   const total=pct>=100?getProjectAmount(p):getEstimateAmount(p); // a deposit is a % of the estimate
-  if(!(total>0)){ alert('This job has no price yet, so there is nothing to take a percentage of.'); return; }
+  if(!(total>0)){ appAlert('This job has no price yet, so there is nothing to take a percentage of.'); return; }
   document.getElementById('pmtAmount').value=cents(total*pct/100).toFixed(2);
 }
 function closePaymentModal(){
@@ -2568,7 +2642,7 @@ function closePaymentModal(){
 function submitPayment(){
   if(!paymentModalProjectId)return;
   const amount=cents(parseFloat(document.getElementById('pmtAmount').value)||0);
-  if(amount<=0){ alert('Enter an amount greater than $0.'); return; }
+  if(amount<=0){ appAlert('Enter an amount greater than $0.'); return; }
   const method=document.getElementById('pmtMethod').value;
   const date=inputDateToStored(document.getElementById('pmtDate').value);
   const refund=document.getElementById('pmtType')?.value==='refund';
@@ -2580,13 +2654,13 @@ function submitPayment(){
   // A refund is recorded as money going back (a negative payment): it comes
   // off what was paid and off that period's income and tax in Reports.
   if(refund){
-    if(amount>paidBefore+0.005){ alert(`You can refund at most the ${fmt(paidBefore)} received for this job.`); return; }
+    if(amount>paidBefore+0.005){ appAlert(`You can refund at most the ${fmt(paidBefore)} received for this job.`); return; }
     addPayment(paymentModalProjectId,-amount,'Refund — '+method,date);
     closePaymentModal(); renderSales(); renderReports(); refreshReminders();
     return;
   }
   const balanceBefore=Math.max(0,total-paidBefore);
-  if(total>0&&amount>balanceBefore+0.005&&!confirm(`That's ${fmt(amount-balanceBefore)} more than the balance due (${fmt(balanceBefore)}).\n\nRecord it anyway? The extra will show as a credit owed back to the client.`))return;
+  if(total>0&&amount>balanceBefore+0.005&&!askFirst(`That's ${fmt(amount-balanceBefore)} more than the balance due (${fmt(balanceBefore)}).\n\nRecord it anyway? The extra will show as a credit owed back to the client.`,submitPayment,{yes:'Record it anyway'}))return;
 
   addPayment(paymentModalProjectId,amount,method,date);
 
@@ -2768,8 +2842,8 @@ function submitExpense(){
   const description=document.getElementById('expDescription').value.trim();
   const amountRaw=document.getElementById('expAmount').value;
   const amount=parseFloat(amountRaw);
-  if(!description){ alert('Add a short description for this expense.'); return; }
-  if(amountRaw===''||isNaN(amount)||amount===0){ alert('Enter an amount — positive for a cost, negative for a credit or correction.'); return; }
+  if(!description){ appAlert('Add a short description for this expense.'); return; }
+  if(amountRaw===''||isNaN(amount)||amount===0){ appAlert('Enter an amount — positive for a cost, negative for a credit or correction.'); return; }
   const date=inputDateToStored(document.getElementById('expDate').value);
   if(expenseModalEditId){
     updateExpense(expenseModalProjectId,expenseModalEditId,description,amount,date);
@@ -2915,7 +2989,7 @@ function deleteProjectConfirm(id){
   // type DELETE.
   if(getPayments(id).some(pm=>Math.abs(Number(pm.amount)||0)>0.004)){ openWipeJob(id); return; }
   const warn=`Delete ${p.estNo||'this job'} for ${clientName}? This can't be undone.`;
-  if(!confirm(warn))return;
+  if(!askFirst(warn,()=>deleteProjectConfirm(id),{yes:'Delete',danger:true}))return;
   deleteProjectNow(id);
 }
 let wipeJobId=null;
@@ -3045,9 +3119,9 @@ function applyClientDefaults(cl){
 const INVOICE_TERMS={receipt:'Due on receipt',net7:'Net 7',net15:'Net 15',net30:'Net 30',net45:'Net 45',net60:'Net 60'};
 function saveClientForm(){
   const name=document.getElementById('cf-name').value.trim();
-  if(!name){ alert('Enter a customer name.'); return; }
+  if(!name){ appAlert('Enter a customer name.'); return; }
   const prefs=readClientPrefs();
-  if(typeof prefs==='string'){ alert(prefs); return; }
+  if(typeof prefs==='string'){ appAlert(prefs); return; }
   const data={
     name,
     phone:document.getElementById('cf-phone').value,
@@ -3512,14 +3586,14 @@ function jpSaveNotes(id){
 function jpAddLog(id){
   const p=getProjects().find(x=>x.id===id); if(!p||!p.clientId)return;
   const note=document.getElementById('jp-log-note').value.trim();
-  if(!note){ alert('Add a quick note about what was discussed.'); return; }
+  if(!note){ appAlert('Add a quick note about what was discussed.'); return; }
   addClientLogEntry(p.clientId,document.getElementById('jp-log-type').value,note,id);
   document.getElementById('jp-log-note').value='';
   renderClients(); renderJobPage();
 }
 function jpRemoveLog(id,entryId){
   const p=getProjects().find(x=>x.id===id); if(!p||!p.clientId)return;
-  if(!confirm('Delete this entry?'))return;
+  if(!askFirst('Delete this entry?',()=>jpRemoveLog(id,entryId),{yes:'Delete',danger:true}))return;
   deleteClientLogEntry(p.clientId,entryId);
   renderClients(); renderJobPage();
 }
@@ -3639,7 +3713,7 @@ function submitClientLogEntry(){
   const type=document.getElementById('clLogType').value;
   const note=document.getElementById('clLogNote').value.trim();
   const jobId=document.getElementById('clLogJob').value;
-  if(!note){ alert('Add a quick note about what was discussed.'); return; }
+  if(!note){ appAlert('Add a quick note about what was discussed.'); return; }
   addClientLogEntry(clientLogClientId,type,note,jobId);
   document.getElementById('clLogNote').value='';
   renderClientLogList(clientLogClientId);
@@ -3707,10 +3781,10 @@ function renderExpensesList(jobId,targetId){
 function submitJobLogEntry(){
   if(!currentJobId)return;
   const p=getProjects().find(pr=>pr.id===currentJobId);
-  if(!p||!p.clientId){ alert('This job has no client attached — attach one first.'); return; }
+  if(!p||!p.clientId){ appAlert('This job has no client attached — attach one first.'); return; }
   const type=document.getElementById('modal-log-type').value;
   const note=document.getElementById('modal-log-note').value.trim();
-  if(!note){ alert('Add a quick note about what was discussed.'); return; }
+  if(!note){ appAlert('Add a quick note about what was discussed.'); return; }
   addClientLogEntry(p.clientId,type,note,currentJobId);
   document.getElementById('modal-log-note').value='';
   renderJobLogList(currentJobId);
@@ -3753,7 +3827,7 @@ function deleteClientConfirm(id){
   const warn=jobCount>0
     ? `Delete ${cl.name}? Their ${jobCount} past job${jobCount!==1?'s':''} will still show "${cl.name}" as the client, but you'll lose their saved phone, address, and notes for good.`
     : `Delete ${cl.name}? This can't be undone.`;
-  if(!confirm(warn))return;
+  if(!askFirst(warn,()=>deleteClientConfirm(id),{yes:'Delete',danger:true}))return;
   const updated=clients.filter(c=>c.id!==id);
   localStorage.setItem(CLIENTS_KEY,JSON.stringify(updated));
   syncClientDeleteToServer(id);
@@ -4473,7 +4547,7 @@ function editInPricer(id){
   const projects=getProjects();
   const p=projects.find(pr=>pr.id===id);
   if(!p)return;
-  if(!pricerCanLeave())return;
+  if(!pricerCanLeave(()=>editInPricer(id)))return;
   loadPricerFromSaved(p);
 }
 
@@ -4484,7 +4558,7 @@ function editInPricer(id){
 function copyJobToNewEstimate(id){
   const p=getProjects().find(x=>x.id===id);
   if(!p)return;
-  if(!pricerCanLeave())return;
+  if(!pricerCanLeave(()=>copyJobToNewEstimate(id)))return;
   loadPricerFromSaved(p);
   pricerState.rushPct=null; // rush is decided per job: a copy starts at the Settings %
   useTodaysRates(true); // a new estimate is priced at today's rates
@@ -4589,13 +4663,13 @@ function generateWorkOrderPDF(id){
     viewBlob(doc.output('blob'),'Work Order — '+(p.estNo||''));
   }catch(err){
     console.error('Work order error:',err);
-    alert('Could not create the work order: '+err.message);
+    appAlert('Could not create the work order: '+err.message);
   }
 }
 
 function viewDoc(id,type){
   if(type==='receipt'){
-    alert('Receipts aren\'t tracked yet — payment/deposit tracking is coming in a future update.');
+    appAlert('Receipts aren\'t tracked yet — payment/deposit tracking is coming in a future update.');
     return;
   }
   generateSavedPDF(id,type);
@@ -5541,6 +5615,7 @@ window.addEventListener('storage', e=>{
 // also closing the pricer behind it. Only the first match in this order
 // that's actually open gets closed.
 const ESCAPE_CLOSE_ORDER=[
+  ['appDialog',()=>closeAppDialog(false)],
   ['docViewerModal',closeDocViewer],
   ['expenseListModal',closeExpenseListModal],
   ['expenseModal',closeExpenseModal],
@@ -5906,9 +5981,9 @@ function readLogoFile(input){
         c.width=Math.round(img.width*scale); c.height=Math.round(img.height*scale);
         const ctx=c.getContext('2d'); if(!ctx)throw new Error('no canvas');
         ctx.drawImage(img,0,0,c.width,c.height); setLogo(c.toDataURL('image/png'));
-      }catch(e){ if(src.length>400000){ alert('That logo is too large. Use a PNG or JPG under 300 KB.'); return; } setLogo(src); }
+      }catch(e){ if(src.length>400000){ appAlert('That logo is too large. Use a PNG or JPG under 300 KB.'); return; } setLogo(src); }
     };
-    img.onerror=()=>alert('That file could not be read as an image.');
+    img.onerror=()=>appAlert('That file could not be read as an image.');
     img.src=src;
   };
   r.readAsDataURL(f);
@@ -6114,10 +6189,10 @@ function handleRestoreFile(event){
   reader.onload=async ()=>{
     let backup;
     try{ backup=JSON.parse(reader.result); }
-    catch(e){ alert('That file isn\'t valid — it doesn\'t look like a proper backup file.'); event.target.value=''; return; }
+    catch(e){ appAlert('That file isn\'t valid — it doesn\'t look like a proper backup file.'); event.target.value=''; return; }
 
     if(!backup||typeof backup!=='object'||!backup.data){
-      alert('That file isn\'t a recognized Inkable backup.');
+      appAlert('That file isn\'t a recognized Inkable backup.');
       event.target.value='';
       return;
     }
@@ -6126,7 +6201,7 @@ function handleRestoreFile(event){
     const clientCount=(backup.data.inkable_clients||[]).length;
     const madeOn=backup.exportedAt||'an unknown date';
     const warn=`Restore this backup?\n\nBackup made: ${madeOn}\nContains: ${projCount} project(s), ${clientCount} client(s)\n\nEvery job and client in this backup will be put back the way it was when the backup was made, on this device and in the cloud. Jobs, clients and payments added AFTER the backup are kept. This can't be undone.`;
-    if(!confirm(warn)){ event.target.value=''; return; }
+    if(!await appConfirm(warn,{yes:'Restore',danger:true})){ event.target.value=''; return; }
     const keepBackupAt=Number(getPricingData().lastBackupAt)||0;
 
     Object.keys(BACKUP_KEYS).forEach(key=>{
@@ -6143,7 +6218,7 @@ function handleRestoreFile(event){
     // the reload's normal "pull latest from server" step would immediately
     // overwrite what was just restored with whatever the server still has.
     event.target.value='';
-    alert('Backup restored. Syncing to the cloud, then the page will reload…');
+    const read=appAlert('Backup restored. Syncing to the cloud, then the page will reload…');
     try{
       const clients=JSON.parse(localStorage.getItem(CLIENTS_KEY)||'[]');
       const projects=JSON.parse(localStorage.getItem(SAVED_KEY)||'[]');
@@ -6164,9 +6239,10 @@ function handleRestoreFile(event){
     }catch(err){
       console.warn('Restore: cloud sync had errors, continuing with reload anyway:',err);
     }
+    await read;
     location.reload();
   };
-  reader.onerror=()=>{ alert('Could not read that file.'); event.target.value=''; };
+  reader.onerror=()=>{ appAlert('Could not read that file.'); event.target.value=''; };
   reader.readAsText(file);
 }
 
@@ -6204,10 +6280,10 @@ function getDriveClientId(){
 }
 function saveDriveClientId(){
   const id=document.getElementById('driveClientId').value.trim();
-  if(!id){ alert('Paste your Google Client ID first.'); return; }
+  if(!id){ appAlert('Paste your Google Client ID first.'); return; }
   dropDriveAccess(); // access given to the old Client ID
   localStorage.setItem(DRIVE_CLIENT_ID_KEY,id);
-  alert('Client ID saved. Click "Connect Google Drive" to authorize.');
+  appAlert('Client ID saved. Click "Connect Google Drive" to authorize.');
   initGoogleAuth();
 }
 function initGoogleAuth(){
@@ -6322,7 +6398,7 @@ async function pickDriveFile(inputId){
   };
   if(isDriveConnected()){ open(); return; }
   if(!await requestDriveAccess()){
-    if(driveProblem)alert(driveProblem);
+    if(driveProblem)appAlert(driveProblem);
     return;
   }
   // The Google window used up the click, and browsers only open a file picker
@@ -6619,7 +6695,7 @@ function handleRowProofFileSelected(inputEl){
     const st=document.getElementById('jp-proof-status'); if(st&&!done){ st.textContent='Not replaced. The old proof is still up.'; st.style.color='var(--muted)'; }
   }).catch(err=>{
     console.error('Proof upload error:',err);
-    alert('Proof upload failed: '+err.message);
+    appAlert('Proof upload failed: '+err.message);
     if(btn){ btn.textContent='📎'; btn.disabled=false; }
     const st=document.getElementById('jp-proof-status'); if(st){ st.textContent='Upload failed: '+err.message; st.style.color='var(--red)'; }
   });
@@ -7058,7 +7134,7 @@ async function showDbMoveBox(){
       <button class="btn btn-primary" id="dbMoveBtn" onclick="moveToNewDb()">Move my data</button> <span id="dbMoveStatus" style="font-size:11px;margin-left:8px"></span>`;
 }
 async function moveToNewDb(){
-  if(!confirm('Copy all your data to the new database now?\n\nDownload a backup first if you haven\'t. The old database is left as it is.'))return;
+  if(!askFirst('Copy all your data to the new database now?\n\nDownload a backup first if you haven\'t. The old database is left as it is.',moveToNewDb,{yes:'Copy my data'}))return;
   const btn=document.getElementById('dbMoveBtn'), out=document.getElementById('dbMoveStatus');
   btn.disabled=true; out.style.color='var(--muted)'; out.textContent='Copying…';
   try{
@@ -7093,12 +7169,12 @@ async function showAgentBox(newKey){
     ${st.on?`<button class="btn btn-ghost" style="border-color:var(--red);color:var(--red);margin-left:6px" onclick="turnOffAgent()">Turn off</button>`:''}`;
 }
 async function makeAgentKey(replacing){
-  if(replacing&&!confirm('Make a new key? The old one stops working right away.'))return;
-  try{ const r=await agentKeyCall('POST'); await showAgentBox(r.key); }catch(e){ alert('Could not make the key: '+e.message); }
+  if(replacing&&!askFirst('Make a new key? The old one stops working right away.',()=>makeAgentKey(replacing),{yes:'Make a new key',danger:true}))return;
+  try{ const r=await agentKeyCall('POST'); await showAgentBox(r.key); }catch(e){ appAlert('Could not make the key: '+e.message); }
 }
 async function turnOffAgent(){
-  if(!confirm('Turn off AI agent access? Its key stops working right away. Estimates it already made stay.'))return;
-  try{ await agentKeyCall('DELETE'); await showAgentBox(); }catch(e){ alert('Could not turn it off: '+e.message); }
+  if(!askFirst('Turn off AI agent access? Its key stops working right away. Estimates it already made stay.',turnOffAgent,{yes:'Turn off',danger:true}))return;
+  try{ await agentKeyCall('DELETE'); await showAgentBox(); }catch(e){ appAlert('Could not turn it off: '+e.message); }
 }
 
 function toggleSettingsAccordion(id){
@@ -7233,7 +7309,7 @@ function addMaterial(category){
   const inp=document.getElementById('addMatInput_'+category);
   const name=inp.value.trim();
   if(!name)return;
-  if(settingsDraft[category][name]!==undefined){alert('That '+category+' already exists.');return;}
+  if(settingsDraft[category][name]!==undefined){appAlert('That '+category+' already exists.');return;}
   settingsDraft[category][name]=0;
   inp.value='';
   renderMatCostRows(category+'CostRows',category);
@@ -7242,10 +7318,10 @@ function addMaterial(category){
 function removeMaterial(category,name){
   if(!settingsDraft)return;
   if((category==='laminate'&&name==='No Laminate')||(category==='substrate'&&name==='None')){
-    alert(`"${name}" is how an item says it has no ${category}, so it can't be removed.`); return;
+    appAlert(`"${name}" is how an item says it has no ${category}, so it can't be removed.`); return;
   }
-  if(Object.keys(settingsDraft[category]).length<=1){alert('Need at least one option.');return;}
-  if(!confirm('Remove "'+name+'" from your '+category+' list? This also removes it from every dropdown.'))return;
+  if(Object.keys(settingsDraft[category]).length<=1){appAlert('Need at least one option.');return;}
+  if(!askFirst('Remove "'+name+'" from your '+category+' list? This also removes it from every dropdown.',()=>removeMaterial(category,name),{yes:'Remove',danger:true}))return;
   if(settingsDraft.matMarkup?.[category])delete settingsDraft.matMarkup[category][name];
   if(settingsDraft.matWaste?.[category])delete settingsDraft.matWaste[category][name];
   delete settingsDraft[category][name];
@@ -7255,7 +7331,7 @@ function removeMaterial(category,name){
 function resetMatCategory(category){
   if(!settingsDraft)return;
   const defaults=category==='vinyl'?DEFAULT_VINYL:category==='laminate'?DEFAULT_LAMINATE:DEFAULT_SUBSTRATE;
-  if(!confirm('Reset '+category+' prices to Inkable defaults? This discards your custom '+category+' list and costs (until you Save, nothing is written yet).'))return;
+  if(!askFirst('Reset '+category+' prices to Inkable defaults? This discards your custom '+category+' list and costs (until you Save, nothing is written yet).',()=>resetMatCategory(category),{yes:'Reset',danger:true}))return;
   settingsDraft[category]={...defaults};
   if(settingsDraft.matMarkup)settingsDraft.matMarkup[category]={};
   if(settingsDraft.matWaste&&category!=='laminate')settingsDraft.matWaste[category]={};
@@ -7296,12 +7372,12 @@ function saveSettings(){
     installSqftStandard:'Install speed (standard)',installSqftAdvanced:'Install speed (advanced)'};
   const negative=Object.keys(labels).filter(k=>Number(s[k])<0).map(k=>labels[k]);
   for(const cat of ['vinyl','laminate','substrate'])for(const [name,c] of Object.entries(s[cat]||{}))if(Number(c)<0)negative.push(name);
-  if(negative.length){ alert('These can\'t be below 0: '+negative.join(', ')+'.\nNothing was saved.'); return; }
-  if(Number(s.markup)<1){ alert('The markup multiplier must be at least 1 (1 = selling materials at your cost).\nNothing was saved.'); return; }
+  if(negative.length){ appAlert('These can\'t be below 0: '+negative.join(', ')+'.\nNothing was saved.'); return; }
+  if(Number(s.markup)<1){ appAlert('The markup multiplier must be at least 1 (1 = selling materials at your cost).\nNothing was saved.'); return; }
   const extraErr=readExtraSettings(s);
-  if(extraErr){ alert(extraErr+'\nNothing was saved.'); return; }
-  for(const cat of ['vinyl','laminate','substrate'])for(const [name,m] of Object.entries((s.matMarkup||{})[cat]||{}))if(m!=null&&m<1){ alert(`Markup for "${name}" must be at least 1 (or blank for the shop markup).\nNothing was saved.`); return; }
-  for(const cat of ['vinyl','substrate'])for(const [name,wp] of Object.entries((s.matWaste||{})[cat]||{}))if(wp!=null&&(wp<0||wp>100)){ alert(`Waste for "${name}" must be between 0 and 100%.\nNothing was saved.`); return; }
+  if(extraErr){ appAlert(extraErr+'\nNothing was saved.'); return; }
+  for(const cat of ['vinyl','laminate','substrate'])for(const [name,m] of Object.entries((s.matMarkup||{})[cat]||{}))if(m!=null&&m<1){ appAlert(`Markup for "${name}" must be at least 1 (or blank for the shop markup).\nNothing was saved.`); return; }
+  for(const cat of ['vinyl','substrate'])for(const [name,wp] of Object.entries((s.matWaste||{})[cat]||{}))if(wp!=null&&(wp<0||wp>100)){ appAlert(`Waste for "${name}" must be between 0 and 100%.\nNothing was saved.`); return; }
   const txt=id=>(document.getElementById(id)?.value||'').trim();
   s.bizEmail=txt('settingBizEmail');
   s.bizPhone=txt('settingBizPhone');
@@ -7337,13 +7413,13 @@ function repriceEligible(p){
 }
 function repriceOpenEstimates(apply){
   const out=document.getElementById('repriceResult');
-  if(document.getElementById('pricerOverlay')?.classList.contains('open')){ alert('Close the pricer first.'); return; }
+  if(document.getElementById('pricerOverlay')?.classList.contains('open')){ appAlert('Close the pricer first.'); return; }
   const jobs=getProjects().filter(p=>p.state?.form?.pricerData&&repriceEligible(p));
-  const oa=window.alert, oc=window.confirm, rows=[];
+  const rows=[];
   try{
     for(const p of jobs){
       const said=[];
-      window.alert=m=>said.push(String(m)); window.confirm=m=>{ said.push(String(m)); return false; };
+      popupsTo=said; // nothing pops up in here: a job that needs a look is skipped, with the reason
       const before=getEstimateAmount(p);
       loadPricerFromSaved(p); useTodaysRates(true); recalc();
       const after=gatherPricerPDFData().total;
@@ -7352,7 +7428,7 @@ function repriceOpenEstimates(apply){
       pricerCleanState=pricerSnapshot(); closePricer();
       rows.push({p,before,after,ok,why:said[0]||''});
     }
-  }finally{ window.alert=oa; window.confirm=oc; }
+  }finally{ popupsTo=null; }
   const changed=rows.filter(r=>Math.abs(r.after-r.before)>=0.005);
   if(!out)return rows;
   if(!changed.length){ out.innerHTML=`<div style="color:var(--muted)">${jobs.length?`All ${jobs.length} open estimate${jobs.length===1?' is':'s are'} already at today's rates.`:'No open estimates to re-price.'}</div>`; return rows; }
@@ -7674,9 +7750,10 @@ function pricerSnapshot(){
 }
 function pricerIsOpen(){ return !!document.getElementById('pricerOverlay')?.classList.contains('open'); }
 function pricerHasUnsavedChanges(){ return pricerIsOpen()&&(pricerCleanState===null||pricerSnapshot()!==pricerCleanState); }
-function pricerCanLeave(){
+// again: what to do once they choose to leave.
+function pricerCanLeave(again){
   if(!pricerHasUnsavedChanges())return true;
-  return !!confirm('This estimate has changes that are not saved. Leave without saving them?');
+  return askFirst('This estimate has changes that are not saved. Leave without saving them?',again,{yes:'Leave without saving',no:'Keep editing',danger:true});
 }
 window.addEventListener('beforeunload',e=>{ if(pricerHasUnsavedChanges()){ e.preventDefault(); e.returnValue=''; } });
 
@@ -7763,7 +7840,7 @@ function openPricer(projNum, clientId){
 // not starting a fresh revision.
 function loadPricerFromSaved(project){
   const f=project.state?.form;
-  if(!f){ alert('This project has no saved pricing data to load.'); return; }
+  if(!f){ appAlert('This project has no saved pricing data to load.'); return; }
   const clients=getClients();
   const cl=f.clientId?clients.find(c=>c.id===f.clientId):null;
 
@@ -7958,7 +8035,7 @@ function addLineItemFromSaved(line){
 }
 
 function closePricer(){
-  if(!pricerCanLeave())return false; // unsaved changes: ask first ("← Projects" and Escape)
+  if(!pricerCanLeave(closePricer))return false; // unsaved changes: ask first ("← Projects" and Escape)
   document.getElementById('pricerOverlay').classList.remove('open');
   if(jobPageVisible())renderJobPage();
   return true;
@@ -8949,7 +9026,7 @@ function pdfFingerprint(p){
 }
 // Re-pricing a job the client accepted online or has paid on: they will be
 // asked to accept the new total, so check with the owner first.
-function confirmRepriceOfCommittedJob(old,newTotal){
+function confirmRepriceOfCommittedJob(old,newTotal,again){
   const fs=old.state?.form?.estimateSummary;
   const extra=chargesTotal(old.id), estTotal=fs&&!isNaN(parseFloat(fs.total))?parseFloat(fs.total):getEstimateAmount(old), oldTotal=cents(estTotal+extra);
   newTotal=cents(newTotal+extra); // extra revisions stay on top of the new price
@@ -8963,13 +9040,15 @@ function confirmRepriceOfCommittedJob(old,newTotal){
     `\nIf you save, they will be asked to accept the new total of ${fmt(newTotal)}`+
     (owe>0.005?`, and will then owe ${fmt(owe)}.`:owe<-0.005?`. They have already paid ${fmt(-owe)} more than that (a refund would be due).`:', and will then owe nothing more.')+
     '\n\nSave the new price?';
-  return !!confirm(msg);
+  return askFirst(msg,again,{yes:'Save the new price'});
 }
 // The latest save of each job to the server, so a PDF for that job is only
 // sent after the job itself is there.
 const lastProjectPush={};
 
-function savePricerProject(){
+// false = not saved (yet): something is missing, or a pop-up is asking first. A Yes there
+// runs `again`, which by default is the save itself.
+function savePricerProject(again=()=>savePricerProject()){
   // A value typed right before clicking Save: leave that box first, so it's
   // taken in (and priced) before anything is saved.
   const ae=document.activeElement;
@@ -8980,10 +9059,10 @@ function savePricerProject(){
   const list=getProjects();
   // A by-material item whose material was removed from Settings: pick one first.
   const missingMat=missingMaterialMessage();
-  if(missingMat){ alert(missingMat); return false; }
-  if(parseSchedule(document.getElementById('paySchedule')?.value)===null){ alert('Payment schedule: write it like "50/40/10" — at least 2 payments that add up to 100 — or leave it blank.'); return false; }
+  if(missingMat){ appAlert(missingMat); return false; }
+  if(parseSchedule(document.getElementById('paySchedule')?.value)===null){ appAlert('Payment schedule: write it like "50/40/10" — at least 2 payments that add up to 100 — or leave it blank.'); return false; }
   const oops=priceWarnings();
-  if(oops&&!confirm(oops+'\n\nSave anyway?'))return false;
+  if(oops&&!askFirst(oops+'\n\nSave anyway?',again,{yes:'Save anyway'}))return false;
   // The job's date comes from the pricer's Date picker (which shows the
   // original date when a job is reopened). Re-saving used to reset it to
   // today, which moved an old job's costs into the current Reports period
@@ -8991,9 +9070,9 @@ function savePricerProject(){
   // ("2026-10-01" used to be saved as Sep 30) and a mistyped year is refused.
   const dateVal=(document.getElementById('pricerDate')?.value||'').trim();
   const dm=/^(\d{4})-(\d{2})-(\d{2})$/.exec(dateVal);
-  if(!dm){ alert('Pick the estimate date: the Date box is empty or not a full date.'); return false; }
+  if(!dm){ appAlert('Pick the estimate date: the Date box is empty or not a full date.'); return false; }
   const thisYear=new Date().getFullYear(); // typing "26" as the year gives 0026; old typos gave 2001
-  if(+dm[1]<thisYear-10||+dm[1]>thisYear+2){ alert(`Check the estimate date: the year ${dm[1]} doesn't look right.`); return false; }
+  if(+dm[1]<thisYear-10||+dm[1]>thisYear+2){ appAlert(`Check the estimate date: the year ${dm[1]} doesn't look right.`); return false; }
   const savedAt=inputDateToStored(dateVal);
   // Which job is this? The one that was opened (or already saved once in
   // this session) — tracked by id, not by Est #. Matching by Est # meant
@@ -9003,7 +9082,7 @@ function savePricerProject(){
   const clash=list.find(p=>p.estNo===estNo&&p.id!==pricerState.editingId);
   if(clash){
     const who=getClients().find(c=>c.id===clash.clientId)?.name||clash.state?.form?.billingName||'another job';
-    alert(`${estNo} is already used by ${who}. Change the Est # before saving, so the two jobs don't get mixed up.`);
+    appAlert(`${estNo} is already used by ${who}. Change the Est # before saving, so the two jobs don't get mixed up.`);
     return false;
   }
   // Reuse the existing project's id when updating in place — a fresh id
@@ -9065,10 +9144,10 @@ function savePricerProject(){
   const newTotal=parseFloat(entry.state.form.estimateSummary?.total);
   // The guards above keep the total at $0 or more ($0 is fine, e.g. a
   // warranty redo); refuse anything below, just in case.
-  if(newTotal<0){ alert('The total is below $0.00. Check the discount and the prices before saving.'); return false; }
+  if(newTotal<0){ appAlert('The total is below $0.00. Check the discount and the prices before saving.'); return false; }
   // Re-pricing a job the client accepted online or has paid on: say what
   // changes for them before saving.
-  if(old&&!isNaN(newTotal)&&!confirmRepriceOfCommittedJob(old,newTotal))return false;
+  if(old&&!isNaN(newTotal)&&!confirmRepriceOfCommittedJob(old,newTotal,again))return false;
   // The stored estimate/invoice PDFs show the old version: drop them when
   // anything they print changed, so "View Estimate / View Invoice" rebuilds
   // them from this save instead of showing an old price.
@@ -9261,7 +9340,7 @@ function openDocViewerInNewTab(){
 // table, and triggers the browser's print dialog once it's loaded.
 function openPrintWindow(title,subtitle,bodyHtml){
   const win=window.open('','_blank');
-  if(!win){ alert('Your browser blocked the print window — please allow pop-ups for this site and try again.'); return; }
+  if(!win){ appAlert('Your browser blocked the print window — please allow pop-ups for this site and try again.'); return; }
   win.document.write(`<!DOCTYPE html><html><head><title>${title}</title>
     <style>
       *{box-sizing:border-box;margin:0;padding:0}
@@ -9629,7 +9708,7 @@ function savedPDFData(p){
 async function generateSavedPDF(projectId,type){
   try{
     const p=getProjects().find(pr=>pr.id===projectId);
-    if(!p){ alert('That project could not be found — it may have been deleted.'); return; }
+    if(!p){ appAlert('That project could not be found — it may have been deleted.'); return; }
     const docTitle=(type==='invoice'?'Invoice':'Estimate')+' — '+(p.estNo||p.name||'');
 
     // Old-style projects (from before this migration) may still have the
@@ -9680,7 +9759,7 @@ async function generateSavedPDF(projectId,type){
     viewBlob(doc.output('blob'),docTitle);
   }catch(err){
     console.error('PDF generation error:',err);
-    alert('PDF generation failed: '+err.message+'\nCheck the console for details.');
+    appAlert('PDF generation failed: '+err.message+'\nCheck the console for details.');
   }
 }
 
@@ -9703,14 +9782,14 @@ function generatePricerPDF(type){
     // Save the project first so this snapshot has somewhere to attach —
     // then store the actual PDF bytes, then hand the same file to the
     // browser to download.
-    if(savePricerProject()===false)return; // save was blocked (e.g. Est # already in use)
+    if(savePricerProject(()=>generatePricerPDF(type))===false)return; // not saved (e.g. Est # already in use), or asking first
     const base64=doc.output('datauristring');
     if(pricerState.editingId)savePdfSnapshot(pricerState.editingId,type,base64);
 
     doc.save(fname);
   }catch(err){
     console.error('PDF generation error:',err);
-    alert('PDF generation failed: '+err.message+'\nCheck the console for details.');
+    appAlert('PDF generation failed: '+err.message+'\nCheck the console for details.');
   }
 }
 
@@ -10120,7 +10199,7 @@ function gatherReceiptData(project){
 function generateReceiptPDF(projectId){
   try{
     const p=getProjects().find(pr=>pr.id===projectId);
-    if(!p){ alert('That project could not be found.'); return; }
+    if(!p){ appAlert('That project could not be found.'); return; }
     const snapshot=p.exportedPdfs?.receipt;
     const d=gatherReceiptData(p);
     // Receipts reflect payments as of right now, so always rebuild rather
@@ -10133,7 +10212,7 @@ function generateReceiptPDF(projectId){
     viewBlob(doc.output('blob'),'Receipt — '+(d.invNo||''));
   }catch(err){
     console.error('Receipt generation error:',err);
-    alert('Receipt generation failed: '+err.message);
+    appAlert('Receipt generation failed: '+err.message);
   }
 }
 

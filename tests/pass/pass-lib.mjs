@@ -93,14 +93,20 @@ export async function bootDashboard(server){
       w.fetch=server.route;
       w.matchMedia=()=>({matches:false,addListener(){},addEventListener(){}});
       w.HTMLCanvasElement.prototype.getContext=()=>null;
-      w.alert=m=>alerts.push(String(m));
-      w.confirm=m=>{ confirms.push(String(m)); return w.__confirmAnswer!==false; };
+      // The app has its own pop-ups: using the browser's is an error.
+      for(const k of ['alert','confirm','prompt'])w[k]=m=>{ errs.push(`browser ${k}(): ${m}`); };
       w.URL.createObjectURL=()=>'blob:x'; w.URL.revokeObjectURL=()=>{};
       w.open=()=>({document:{write(h){ w.__printed=(w.__printed||'')+h; },close(){}},focus(){},print(){}});
       w.localStorage.setItem('inkable_auth_token',Buffer.from(JSON.stringify({exp:Date.now()+9e9})).toString('base64url')+'.s');
     }});
   const w=dom.window, d=w.document, E=x=>w.eval(x), $=id=>d.getElementById(id);
   await sleep(300);
+  // The app's own pop-ups are answered here right away (w.__confirmAnswer=false says no), except
+  // with w.__realPopups=true, and while re-pricing in bulk, which collects them itself.
+  { const own={appAlert:w.appAlert,appConfirm:w.appConfirm,askFirst:w.askFirst}, real=()=>w.__realPopups||E('popupsTo'), say=m=>{ confirms.push(String(m)); return w.__confirmAnswer!==false; };
+    w.appAlert=m=>real()?own.appAlert(m):(alerts.push(String(m)),Promise.resolve());
+    w.appConfirm=(m,o)=>real()?own.appConfirm(m,o):Promise.resolve(say(m));
+    w.askFirst=(m,again,o)=>real()?own.askFirst(m,again,o):say(m); }
   // capture PDFs that the app opens or downloads
   w.viewBlob=async(blob,title)=>{ pdfs.push({title,buf:Buffer.from(await blob.arrayBuffer())}); };
   w.jspdf.jsPDF.API.save=function(fname){ pdfs.push({title:'save:'+fname,buf:Buffer.from(this.output('arraybuffer'))}); return this; };

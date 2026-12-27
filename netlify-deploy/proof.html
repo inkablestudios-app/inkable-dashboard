@@ -123,7 +123,10 @@
   .pv-bar button:last-child{margin-left:auto}
   .pv-scroll{flex:1; overflow:auto; padding:12px}
   .pv-scroll .pv-page{cursor:default}
-  @media print{ .proofview,.pv-zoom,.pv-over{display:none !important} }
+  .msg-over{position:fixed; inset:0; z-index:60; background:#000000b3; display:flex; align-items:center; justify-content:center; padding:20px}
+  .msg-box{width:100%; max-width:360px; padding:22px 20px 18px; border:1px solid var(--border); border-radius:14px; background:var(--panel); color:var(--text); font-size:14px; line-height:1.5; text-align:center}
+  .msg-box button{display:block; width:100%; margin-top:16px; padding:12px; border:none; border-radius:9px; background:var(--blue); color:var(--on-blue,#04162b); font-family:inherit; font-size:14px; font-weight:700; cursor:pointer}
+  @media print{ .msg-over,.proofview,.pv-zoom,.pv-over{display:none !important} }
   iframe.proofbox{width:100%; height:340px; border-radius:11px; border:1px solid var(--border); background:#525659}
   .actions{display:flex; gap:9px; margin-top:13px}
   .actions button{
@@ -338,6 +341,21 @@
       </section>`;
   }
 
+  // A message on the page itself, instead of the browser's own pop-up.
+  function tell(text, focusAfter){
+    document.querySelector('.msg-over')?.remove();
+    const over = document.createElement('div'), from = document.activeElement;
+    over.className = 'msg-over';
+    over.innerHTML = '<div class="msg-box" role="alertdialog" aria-modal="true" aria-describedby="msgText"><div id="msgText"></div><button type="button">OK</button></div>';
+    over.querySelector('#msgText').textContent = text;
+    const ok = over.querySelector('button');
+    const shut = () => { over.remove(); document.removeEventListener('keydown', key, true); const back = focusAfter || from; if(back?.isConnected) back.focus({preventScroll:true}); };
+    const key = e => { if(e.key === 'Escape') shut(); else if(e.key === 'Tab'){ e.preventDefault(); ok.focus(); } };
+    ok.onclick = shut;
+    document.addEventListener('keydown', key, true);
+    document.body.append(over); ok.focus();
+  }
+
   // Resolves to true when it went through. The proof on screen goes along, so
   // an answer never lands on a newer version the client hasn't seen.
   async function submitResponse(response, note, checks){
@@ -353,7 +371,7 @@
       load(); // reload to show the "already responded" state from the server
     }catch(e){
       btns.forEach((b, i) => { b.disabled = was[i]; });
-      alert(said || "That didn't go through — check your connection and try again.");
+      tell(said || "That didn't go through — check your connection and try again.");
     }
   }
 
@@ -564,7 +582,7 @@
     };
     document.getElementById('submitChangesBtn').onclick = () => {
       const note = document.getElementById('changesNote').value.trim();
-      if(!note){ alert('Add a quick note about what should change.'); return; }
+      if(!note){ tell('Add a quick note about what should change.', document.getElementById('changesNote')); return; }
       submitResponse('changes', note);
     };
   }

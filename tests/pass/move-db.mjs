@@ -37,7 +37,7 @@ check(st.configured&&!st.moved&&st.oldCounts.projects===1&&st.oldCounts.proof_sh
 startScenario('M2','Dashboard button','new');
 E('openSettings()'); await sleep(10); E("switchSettingsTab('data',document.querySelectorAll('.settings-tab')[5])"); await sleep(60);
 let box=$('dbMoveBox'); check(box.style.display==='block'&&/Move my data/.test(box.textContent)&&/1 jobs/.test(box.textContent)&&/1 client links/.test(box.textContent),'Settings → Data shows the move box with what will be copied',box.textContent.replace(/\s+/g,' '));
-w.confirm=()=>true; $('dbMoveBtn').click(); await sleep(400);
+$('dbMoveBtn').click(); await sleep(400);
 check(/Using the new database/.test($('dbMoveBox').textContent),'after the click: "Using the new database"',$('dbMoveBox').textContent.replace(/\s+/g,' '));
 
 startScenario('M3','The copy is exact','new');

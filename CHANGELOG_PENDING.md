@@ -541,3 +541,10 @@ No price, tax or business rule changed.
 - It also asks when the client approved and this device hadn't heard yet. Before, the approval was cleared while the job still said Proof Approved.
 - Neither choice adds the $20 extra revision. If the client is asked again and then asks for changes, that counts as a revision like any other, and is added once.
 - Every proof upload goes through `putProofOnJob`. Tests: `tests/pass/new-p.mjs`.
+
+## The app's own pop-ups everywhere (Dec 27)
+- Every message and yes/no question now opens in the app's own window instead of the browser's, on the Dashboard and on the client page. Same wording, and each choice does the same as before.
+- The buttons say what they do (Delete, Save anyway, Keep editing…). Deleting and other steps you can't take back have a red button, and Cancel is the one ready for Enter.
+- If something changed while the question was open (a payment from another device, for example), Yes checks everything again before doing it.
+- The browser's own warning when closing or reloading the page with an unsaved estimate stays: browsers don't let it be replaced.
+- In the code: `appAlert`, `appConfirm` and `askFirst` in `index.html`, `tell` in `proof.html`. Tests: `tests/pass/new-q.mjs`, which also fails if a browser pop-up comes back.
