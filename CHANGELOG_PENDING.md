@@ -574,3 +574,6 @@ Compared with numbers worked out by hand. The money, tax, cost and owed totals i
 - Reports, the Tax Report and the payment list count a taxed fee as taxable sales. Fees charged before without tax stay out.
 - To turn it off: Settings → Shop → Card fee → "Charge sales tax on the card fee".
 - Tests: `tests/pass/new-t.mjs`.
+
+## Minimum charge box has a label (Dec 27, found in the owner's made-up job)
+- In the pricer's Tax & Charges, the dollar box under "Deposit to start" had no name, so it read as part of the deposit. It now says "Minimum charge … least this job can cost, before tax". Prices don't change.
