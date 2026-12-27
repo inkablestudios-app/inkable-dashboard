@@ -28,3 +28,4 @@ Later tests, same setup:
 - `new-o.mjs`: the Dec 27 bug pass (rows that add up, unsaved notes, the client page while a payment confirms, odd characters, cancelled jobs, Drive and Calendar errors, PDFs, restore).
 - `new-p.mjs`: replacing a proof that's already approved (the pop-up, each answer, the $20 extra revision, no connection).
 - `new-q.mjs`: the app's own pop-ups instead of the browser's (every question, yes and no). In the other tests `pass-lib.mjs` answers them right away.
+- `new-r.mjs`: Sales, Reports and the printed list against numbers worked out by hand (payments on both sides of a month end, refunds, cancelled jobs, extra revision, rush, other shop, tax-exempt).

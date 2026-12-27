@@ -2437,13 +2437,12 @@ function renderSales(){
     const badgeClass=status==='paid'?'pay-paid':status==='partial'?'pay-partial':committed?'pay-unpaid':'';
     const cancelled=getJobMeta(p.id).status==='cancelled';
     const refunded=getPayments(p.id).reduce((t,pm)=>pm.amount<0?t-pm.amount:t,0); // money given back
-    const badgeLabel=cancelled?'Cancelled':refunded>0.005&&paid<=0.005?'Refunded':status==='paid'?'Paid':status==='partial'?'Partial':committed?'Unpaid':'Estimate';
+    const badgeLabel=salesStatusLabel(p,total);
     const credit=paid-total>0.005?paid-total:0; // paid more than the total: owed back to the client
     const excluded=getJobMeta(p.id).excluded;
-    const fin=getJobFinancials(p);
     // Same base as Reports: what you keep (total minus sales tax, card fee included).
-    const keptRevenue=fin.revenue-fin.tax;
-    const marginPct=keptRevenue>0?(fin.profit/keptRevenue*100):0;
+    const res=getJobResult(p,getJobFinancials(p));
+    const marginPct=res.kept>0.005?(res.profit/res.kept*100):0;
     // A job that's both fully paid AND marked Done is finished business —
     // it doesn't need to compete for attention with jobs still in flight,
     // so its money columns tone down to muted instead of staying bright
@@ -2451,7 +2450,7 @@ function renderSales(){
     const isResolved=(status==='paid'&&getJobMeta(p.id).status==='done')||cancelled;
     const paidColor=isResolved?'var(--muted)':'var(--green)';
     const costColor=isResolved?'var(--muted)':'var(--amber)';
-    const profitColor=isResolved?'var(--muted)':(fin.profit>=0?'var(--green)':'var(--red)');
+    const profitColor=isResolved?'var(--muted)':(res.profit>=0?'var(--green)':'var(--red)');
     const badgeCls=isResolved?'pay-badge':`pay-badge ${badgeClass}`;
 
     return `<div class="sales-row" style="${excluded?'opacity:0.5':''}">
@@ -2463,8 +2462,8 @@ function renderSales(){
       <div class="amount">${fmt(total)}</div>
       <div class="amount" style="color:${paidColor}">${fmt(paid)}${refunded>0.005?`<div style="font-size:9.5px;color:var(--amber);font-weight:400">${fmt(refunded)} refunded</div>`:''}</div>
       <div class="amount" style="color:${credit?'var(--amber)':balance>0.005&&committed?'var(--red)':'var(--muted)'}" title="${credit?'Paid more than the total: owed back to the client':cancelled?'Cancelled: nothing owed':committed?'':'Not committed yet: not counted as owed'}">${credit?fmt(-credit)+'<div style="font-size:9.5px;font-weight:400">credit</div>':cancelled?'—':fmt(balance)}</div>
-      <div class="amount" onclick="event.stopPropagation();openExpenseListModal('${p.id}')" style="color:${costColor};cursor:pointer;text-decoration:underline;text-underline-offset:2px" title="View or edit this job's expenses">${fmt(fin.cost.total)}</div>
-      <div class="amount" style="color:${profitColor}">${fmt(fin.profit)}<div style="font-size:9.5px;color:var(--muted);font-weight:400">${marginPct.toFixed(0)}%</div></div>
+      <div class="amount" onclick="event.stopPropagation();openExpenseListModal('${p.id}')" style="color:${costColor};cursor:pointer;text-decoration:underline;text-underline-offset:2px" title="View or edit this job's expenses${cancelled?' (cancelled: only the share that goes with the money you kept)':''}">${fmt(res.cost)}</div>
+      <div class="amount" style="color:${profitColor}">${fmt(res.profit)}<div style="font-size:9.5px;color:var(--muted);font-weight:400">${marginPct.toFixed(0)}%</div></div>
       <div><span class="${badgeCls}" style="${isResolved||!badgeClass?'background:var(--panel2);color:var(--muted)':''}">${badgeLabel}</span></div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
         <button class="pay-record-btn" onclick="openPaymentModal('${p.id}')">+ Payment</button>
@@ -3403,9 +3402,9 @@ function drawJobPage(){
   const payments=getPayments(id);
   const payHtml=payments.length?payments.map(pm=>`<div class="cp-row"><span style="color:var(--muted)">${escapeHtml(pm.date||'—')}<br><span style="color:var(--text)">${escapeHtml(pm.method||'')}${pm.cardFee?` <span style="color:var(--muted)">(+ ${fmt(Math.abs(pm.cardFee))} card fee)</span>`:''}</span>${pm.stripeSessionId?`<br>${refundControl(id,pm,'margin-top:5px;display:inline-block')}`:''}</span><b style="color:${pm.amount<0?'var(--amber)':'var(--green)'};font-family:'DM Mono',monospace;white-space:nowrap">${fmt(pm.amount)}</b></div>`).join('')
     :'<div style="font-size:12px;color:var(--muted2)">No payments yet.</div>';
-  const keep=fin.revenue-fin.tax;
-  const profitHtml=[sumRow('Price (before tax)',fmt(keep)),sumRow('Costs (expenses)',fmt(fin.cost.total)),
-    sumRow('Profit',`<span style="color:${fin.profit>=0?'var(--green)':'var(--red)'}">${fmt(fin.profit)}${keep>0.005?' ('+Math.round(fin.profit/keep*100)+'%)':''}</span>`)].join('');
+  const res=getJobResult(p,fin), keep=res.kept, off=meta.status==='cancelled';
+  const profitHtml=[sumRow(off?'Money kept (before tax)':'Price (before tax)',fmt(keep)),sumRow(off?'Costs (its share)':'Costs (expenses)',fmt(res.cost)),
+    sumRow('Profit',`<span style="color:${res.profit>=0?'var(--green)':'var(--red)'}">${fmt(res.profit)}${keep>0.005?' ('+Math.round(res.profit/keep*100)+'%)':''}</span>`)].join('');
   const addr=cl?[cl.addr,[cl.city,cl.state].filter(Boolean).join(', '),cl.zip].filter(Boolean).join(' '):'';
   const install=meta.installDate?new Date(meta.installDate+'T00:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'})+(meta.installTime?' at '+fmtInstallTime(meta.installTime):''):'';
   const notes=[f.notes?['On the estimate',f.notes]:null,meta.notes?['Internal',meta.notes]:null].filter(Boolean);
@@ -3446,7 +3445,7 @@ function drawJobPage(){
       <div class="cp-stat"><b>${fmt(total)}</b><span>Total</span></div>
       <div class="cp-stat"><b style="color:var(--green)">${fmt(paid)}</b><span>Paid</span></div>
       ${paid-total>0.005?`<div class="cp-stat"><b style="color:var(--amber)">${fmt(paid-total)}</b><span>Credit — owed back</span></div>`:`<div class="cp-stat"><b style="color:${owes?'var(--red)':'var(--muted)'}">${fmt(balance)}</b><span>Balance</span></div>`}
-      <div class="cp-stat"><b style="color:${fin.profit>=0?'var(--text)':'var(--red)'}">${fmt(fin.profit)}</b><span>Profit</span></div>
+      <div class="cp-stat"><b style="color:${res.profit>=0?'var(--text)':'var(--red)'}">${fmt(res.profit)}</b><span>Profit</span></div>
       <div class="cp-stat"><b style="font-size:14px">${install?escapeHtml(install):'—'}</b><span>Install</span></div>
     </div>
     <div class="cp-section"><span>Send to client</span></div>
@@ -3982,7 +3981,7 @@ function renderReports(){
   s('r-exp-total',fmt(rep.expenses.total));
   const profitEl=document.getElementById('r-profit');
   if(profitEl){
-    profitEl.textContent=(rep.netProfit<0?'-$':'$')+Math.abs(rep.netProfit).toFixed(2);
+    profitEl.textContent=fmt(rep.netProfit);
     profitEl.className='report-stat-val '+(rep.netProfit<0?'red':'green');
   }
   const preTaxRevenue=rep.revenueCollected-rep.taxCollected;
@@ -4151,6 +4150,24 @@ function getJobFinancials(p){
   };
 }
 
+// What a job really made, for the Sales tab, the job page and the printed list. A cancelled
+// job never earns its price: only the money kept counts, with its share of the costs, the
+// same way Reports counts it.
+function getJobResult(p,fin){
+  if(getJobMeta(p.id).status!=='cancelled')return{kept:fin.revenue-fin.tax,cost:fin.cost.total,profit:fin.profit};
+  const all=getPeriodRange('all'), pays=getPayments(p.id), sum=k=>pays.reduce((t,x)=>t+(Number(x[k])||0),0);
+  const kept=sum('amount')*(1-(fin.revenue>0?fin.tax/fin.revenue:0))+sum('cardFee');
+  const cost=fin.cost.extra+(fin.cost.total-fin.cost.extra)*Math.max(0,costShareInRange(p,fin,all,false));
+  return{kept,cost,profit:kept-cost};
+}
+// The word in the Status column, on screen and printed.
+function salesStatusLabel(p,total){
+  const status=getPaymentStatus(p.id,total), refunded=getPayments(p.id).some(pm=>pm.amount<-0.005);
+  if(getJobMeta(p.id).status==='cancelled')return 'Cancelled';
+  if(refunded&&getAmountPaid(p.id)<=0.005)return 'Refunded';
+  return status==='paid'?'Paid':status==='partial'?'Partial':isJobCommitted(p.id)?'Unpaid':'Estimate';
+}
+
 function getPeriodRange(period,offset){
   offset=offset||0;
   const now=new Date();
@@ -4315,7 +4332,7 @@ function computeTopClientsByRevenue(range,limit){
     getPayments(p.id).forEach(pmt=>{
       if(dateInRange(pmt.date,range)){
         if(!byClient[key])byClient[key]={name:cl?cl.name:(billing||'No client'),revenue:0};
-        byClient[key].revenue+=pmt.amount;
+        byClient[key].revenue+=pmt.amount+(Number(pmt.cardFee)||0); // like Revenue collected
       }
     });
   });
@@ -4334,7 +4351,7 @@ function computeRevenueByLeadSource(range){
       if(dateInRange(pmt.date,range)){
         const cl=clients.find(c=>c.id===p.clientId);
         const source=cl?.leadSource||'';
-        bySource[source]=(bySource[source]||0)+pmt.amount;
+        bySource[source]=(bySource[source]||0)+pmt.amount+(Number(pmt.cardFee)||0);
       }
     });
   });
@@ -9404,21 +9421,20 @@ function printSalesList(){
     const clientName=cl?cl.name:(p.state?.form?.billingName||'—');
     const total=getProjectAmount(p);
     const paid=getAmountPaid(p.id);
-    const balance=Math.max(0,total-paid);
-    const fin=getJobFinancials(p);
-    const excluded=getJobMeta(p.id).excluded;
-    const committed=isJobCommitted(p.id);
-    if(!excluded&&committed){totalAll+=cents(total);paidAll+=cents(paid);balAll+=cents(balance);marginAll+=cents(fin.profit);expensesAll+=cents(fin.cost.total);}
-    const status=getPaymentStatus(p.id,total);
-    const statusLabel=status==='paid'?'Paid':status==='partial'?'Partial':committed?'Unpaid':'Estimate';
+    const {excluded,status}=getJobMeta(p.id), cancelled=status==='cancelled';
+    const balance=cancelled?0:Math.max(0,total-paid); // a cancelled job owes nothing
+    const res=getJobResult(p,getJobFinancials(p));
+    // A cancelled job isn't a sale, but a deposit you kept is money collected.
+    if(!excluded&&(isJobCommitted(p.id)||cancelled)){ if(!cancelled)totalAll+=cents(total); paidAll+=cents(paid);balAll+=cents(balance);marginAll+=cents(res.profit);expensesAll+=cents(res.cost);}
+    const statusLabel=salesStatusLabel(p,total);
     return `<tr>
       <td>${escapeHtml(clientName)}</td>
       <td class="muted">${escapeHtml(p.estNo||'—')}</td>
       <td class="num">${fmt(total)}</td>
       <td class="num">${fmt(paid)}</td>
-      <td class="num">${fmt(balance)}</td>
-      <td class="num">${fmt(fin.cost.total)}</td>
-      <td class="num">${fmt(fin.profit)}</td>
+      <td class="num">${cancelled?'—':fmt(balance)}</td>
+      <td class="num">${fmt(res.cost)}</td>
+      <td class="num">${fmt(res.profit)}</td>
       <td>${statusLabel}${excluded?' (excluded)':''}</td>
     </tr>`;
   }).join('');

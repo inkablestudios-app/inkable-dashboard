@@ -548,3 +548,11 @@ No price, tax or business rule changed.
 - If something changed while the question was open (a payment from another device, for example), Yes checks everything again before doing it.
 - The browser's own warning when closing or reloading the page with an unsaved estimate stays: browsers don't let it be replaced.
 - In the code: `appAlert`, `appConfirm` and `askFirst` in `index.html`, `tell` in `proof.html`. Tests: `tests/pass/new-q.mjs`, which also fails if a browser pop-up comes back.
+
+## Sales and Reports check (Dec 27)
+Compared with numbers worked out by hand. The money, tax, cost and owed totals in Reports were right. Fixed:
+- A **cancelled job** showed the profit of its full price on the Sales tab and the job page, even if nothing was paid. Now it shows what you kept and its share of the costs, like Reports.
+- **Printed Sales list**: cancelled jobs said Estimate or Partial with a balance. Now they say Cancelled and owe nothing, and "Total collected" includes a deposit you kept, so it matches Reports.
+- Reports: profit is written with commas like the other amounts. Top clients and lead sources include a card fee paid at checkout, so they add up to the revenue shown.
+- Not changed, waiting on the owner: a partial refund on a paid job shows as a balance owed again (Sales, Reports, client page); a refund in a later month doesn't take that job's costs back; the card fee isn't taxed.
+- Tests: `tests/pass/new-r.mjs`.
