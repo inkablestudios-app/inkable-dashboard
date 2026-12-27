@@ -71,6 +71,10 @@ export function depositAmount(summary, pct) {
 export function paidSoFar(payments) {
   return (payments || []).reduce((s, p) => s + (parseFloat(p.amount) || 0), 0);
 }
+// Refunds the client doesn't have to pay again come off the price (same rule as
+// getNotOwed in index.html). What counts against the price is both together.
+export const notOwed = payments => (payments || []).reduce((s, p) => s + (Number(p.notOwed) || 0), 0);
+export const settledSoFar = payments => paidSoFar(payments) + notOwed(payments);
 
 // The client must (re)accept before paying when nothing is paid yet, or
 // when they accepted a different total (the job was re-priced since).

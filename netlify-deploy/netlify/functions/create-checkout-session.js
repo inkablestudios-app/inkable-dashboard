@@ -1,5 +1,5 @@
 import { db } from "./_shared/db.js";
-import { jobDepositPct, depositAmount, paidSoFar, needsAcceptance, isProofing, nextPayment, cardFeeFor, STRIPE_MIN, toCents, withWaiver, withCharges, baseTotalOf, estimateValidity, acceptName } from "./_shared/pay.js";
+import { jobDepositPct, depositAmount, settledSoFar, needsAcceptance, isProofing, nextPayment, cardFeeFor, STRIPE_MIN, toCents, withWaiver, withCharges, baseTotalOf, estimateValidity, acceptName } from "./_shared/pay.js";
 
 
 // Raw REST calls to Stripe's API — no SDK, to keep this dependency-free
@@ -79,7 +79,7 @@ export default async (req) => {
     if (typeof payments === "string") {
       try { payments = JSON.parse(payments); } catch { payments = []; }
     }
-    const paid = paidSoFar(payments);
+    const paid = settledSoFar(payments); // money in, plus refunds they don't owe again
     const balance = Math.max(0, summary.total - paid);
 
     if (balance <= 0.005) {

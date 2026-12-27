@@ -40,7 +40,7 @@ export default async (req) => {
   if (req.method !== "POST") return refuse("Method not allowed", 405);
 
   try {
-    const { projectId, paymentId, amount, requestId } = await req.json();
+    const { projectId, paymentId, amount, requestId, notOwed } = await req.json();
     const cents = Math.round(Number(amount) * 100);
     if (!projectId || !paymentId || !/^[\w-]{8,80}$/.test(String(requestId || ""))) return refuse("Something is missing. Close this window and try again.");
     if (!(cents > 0)) return refuse("Enter an amount greater than $0.");
@@ -87,6 +87,8 @@ export default async (req) => {
     const priceBack = payments.filter(recorded).reduce((s, p) => s - (Number(p.amount) || 0), 0);
     const total = refund.amount / 100;
     const fee = Number(pm.cardFee) > 0 ? toCents(Math.max(0, total - Math.max(0, pm.amount - priceBack))) : 0;
+    // The part of the price the client doesn't have to pay again.
+    const off = Math.min(Math.max(0, toCents(Number(notOwed) || 0)), toCents(total - fee));
     const entry = {
       // same form as other payments' ids: they carry the moment they were made
       id: `pmt_${(refund.created || Math.floor(Date.now() / 1000)) * 1000}_${refund.id}`,
@@ -95,6 +97,7 @@ export default async (req) => {
       date: new Date().toLocaleDateString("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric", year: "numeric" }),
       stripeRefundId: refund.id,
       refundOf: paymentId,
+      ...(off > 0 ? { notOwed: off } : {}),
       ...(fee > 0 ? { cardFee: -fee } : {}),
     };
 

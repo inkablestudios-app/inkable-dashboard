@@ -688,6 +688,7 @@ summary.nt-sub{padding:8px 0;cursor:pointer}
   .reports-grid{grid-template-columns:minmax(0,1fr);gap:12px;padding:12px 14px}
   .reports-grid>.report-card{grid-column:auto!important}
   .report-card{padding:16px}
+  #sales-views,#sales-owed-total{padding:0 14px!important}
   #reports-period-row{padding:0 14px!important;overflow-x:auto;flex-wrap:nowrap!important;scrollbar-width:none}
   #reports-period-row .filter-pill{flex-shrink:0}
   #reports-history-row{padding:0 14px!important;flex-wrap:wrap}
@@ -897,6 +898,11 @@ summary.nt-sub{padding:8px 0;cursor:pointer}
         <div class="page-title">Sales</div>
         <button class="btn btn-ghost" onclick="printSalesList()">🖨 Print</button>
       </div>
+      <div class="filter-pills" id="sales-views" style="padding:0 28px;margin-top:16px">
+        <button class="filter-pill" id="salesAllPill" onclick="setSalesView('all')">All jobs</button>
+        <button class="filter-pill" id="salesOwedPill" onclick="setSalesView('owed')">Who owes me</button>
+      </div>
+      <div id="sales-owed-total" style="display:none;padding:0 28px;margin-top:16px"></div>
       <div class="sales-section" style="margin-top:20px">
         <div class="sales-row-header">
           <div>Client / Job</div>
@@ -937,15 +943,19 @@ summary.nt-sub{padding:8px 0;cursor:pointer}
           <div id="pmtList" style="display:none;margin-bottom:14px"></div>
           <div class="jdc-field" style="margin-bottom:10px">
             <label>Type</label>
-            <select id="pmtType" onchange="document.getElementById('pmtSaveBtn').textContent=this.value==='refund'?'Save Refund':'Save Payment'" style="width:100%;background:var(--dark);border:1px solid var(--border);border-radius:6px;padding:7px 9px;color:var(--text);font-size:12px;font-family:'DM Sans',sans-serif;outline:none">
+            <select id="pmtType" onchange="document.getElementById('pmtSaveBtn').textContent=this.value==='refund'?'Save Refund':'Save Payment';drawPaymentNotOwed()" style="width:100%;background:var(--dark);border:1px solid var(--border);border-radius:6px;padding:7px 9px;color:var(--text);font-size:12px;font-family:'DM Sans',sans-serif;outline:none">
               <option value="payment">Payment received</option><option value="refund">Refund (money given back)</option>
             </select>
             <div style="font-size:10.5px;color:var(--muted);margin-top:5px;line-height:1.4">"Refund" here only writes it down (cash, check, Zelle). To send money back to a card, use the ↩ Refund button next to that payment.</div>
           </div>
           <div class="jdc-field" style="margin-bottom:10px">
-            <label>Amount <span style="font-weight:400;text-transform:none;color:var(--blue);cursor:pointer;text-decoration:underline" onclick="document.getElementById('pmtAmount').value=document.getElementById('pmtBalanceDue').dataset.balance||''">use full balance</span></label>
-            <input type="number" id="pmtAmount" min="0" step="0.01" placeholder="0.00"/>
+            <label>Amount <span style="font-weight:400;text-transform:none;color:var(--blue);cursor:pointer;text-decoration:underline" onclick="document.getElementById('pmtAmount').value=document.getElementById('pmtBalanceDue').dataset.balance||'';drawPaymentNotOwed()">use full balance</span></label>
+            <input type="number" id="pmtAmount" min="0" step="0.01" placeholder="0.00" oninput="drawPaymentNotOwed()"/>
           </div>
+          <label id="pmtNotOwedBox" style="display:none;gap:8px;align-items:flex-start;font-size:12px;color:var(--text);line-height:1.45;margin:0 0 10px;text-transform:none;letter-spacing:0;font-weight:400;cursor:pointer">
+            <input type="checkbox" id="pmtNotOwed" onchange="this.dataset.touched='1'" style="width:auto;margin:2px 0 0;flex-shrink:0"/>
+            <span>The client doesn't owe this again<br><span style="font-size:10.5px;color:var(--muted)">Untick it if they still owe it, for example to pay another way.</span></span>
+          </label>
           <div class="jdc-field" style="margin-bottom:10px">
             <label>Or by % of job total <span style="font-weight:400;text-transform:none;color:var(--muted)">(e.g. 50% deposit)</span></label>
             <div style="display:flex;gap:6px">
@@ -1194,6 +1204,7 @@ summary.nt-sub{padding:8px 0;cursor:pointer}
         <div class="page-title">Reports</div>
         <div style="display:flex;gap:8px;position:relative">
           <button class="btn btn-ghost" onclick="printTaxReport()" title="Sales tax summary for the period shown below (use ◀ ▶ to pick it)">🧾 Tax Report</button>
+          <button class="btn btn-ghost" onclick="downloadPaymentList()" title="Every payment and refund in the period shown below, with its sales tax. Opens in Excel, Google Sheets or Numbers.">⬇ Payment List</button>
           <button class="btn btn-ghost" onclick="printReportsSummary()">🖨 Print</button>
         </div>
       </div>
@@ -1375,6 +1386,10 @@ summary.nt-sub{padding:8px 0;cursor:pointer}
         <label for="refundAmount">Amount to refund</label>
         <input type="number" id="refundAmount" min="0" step="0.01" inputmode="decimal" oninput="drawRefund()"/>
       </div>
+      <label id="refundNotOwedBox" style="display:none;gap:8px;align-items:flex-start;font-size:12px;color:var(--text);line-height:1.45;margin:0 0 10px;text-transform:none;letter-spacing:0;font-weight:400;cursor:pointer">
+        <input type="checkbox" id="refundNotOwed" onchange="this.dataset.touched='1'" style="width:auto;margin:2px 0 0;flex-shrink:0"/>
+        <span>The client doesn't owe this again<br><span style="font-size:10.5px;color:var(--muted)">Untick it if they still owe it, for example to pay another way.</span></span>
+      </label>
       <div id="refundNote" style="font-size:11.5px;color:var(--muted);line-height:1.5"></div>
       <div id="refundError" role="alert" style="display:none;font-size:12px;color:var(--red);line-height:1.5;margin-top:10px"></div>
     </div>
@@ -1858,10 +1873,10 @@ function getPayments(id){
   const meta=getJobMeta(id);
   return meta.payments||[];
 }
-function addPayment(id,amount,method,date){
+function addPayment(id,amount,method,date,notOwed){
   const meta=getJobMeta(id);
   if(!meta.payments)meta.payments=[];
-  meta.payments.push({id:'pmt_'+Date.now()+'_'+Math.floor(Math.random()*100000),amount:parseFloat(amount)||0,method:method||'Cash',date:date||new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})});
+  meta.payments.push({id:'pmt_'+Date.now()+'_'+Math.floor(Math.random()*100000),amount:parseFloat(amount)||0,method:method||'Cash',date:date||new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}),...(notOwed>0?{notOwed}:{})});
   setJobMeta(id,meta);
 }
 function removePayment(id,paymentId){
@@ -1876,6 +1891,14 @@ function removePayment(id,paymentId){
 function getAmountPaid(id){
   return getPayments(id).reduce((s,p)=>s+p.amount,0);
 }
+// Money given back that the client doesn't have to pay again: a refund on a paid job
+// takes that much off its price. Kept on the refund itself as `notOwed` (pay.js has the same rule).
+function getNotOwed(id){
+  return getPayments(id).reduce((s,p)=>s+(Number(p.notOwed)||0),0);
+}
+// What counts against the price: the money you have, plus refunds they don't owe again.
+function getSettled(id){ return getAmountPaid(id)+getNotOwed(id); }
+function getAmountOwed(p){ return Math.max(0,getProjectAmount(p)-getSettled(p.id)); }
 // A job counts as money owed only once the client has committed: they've
 // paid something, or it has reached Proof Approved / In Production / Done.
 // Estimates that were never accepted aren't debts.
@@ -1914,10 +1937,9 @@ function getEstimateAcceptance(id){
   return (total>0&&Math.abs(total-Number(a.total))<0.005)?a:null;
 }
 function getPaymentStatus(id,total){
-  const paid=getAmountPaid(id);
   if(!(total>0.005))return 'paid'; // a $0 job (comped, warranty redo) has nothing to collect
-  if(paid<=0)return 'unpaid';
-  if(paid>=total-0.005)return 'paid';
+  if(getSettled(id)>=total-0.005)return 'paid';
+  if(getAmountPaid(id)<=0)return 'unpaid';
   return 'partial';
 }
 
@@ -2371,6 +2393,10 @@ function applyStatusChange(id,status,cancelLine){
   // clear the client's old response so their page offers Approve/Request
   // Changes again (only the job window did this before).
   if(before!==status&&status==='awaiting')resetClientResponseAndMarkAwaiting(id);
+  // A cancelled job's install comes off Google Calendar. Its date stays on the job,
+  // and goes back on the calendar if the job is reopened before that day.
+  if(status==='cancelled'&&before!=='cancelled'&&meta.calendarEventId)syncInstallToCalendar(id,meta);
+  if(before==='cancelled'&&status!=='cancelled'&&meta.installDate>=dayValue(Date.now())&&(isDriveConnected()||getDriveRememberedAccount()))syncInstallToCalendar(id,meta);
   refreshReminders();
   // If this change means the job no longer matches the filter you're
   // currently looking at (e.g. you're viewing "Done" and just moved it
@@ -2415,6 +2441,43 @@ function updateStats(projects){
 }
 
 // ── Sales ──────────────────────────────────────────────────────────────
+// ── "Who owes me" ─────────────────────────────────────────────────────
+// Every committed job with a balance, the same ones Reports adds up as owed.
+// The ones to collect now come first, then the ones that aren't due yet; oldest first in each.
+let salesView='all';
+function setSalesView(v){ salesView=v; renderSales(); }
+function owedJobs(){
+  const day=t=>new Date(t).toLocaleDateString('en-US',{month:'short',day:'numeric',year:new Date(t).getFullYear()===new Date().getFullYear()?undefined:'numeric'});
+  const today=new Date(dayValue(Date.now())+'T00:00:00').getTime();
+  const ago=t=>{ const n=Math.round((today-new Date(dayValue(t)+'T00:00:00').getTime())/864e5); return n<=0?'today':n===1?'1 day ago':n+' days ago'; };
+  return getProjects().filter(p=>!getJobMeta(p.id).excluded&&isJobCommitted(p.id)&&getAmountOwed(p)>0.005).map(p=>{
+    const meta=getJobMeta(p.id), sent=payMailState(meta).invoiceAt, done=meta.status==='done', t=invoiceTermsFor(p.id,jobPayTerms(p),meta);
+    // Same rule as the payment reminders: owed once the job is being made or its invoice is out,
+    // and on net terms, once the invoice is past due.
+    const made=sent>0||['prod','done'].includes(meta.status), netFrom=sent||(done&&Number(meta.statusAt))||0;
+    let due=made, since=jobDateValue(p), why='';
+    if(made&&t.days>0){
+      since=t.due.getTime(); due=netFrom>0&&today>since;
+      why=due?`Was due ${day(since)}, ${ago(since)}`:netFrom?`Due ${day(since)}`:`${t.label}, counted from the invoice`;
+    }else if(sent){ since=sent; why=`Invoice sent ${day(sent)}, ${ago(sent)}`; }
+    else if(done){ since=Number(meta.statusAt)||since; why=Number(meta.statusAt)?`Done ${day(since)}, ${ago(since)}. No invoice sent yet`:'Done. No invoice sent yet'; }
+    else if(made)why='In production. Collect before install or pickup';
+    else why=getSettled(p.id)>0.005||depositWaived(p.id)||!(getJobDepositPct(p)>0)?'Not due yet':'Waiting on the deposit';
+    return {p,owed:getAmountOwed(p),due,since,why};
+  }).sort((a,b)=>b.due-a.due||a.since-b.since||(a.p.estNo||'').localeCompare(b.p.estNo||'',undefined,{numeric:true}));
+}
+function drawSalesView(owed){
+  const on=salesView==='owed', sum=l=>l.reduce((s,x)=>s+cents(x.owed),0), box=document.getElementById('sales-owed-total');
+  for(const [id,active] of [['salesAllPill',!on],['salesOwedPill',on]]){
+    const b=document.getElementById(id); b.classList.toggle('active',active); b.style.background=active?'var(--blue)':''; b.setAttribute('aria-pressed',active);
+  }
+  document.getElementById('salesOwedPill').textContent='Who owes me'+(owed.length?` (${owed.length})`:'');
+  box.style.display=on?'block':'none';
+  const now=owed.filter(x=>x.due), jobs=n=>`${n} job${n===1?'':'s'}`;
+  box.innerHTML=owed.length?`<div style="font-size:24px;font-weight:800;color:var(--red)">${fmt(sum(owed))}</div>
+    <div style="font-size:12px;color:var(--muted);line-height:1.6">owed to you on ${jobs(owed.length)}. ${now.length?`<b style="color:var(--text)">${fmt(sum(now))}</b> of it is to collect now (${jobs(now.length)}).`:'None of it is due yet.'}</div>`
+    :'<div style="font-size:14px;font-weight:700;color:var(--green)">✓ Nobody owes you money right now.</div>';
+}
 function renderSales(){
   const projects=getProjects();
   updateStats(projects);
@@ -2422,23 +2485,27 @@ function renderSales(){
   const el=document.getElementById('sales-list');
   const empty=document.getElementById('sales-empty');
 
-  if(!projects.length){el.innerHTML='';empty.style.display='flex';return;}
+  if(!projects.length){el.innerHTML='';empty.style.display='flex';salesView='all';drawSalesView([]);return;}
   empty.style.display='none';
 
-  const sorted=[...projects].sort((a,b)=>jobDateValue(b)-jobDateValue(a)||(b.estNo||'').localeCompare(a.estNo||'',undefined,{numeric:true}));
+  const owedList=owedJobs(), owedView=salesView==='owed', owedInfo=new Map(owedView?owedList.map(x=>[x.p.id,x]):[]);
+  drawSalesView(owedList);
+  document.querySelector('#tab-sales .sales-section').style.display=owedView&&!owedList.length?'none':'';
+  const sorted=owedView?owedList.map(x=>x.p):[...projects].sort((a,b)=>jobDateValue(b)-jobDateValue(a)||(b.estNo||'').localeCompare(a.estNo||'',undefined,{numeric:true}));
   el.innerHTML=sorted.map(p=>{
+    const owe=owedInfo.get(p.id);
     const cl=clients.find(c=>c.id===p.clientId);
     const clientName=cl?cl.name:(p.state?.form?.billingName||'—');
     const total=getProjectAmount(p);
     const paid=getAmountPaid(p.id);
-    const balance=Math.max(0,total-paid);
+    const balance=getAmountOwed(p);
     const status=getPaymentStatus(p.id,total);
     const committed=isJobCommitted(p.id);
     const badgeClass=status==='paid'?'pay-paid':status==='partial'?'pay-partial':committed?'pay-unpaid':'';
     const cancelled=getJobMeta(p.id).status==='cancelled';
     const refunded=getPayments(p.id).reduce((t,pm)=>pm.amount<0?t-pm.amount:t,0); // money given back
     const badgeLabel=salesStatusLabel(p,total);
-    const credit=paid-total>0.005?paid-total:0; // paid more than the total: owed back to the client
+    const over=getSettled(p.id)-total, credit=over>0.005?over:0; // paid more than the total: owed back to the client
     const excluded=getJobMeta(p.id).excluded;
     // Same base as Reports: what you keep (total minus sales tax, card fee included).
     const res=getJobResult(p,getJobFinancials(p));
@@ -2456,8 +2523,9 @@ function renderSales(){
     return `<div class="sales-row" style="${excluded?'opacity:0.5':''}">
       <div>
         <div style="font-weight:700;font-size:13px;color:var(--text)">${escapeHtml(clientName)}${excluded?' <span style="background:var(--muted2);color:var(--dark);font-size:9px;font-weight:700;padding:1px 6px;border-radius:3px;letter-spacing:0.03em;vertical-align:middle">EXCLUDED</span>':''}</div>
-        <div style="font-size:11px;font-family:'DM Mono',monospace;color:var(--muted)">${escapeHtml(p.estNo||'—')}</div>
+        <div style="font-size:11px;font-family:'DM Mono',monospace"><a href="#" onclick="event.preventDefault();openJobPage('${escAttr(p.id)}')" title="Open this job" style="color:var(--blue);text-decoration:none">${escapeHtml(p.estNo||'—')}</a></div>
         <div style="font-size:11px;color:var(--muted);margin-top:2px">${escapeHtml(jobDescOf(p)||jobItemsSummary(p))}</div>
+        ${owe?`<div style="font-size:11px;margin-top:3px;color:${owe.due?'var(--amber)':'var(--muted)'}">${escapeHtml(owe.why)}${cl?.phone?` · <a href="tel:${escapeHtml(cl.phone.replace(/[^0-9+]/g,''))}" style="color:var(--blue);text-decoration:none">${escapeHtml(cl.phone)}</a>`:''}</div>`:''}
       </div>
       <div class="amount">${fmt(total)}</div>
       <div class="amount" style="color:${paidColor}">${fmt(paid)}${refunded>0.005?`<div style="font-size:9.5px;color:var(--amber);font-weight:400">${fmt(refunded)} refunded</div>`:''}</div>
@@ -2495,6 +2563,7 @@ function openPaymentModal(projectId){
   document.getElementById('pmtSaveBtn').textContent='Save Payment';
   document.getElementById('pmtDate').value=storedDateToInput();
   showPaymentBalance(projectId);
+  resetNotOwed('pmt'); drawPaymentNotOwed();
   document.getElementById('paymentModal').classList.add('open');
 }
 // Balance due + the payments already on the job (refreshed after a delete).
@@ -2504,8 +2573,8 @@ function showPaymentBalance(projectId){
   const cl=p?clients.find(c=>c.id===p.clientId):null;
   const clientName=cl?cl.name:(p?.state?.form?.billingName||'—');
   const total=p?getProjectAmount(p):0;
-  const paid=getAmountPaid(projectId);
-  const balance=Math.max(0,total-paid), credit=paid-total>0.005?paid-total:0;
+  const over=getSettled(projectId)-total;
+  const balance=Math.max(0,-over), credit=over>0.005?over:0;
   document.getElementById('pmtClientLine').textContent=clientName+' — '+(p?.estNo||'');
   const bd=document.getElementById('pmtBalanceDue');
   bd.textContent=credit?fmt(credit)+' credit':fmt(balance);
@@ -2564,6 +2633,29 @@ function refundControl(id,pm,style){
   if(refundableOn(id,pm)<=0.004)return `<span style="font-size:10.5px;color:var(--muted);${style||''}">Refunded in full</span>`;
   return `<button class="pay-record-btn refund-btn" style="${style||''}" data-job="${escAttr(id)}" data-pid="${escAttr(pm.id)}" onclick="openRefund(this.dataset.job,this.dataset.pid)">↩ Refund</button>`;
 }
+// The part of a refund the client would otherwise owe again. Not money they had paid
+// over the price, and nothing on a cancelled job (it owes nothing).
+function refundOwedAgain(id,amount){
+  const p=getProjects().find(x=>x.id===id);
+  if(!p||getJobMeta(id).status==='cancelled')return 0;
+  return cents(Math.max(0,Math.min(amount,getAmountPaid(id))-Math.max(0,getSettled(id)-getProjectAmount(p))));
+}
+// The box "The client doesn't owe this again". It starts ticked on a job that was paid in full,
+// unless everything goes back before the job is done (it's cancelled, or they pay another way).
+function resetNotOwed(k){ delete document.getElementById(k+'NotOwed').dataset.touched; }
+function drawNotOwed(k,id,amount){
+  const box=document.getElementById(k+'NotOwed'), again=amount>0?refundOwedAgain(id,amount):0;
+  document.getElementById(k+'NotOwedBox').style.display=again>0?'flex':'none';
+  if(!box.dataset.touched){
+    const p=getProjects().find(x=>x.id===id), all=amount>=getAmountPaid(id)-0.005&&getJobMeta(id).status!=='done';
+    box.checked=!!p&&getAmountOwed(p)<=0.005&&!all;
+  }
+}
+function drawPaymentNotOwed(){
+  const refund=document.getElementById('pmtType').value==='refund';
+  drawNotOwed('pmt',paymentModalProjectId,refund?cents(parseFloat(document.getElementById('pmtAmount').value)||0):0);
+}
+const notOwedOf=(k,id,amount)=>document.getElementById(k+'NotOwed').checked?refundOwedAgain(id,amount):0;
 let refundNow=null; // {jobId,paymentId,requestId,busy}
 const newRequestId=()=>'rf_'+Date.now()+'_'+Math.random().toString(36).slice(2,12);
 function openRefund(jobId,paymentId){
@@ -2574,6 +2666,7 @@ function openRefund(jobId,paymentId){
   document.getElementById('refundLine').textContent=`${cl?cl.name:(p.state?.form?.billingName||'—')} — ${p.estNo||''}. Paid ${fmt(cents(pm.amount+(Number(pm.cardFee)||0)))} by card on ${pm.date||'an unknown date'}.`+(isTestCardPayment(pm)?' This is a Stripe test payment: no real money moves.':'');
   document.getElementById('refundAmount').value=max.toFixed(2);
   document.getElementById('refundError').style.display='none';
+  resetNotOwed('refund');
   drawRefund();
   document.getElementById('refundModal').classList.add('open');
 }
@@ -2581,6 +2674,7 @@ function drawRefund(){
   if(!refundNow)return;
   const pm=getPayments(refundNow.jobId).find(x=>x.id===refundNow.paymentId), max=refundableOn(refundNow.jobId,pm);
   const amount=cents(parseFloat(document.getElementById('refundAmount').value)||0), ok=amount>0&&amount<=max+0.004;
+  if(!refundNow.busy)drawNotOwed('refund',refundNow.jobId,ok?amount:0);
   const go=document.getElementById('refundGo');
   go.disabled=refundNow.busy||!ok;
   go.textContent=refundNow.busy?'Refunding…':ok?`Refund ${fmt(amount)}`:'Refund';
@@ -2602,7 +2696,7 @@ async function sendRefund(){
   let out=null, status=0;
   try{
     const res=await fetch(CLOUD_API_BASE+'/refund-payment',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+localStorage.getItem(AUTH_TOKEN_KEY)},
-      body:JSON.stringify({projectId:r.jobId,paymentId:r.paymentId,amount,requestId:r.requestId})});
+      body:JSON.stringify({projectId:r.jobId,paymentId:r.paymentId,amount,notOwed:notOwedOf('refund',r.jobId,amount),requestId:r.requestId})});
     status=res.status; out=await res.json();
   }catch(e){ console.warn('Refund: no answer',e); }
   r.busy=false; input.disabled=false;
@@ -2631,6 +2725,7 @@ function fillAmountFromPercent(){
   const total=pct>=100?getProjectAmount(p):getEstimateAmount(p); // a deposit is a % of the estimate
   if(!(total>0)){ appAlert('This job has no price yet, so there is nothing to take a percentage of.'); return; }
   document.getElementById('pmtAmount').value=cents(total*pct/100).toFixed(2);
+  drawPaymentNotOwed();
 }
 function closePaymentModal(){
   document.getElementById('paymentModal').classList.remove('open');
@@ -2648,17 +2743,17 @@ function submitPayment(){
 
   const proj=getProjects().find(p=>p.id===paymentModalProjectId);
   const total=proj?getProjectAmount(proj):0;
-  const paidBefore=getAmountPaid(paymentModalProjectId);
+  const paidBefore=getAmountPaid(paymentModalProjectId), settledBefore=getSettled(paymentModalProjectId);
 
   // A refund is recorded as money going back (a negative payment): it comes
   // off what was paid and off that period's income and tax in Reports.
   if(refund){
     if(amount>paidBefore+0.005){ appAlert(`You can refund at most the ${fmt(paidBefore)} received for this job.`); return; }
-    addPayment(paymentModalProjectId,-amount,'Refund — '+method,date);
+    addPayment(paymentModalProjectId,-amount,'Refund — '+method,date,notOwedOf('pmt',paymentModalProjectId,amount));
     closePaymentModal(); renderSales(); renderReports(); refreshReminders();
     return;
   }
-  const balanceBefore=Math.max(0,total-paidBefore);
+  const balanceBefore=Math.max(0,total-settledBefore);
   if(total>0&&amount>balanceBefore+0.005&&!askFirst(`That's ${fmt(amount-balanceBefore)} more than the balance due (${fmt(balanceBefore)}).\n\nRecord it anyway? The extra will show as a credit owed back to the client.`,submitPayment,{yes:'Record it anyway'}))return;
 
   addPayment(paymentModalProjectId,amount,method,date);
@@ -2668,9 +2763,9 @@ function submitPayment(){
   // since you're the one who just entered it and are already looking at
   // the screen. Only fires on the crossing itself, not every payment
   // after a job's already past halfway.
-  const paidAfter=paidBefore+amount;
+  const settledAfter=settledBefore+amount;
   const depPct=getJobDepositPct(proj), dep=(proj?getEstimateAmount(proj):0)*depPct/100;
-  if(total>0&&paidBefore<dep-0.005&&paidAfter>=dep-0.005){
+  if(total>0&&settledBefore<dep-0.005&&settledAfter>=dep-0.005){
     const clients=getClients();
     const cl=proj?clients.find(c=>c.id===proj.clientId):null;
     const who=cl?cl.name:(proj?.estNo||'This job');
@@ -2911,7 +3006,7 @@ function renderInstalls(){
     const {p,meta,cl,date}=it;
     const who=cl?cl.name:(p.state?.form?.billingName||'—');
     const addr=cl?[cl.addr,[cl.city,cl.state].filter(Boolean).join(', ')].filter(Boolean).join(', '):'';
-    const total=getProjectAmount(p), paid=getAmountPaid(p.id), bal=Math.max(0,total-paid);
+    const bal=getAmountOwed(p);
     const when=date?date.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})+(meta.installTime?' · '+fmtInstallTime(meta.installTime):''):'Set a date';
     return `<div class="job-row inst-row" onclick="openJobModal('${p.id}')">
       <div style="font-weight:700;font-size:12px;color:var(--text)">${when}</div>
@@ -3030,7 +3125,7 @@ function deleteProjectNow(id){
 
   // Clean up the associated status/tags/notes/payments too, so nothing
   // orphaned is left behind under this job's id.
-  const meta=getMeta();
+  const meta=getMeta(), eventId=meta[id]?.calendarEventId;
   delete meta[id];
   saveMeta(meta);
 
@@ -3039,6 +3134,7 @@ function deleteProjectNow(id){
   renderSales();
   renderReports();
   refreshReminders();
+  if(eventId)removeDeletedJobEvent(eventId);
 }
 
 let clientFormEditingId=null;
@@ -3190,8 +3286,8 @@ function renderClientProfile(){
   const jobs=getProjects().filter(p=>p.clientId===id).sort((a,b)=>jobDateValue(b)-jobDateValue(a));
   const rows=jobs.map(p=>{
     const meta=getJobMeta(p.id), total=getProjectAmount(p), paid=getAmountPaid(p.id);
-    const committed=isJobCommitted(p.id), balance=Math.max(0,total-paid);
-    return {p,meta,total,paid,balance,committed,owes:committed&&!meta.excluded&&balance>0.005};
+    const committed=isJobCommitted(p.id), balance=getAmountOwed(p), over=getSettled(p.id)-total;
+    return {p,meta,total,paid,balance,over,committed,owes:committed&&!meta.excluded&&balance>0.005};
   });
   const lifetime=rows.reduce((s,r)=>s+r.paid,0);
   const owed=rows.reduce((s,r)=>s+(r.owes?r.balance:0),0);
@@ -3206,7 +3302,7 @@ function renderClientProfile(){
   const addr=[client.addr,[client.city,client.state].filter(Boolean).join(', '),client.zip].filter(Boolean).join(' ');
   const lastContact=getLastContactDate(id), daysAgo=daysSince(lastContact);
   const statusBadge=st=>`<span class="status-badge ${STATUS_CLASS[st]||'s-send'}" style="display:inline-flex">${STATUS_LABELS[st]||st}</span>`;
-  const jobCards=shown.length?shown.map(({p,meta,total,paid,balance,owes})=>{
+  const jobCards=shown.length?shown.map(({p,meta,total,paid,balance,over,owes})=>{
     const title=jobDescOf(p);
     const items=jobItemsSummary(p);
     const pid=escapeHtml(p.id);
@@ -3221,7 +3317,7 @@ function renderClientProfile(){
       <div class="cp-money">
         <span>Total <b style="color:var(--text)">${fmt(total)}</b></span>
         <span>Paid <b style="color:var(--green)">${fmt(paid)}</b></span>
-        ${paid-total>0.005?`<span>Credit <b style="color:var(--amber)" title="Paid more than the total: owed back to the client">${fmt(paid-total)}</b></span>`:`<span>Balance <b style="color:${owes?'var(--red)':'var(--muted)'}">${fmt(balance)}</b></span>`}
+        ${over>0.005?`<span>Credit <b style="color:var(--amber)" title="Paid more than the total: owed back to the client">${fmt(over)}</b></span>`:`<span>Balance <b style="color:${owes?'var(--red)':'var(--muted)'}">${fmt(balance)}</b></span>`}
         ${meta.excluded?'<span style="color:var(--muted2)">excluded from Reports</span>':''}
       </div>
       <div class="cp-actions" onclick="event.stopPropagation()">
@@ -3339,7 +3435,7 @@ function drawJobPage(){
   let s=f.estimateSummary&&!isNaN(parseFloat(f.estimateSummary.total))?f.estimateSummary:null;
   if(!s&&f.pricerData){ try{ s=gatherPricerPDFDataFromSaved(p); }catch(e){} }
   const frozenLines=(s?.lineItems||s?.lineData||[]);
-  const total=getProjectAmount(p), paid=getAmountPaid(id), balance=Math.max(0,total-paid);
+  const total=getProjectAmount(p), paid=getAmountPaid(id), balance=getAmountOwed(p), over=getSettled(id)-total, notOwed=getNotOwed(id);
   const committed=isJobCommitted(id), owes=committed&&!meta.excluded&&balance>0.005;
   const fin=getJobFinancials(p);
   const acc=getEstimateAcceptance(id);
@@ -3400,10 +3496,10 @@ function drawJobPage(){
   const addRevision=meta.status!=='cancelled'&&total>0&&Number(setting('revisionFee'))>0?`<button class="pay-record-btn" style="margin-top:10px" onclick="addRevisionByHand('${pid}')">＋ Extra revision (${feeText()})</button>`:'';
 
   const payments=getPayments(id);
-  const payHtml=payments.length?payments.map(pm=>`<div class="cp-row"><span style="color:var(--muted)">${escapeHtml(pm.date||'—')}<br><span style="color:var(--text)">${escapeHtml(pm.method||'')}${pm.cardFee?` <span style="color:var(--muted)">(+ ${fmt(Math.abs(pm.cardFee))} card fee)</span>`:''}</span>${pm.stripeSessionId?`<br>${refundControl(id,pm,'margin-top:5px;display:inline-block')}`:''}</span><b style="color:${pm.amount<0?'var(--amber)':'var(--green)'};font-family:'DM Mono',monospace;white-space:nowrap">${fmt(pm.amount)}</b></div>`).join('')
+  const payHtml=payments.length?payments.map(pm=>`<div class="cp-row"><span style="color:var(--muted)">${escapeHtml(pm.date||'—')}<br><span style="color:var(--text)">${escapeHtml(pm.method||'')}${pm.cardFee?` <span style="color:var(--muted)">(+ ${fmt(Math.abs(pm.cardFee))} card fee)</span>`:''}${pm.notOwed>0?' <span style="color:var(--muted)">(not owed again)</span>':''}</span>${pm.stripeSessionId?`<br>${refundControl(id,pm,'margin-top:5px;display:inline-block')}`:''}</span><b style="color:${pm.amount<0?'var(--amber)':'var(--green)'};font-family:'DM Mono',monospace;white-space:nowrap">${fmt(pm.amount)}</b></div>`).join('')
     :'<div style="font-size:12px;color:var(--muted2)">No payments yet.</div>';
   const res=getJobResult(p,fin), keep=res.kept, off=meta.status==='cancelled';
-  const profitHtml=[sumRow(off?'Money kept (before tax)':'Price (before tax)',fmt(keep)),sumRow(off?'Costs (its share)':'Costs (expenses)',fmt(res.cost)),
+  const profitHtml=[sumRow(off?'Money kept (before tax)':notOwed>0.005?'Price after refund (before tax)':'Price (before tax)',fmt(keep)),sumRow(off?'Costs (its share)':'Costs (expenses)',fmt(res.cost)),
     sumRow('Profit',`<span style="color:${res.profit>=0?'var(--green)':'var(--red)'}">${fmt(res.profit)}${keep>0.005?' ('+Math.round(res.profit/keep*100)+'%)':''}</span>`)].join('');
   const addr=cl?[cl.addr,[cl.city,cl.state].filter(Boolean).join(', '),cl.zip].filter(Boolean).join(' '):'';
   const install=meta.installDate?new Date(meta.installDate+'T00:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'})+(meta.installTime?' at '+fmtInstallTime(meta.installTime):''):'';
@@ -3444,7 +3540,7 @@ function drawJobPage(){
     <div class="cp-stats">
       <div class="cp-stat"><b>${fmt(total)}</b><span>Total</span></div>
       <div class="cp-stat"><b style="color:var(--green)">${fmt(paid)}</b><span>Paid</span></div>
-      ${paid-total>0.005?`<div class="cp-stat"><b style="color:var(--amber)">${fmt(paid-total)}</b><span>Credit — owed back</span></div>`:`<div class="cp-stat"><b style="color:${owes?'var(--red)':'var(--muted)'}">${fmt(balance)}</b><span>Balance</span></div>`}
+      ${over>0.005?`<div class="cp-stat"><b style="color:var(--amber)">${fmt(over)}</b><span>Credit — owed back</span></div>`:`<div class="cp-stat"><b style="color:${owes?'var(--red)':'var(--muted)'}">${fmt(balance)}</b><span>Balance</span></div>`}
       <div class="cp-stat"><b style="color:${res.profit>=0?'var(--text)':'var(--red)'}">${fmt(res.profit)}</b><span>Profit</span></div>
       <div class="cp-stat"><b style="font-size:14px">${install?escapeHtml(install):'—'}</b><span>Install</span></div>
     </div>
@@ -3547,7 +3643,7 @@ function chargeRowsHtml(id,exempt){
 }
 // When the final invoice went out, and the reminders after it (job page, Payments).
 function finalInvoiceHtml(p){
-  const id=p.id, meta=getJobMeta(id), mails=payMailState(meta), left=getProjectAmount(p)-getAmountPaid(id), n=mails.reminders.length, pid=escAttr(id);
+  const id=p.id, meta=getJobMeta(id), mails=payMailState(meta), left=getAmountOwed(p), n=mails.reminders.length, pid=escAttr(id);
   if(meta.status==='cancelled'||!(mails.invoiceAt||(left>0.005&&['prod','done'].includes(meta.status))))return '';
   const wait=Math.floor(Number(setting('balanceWaitDays'))||0), last=mails.reminders[n-1];
   return `<div class="jp-due"><div><b>Final invoice sent</b>${mails.invoiceAt?'':`<br>Filled in when you open the email from "Send to client". Sent it another way? Pick the day.`}${mails.invoiceAt&&left>0.005&&wait>0&&!n?`<br>The app reminds you if it isn't paid ${invoiceTermsFor(id,jobPayTerms(p),meta).days?'by its due date':`in ${wait} day${wait===1?'':'s'}`}.`:''}</div>
@@ -3558,12 +3654,12 @@ function jobPayTerms(p){ try{ return JSON.parse(p?.state?.form?.pricerData||'{}'
 // ── "Start without deposit" (the workflow's "user overrides the deposit in the app") ──
 // Kept as a tag, so nothing is recorded as paid. To move the button, move ${depositStartHtml(p)}.
 function depositStartHtml(p){
-  const id=p.id, status=getJobMeta(id).status, total=getProjectAmount(p), left=total-getAmountPaid(id), pid=escapeHtml(id);
+  const id=p.id, status=getJobMeta(id).status, total=getProjectAmount(p), left=getAmountOwed(p), pid=escapeHtml(id);
   if(['done','cancelled'].includes(status))return '';
   const box=(text,btn)=>`<div class="jp-nodep"><div>${text}</div>${btn}</div>`;
   if(depositWaived(id))return box(`<b>Started without a deposit.</b>${left>0.005?` ${fmt(left)} is due before install or pickup.`:''}`,`<button class="pay-record-btn" onclick="setDepositWaived('${pid}',false)">Undo</button>`);
   const pct=getJobDepositPct(p);
-  if(!(pct>0)||!(total>0)||getAmountPaid(id)>0.005)return '';
+  if(!(pct>0)||!(total>0)||getSettled(id)>0.005)return '';
   return box(`The ${pct}% deposit (${fmt(cents(getEstimateAmount(p)*pct/100))}) isn't in yet.`,`<button class="pay-record-btn" onclick="setDepositWaived('${pid}',true)">Start without deposit</button>`);
 }
 function setDepositWaived(id,on){
@@ -3629,7 +3725,7 @@ function openClientDetailModal(clientId){
   projects.forEach(p=>{
     const paid=getAmountPaid(p.id);
     lifetimePaid+=paid;
-    if(isJobCommitted(p.id)&&!getJobMeta(p.id).excluded)owed+=Math.max(0,getProjectAmount(p)-paid);
+    if(isJobCommitted(p.id)&&!getJobMeta(p.id).excluded)owed+=getAmountOwed(p);
   });
   const moneyHtml=projects.length?`<div style="display:flex;gap:18px;margin-bottom:12px">
       <div><div style="font-size:16px;font-weight:800;color:var(--green)">${fmt(lifetimePaid)}</div><div style="font-size:10px;color:var(--muted)">Paid to date</div></div>
@@ -3919,8 +4015,8 @@ function renderTrendChart(){
   let bars='';
   buckets.forEach((m,i)=>{
     const gx=i*groupW+groupW/2;
-    const revH=(m.revenue/maxVal)*chartH;
-    const expH=(m.expenses/maxVal)*chartH;
+    const revH=Math.max(0,m.revenue/maxVal)*chartH; // refunds can make a period negative: no bar
+    const expH=Math.max(0,m.expenses/maxVal)*chartH;
     const revX=gx-barW-3, expX=gx+3;
     bars+=`<rect x="${revX}" y="${padT+chartH-revH}" width="${barW}" height="${revH}" rx="2" fill="var(--green)"/>`;
     bars+=`<rect x="${expX}" y="${padT+chartH-expH}" width="${barW}" height="${expH}" rx="2" fill="var(--red)"/>`;
@@ -4139,7 +4235,7 @@ function getJobFinancials(p){
   }
 
   const paid=getAmountPaid(p.id);
-  const balance=Math.max(0,d.total-paid);
+  const balance=Math.max(0,d.total-getSettled(p.id));
 
   return{
     revenue:d.total,taxable:d.taxable,tax:d.tax,taxExempt:!!d.taxExempt,paid,balance,
@@ -4153,8 +4249,12 @@ function getJobFinancials(p){
 // What a job really made, for the Sales tab, the job page and the printed list. A cancelled
 // job never earns its price: only the money kept counts, with its share of the costs, the
 // same way Reports counts it.
+// A refund they don't owe again lowers the price, and the tax in it.
 function getJobResult(p,fin){
-  if(getJobMeta(p.id).status!=='cancelled')return{kept:fin.revenue-fin.tax,cost:fin.cost.total,profit:fin.profit};
+  if(getJobMeta(p.id).status!=='cancelled'){
+    const kept=(fin.revenue-fin.tax)*(1-(fin.revenue>0?getNotOwed(p.id)/fin.revenue:0));
+    return{kept,cost:fin.cost.total,profit:kept-fin.cost.total};
+  }
   const all=getPeriodRange('all'), pays=getPayments(p.id), sum=k=>pays.reduce((t,x)=>t+(Number(x[k])||0),0);
   const kept=sum('amount')*(1-(fin.revenue>0?fin.tax/fin.revenue:0))+sum('cardFee');
   const cost=fin.cost.extra+(fin.cost.total-fin.cost.extra)*Math.max(0,costShareInRange(p,fin,all,false));
@@ -4247,16 +4347,27 @@ function dateInRange(dateStr,range){
 // The part (0–1) of a job's costs that belongs to a period: the share of its
 // price paid in that period. A job with nothing to collect ($0) counts its
 // costs when it was priced, once committed.
+// A refund doesn't bring costs back while the job stands: the work was done and
+// the money spent. On a cancelled job it does, in the month of the refund (a
+// negative share), so the months always add up to All Time.
 function costShareInRange(p,fin,range,committed){
   if(!(fin.revenue>0.005))return committed&&dateInRange(p.savedAt,range)?1:0;
   const pays=[...getPayments(p.id)].sort((a,b)=>(new Date(a.date).getTime()||0)-(new Date(b.date).getTime()||0));
-  let paid=0, share=0;
+  const cancelled=getJobMeta(p.id).status==='cancelled';
+  let paid=0, counted=0, share=0;
   for(const pm of pays){
-    const before=Math.min(1,Math.max(0,paid/fin.revenue)); paid+=Number(pm.amount)||0;
-    const after=Math.min(1,Math.max(0,paid/fin.revenue));
-    if(dateInRange(pm.date,range))share+=after-before;
+    paid+=(Number(pm.amount)||0)+(cancelled?0:Number(pm.notOwed)||0);
+    let now=Math.min(1,Math.max(0,paid/fin.revenue));
+    if(!cancelled)now=Math.max(counted,now);
+    if(dateInRange(pm.date,range))share+=now-counted;
+    counted=now;
   }
   return share;
+}
+// The part of each payment that is sales tax, and the part that is taxable sales: the
+// pre-tax price, so not the card fee, and nothing for a tax-exempt job.
+function paymentShares(fin){
+  return {taxRatio:fin.revenue>0?fin.tax/fin.revenue:0,taxableRatio:fin.revenue>0&&!fin.taxExempt?(Number(fin.taxable)||0)/fin.revenue:0};
 }
 function computeReportsDataForRange(range){
   const projects=getProjects();
@@ -4280,16 +4391,13 @@ function computeReportsDataForRange(range){
     // and paid the next doesn't split its income and costs across months.
     // "Extra" (added by hand) is counted by each expense's own date, below.
     const share=costShareInRange(p,fin,range,committed);
-    if(share>0)['materials','design','install','setup','hardware'].forEach(k=>{ expenses[k]+=fin.cost[k]*share; });
+    if(share)['materials','design','install','setup','hardware'].forEach(k=>{ expenses[k]+=fin.cost[k]*share; });
     // Only expenses added by hand count here — the pricer's categorized
     // ones were already counted just above, by the job's save date.
     getExpenses(p.id).forEach(exp=>{
       if(!exp.category&&dateInRange(exp.date,range))expenses.extra+=exp.amount;
     });
-    const taxRatio=fin.revenue>0?fin.tax/fin.revenue:0;
-    // Share of each payment that is taxable sales: the pre-tax price, so not
-    // the card fee, and nothing for a tax-exempt job (for the Tax report).
-    const taxableRatio=fin.revenue>0&&!fin.taxExempt?(Number(fin.taxable)||0)/fin.revenue:0;
+    const {taxRatio,taxableRatio}=paymentShares(fin);
     getPayments(p.id).forEach(pmt=>{
       if(dateInRange(pmt.date,range)){
         revenueCollected+=pmt.amount+(Number(pmt.cardFee)||0); // a card fee paid at checkout is money in too (not taxed)
@@ -5235,7 +5343,7 @@ function computeReminders(){
     // On net terms (Net 15/30…): only once the finished job's invoice is past due.
     const mails=payMailState(meta), sent=mails.invoiceAt;
     if(meta.status==='cancelled'||!(['prod','done'].includes(meta.status)||sent)||!isJobCommitted(p.id))return;
-    const balance=Math.max(0,getProjectAmount(p)-getAmountPaid(p.id));
+    const balance=getAmountOwed(p);
     if(balance<=0.005)return;
     // The wait counts from the final invoice (or, without one, from the day the job
     // was Done), and starts again with each payment reminder.
@@ -5295,7 +5403,7 @@ function buildNotifs(){
   projects.forEach(p=>{
     let sum=0;
     (meta[p.id]?.payments||[]).forEach(pm=>{
-      const before=sum; sum+=parseFloat(pm?.amount)||0;
+      const before=sum; sum+=(parseFloat(pm?.amount)||0)+(Number(pm?.notOwed)||0);
       if(!pm||!pm.stripeSessionId)return;
       // Payment ids carry the moment they were made; the date alone is the fallback.
       const t=Number(/^pmt_(\d{13})_/.exec(pm.id||'')?.[1])||new Date(pm.date).getTime();
@@ -6498,7 +6606,19 @@ async function deleteCalendarEvent(eventId){
   if(res.status!==404&&res.status!==410)calendarFailed(res);
 }
 const calendarWaiting=new Set(); // jobs whose install date waits for Google to reconnect
+// Nothing to keep on the calendar: no install date, or the job is cancelled.
+const noInstallEvent=meta=>!meta.installDate||meta.status==='cancelled';
+const eventLeftToast=()=>showToast('📅','The install is still on your Google Calendar','It couldn\'t be taken off from here. Delete it in Google Calendar.',{color:'var(--red)',duration:9000});
+// The job is already gone, so only the event is left to take off.
+async function removeDeletedJobEvent(eventId){
+  try{
+    if(!isDriveConnected()&&getDriveRememberedAccount())await (driveRequest?driveRequest.promise:requestDriveAccess());
+    if(!isDriveConnected()){ eventLeftToast(); return; }
+    await deleteCalendarEvent(eventId);
+  }catch(err){ console.warn('Could not remove the calendar event of a deleted job:',err); eventLeftToast(); }
+}
 async function syncInstallToCalendar(jobId,meta){
+  if(noInstallEvent(meta)&&!meta.calendarEventId)return;
   // Reconnects by itself only to an account already chosen once.
   if(!isDriveConnected()&&getDriveRememberedAccount()){
     // Date and time changed while waiting: one sync, with the latest of both.
@@ -6509,21 +6629,24 @@ async function syncInstallToCalendar(jobId,meta){
     if(ok)meta=getJobMeta(jobId);
   }
   if(!isDriveConnected()){
-    showToast('📅','Install date not synced to your calendar','Connect Google in Settings to enable calendar sync.',{color:'var(--muted2)',duration:6000});
+    if(noInstallEvent(meta))eventLeftToast();
+    else showToast('📅','Install date not synced to your calendar','Connect Google in Settings to enable calendar sync.',{color:'var(--muted2)',duration:6000});
     return;
   }
 
-  // Date was cleared — remove the calendar event if one exists, rather
-  // than leaving a stale install date sitting on the calendar forever.
-  if(!meta.installDate){
-    if(meta.calendarEventId){
-      try{
-        await deleteCalendarEvent(meta.calendarEventId);
-      }catch(err){
-        console.warn('Could not remove the calendar event for this job:',err);
-      }
+  // Date was cleared, or the job cancelled — remove the calendar event if one
+  // exists, rather than leaving a stale install sitting on the calendar forever.
+  if(noInstallEvent(meta)){
+    if(!meta.calendarEventId)return;
+    try{
+      await deleteCalendarEvent(meta.calendarEventId);
       setJobMeta(jobId,{...getJobMeta(jobId),calendarEventId:''});
+      if(meta.status==='cancelled')showToast('📅','Install taken off your Google Calendar','',{color:'var(--blue)',duration:5000});
+    }catch(err){
+      console.warn('Could not remove the calendar event for this job:',err);
+      eventLeftToast();
     }
+    if(jobPageVisible()&&jobPageId===jobId)renderJobPage();
     return;
   }
 
@@ -6928,7 +7051,7 @@ function buildClientLinkEmail(jobId,shareUrl){
   const first=greetingName(cl,p?.state?.form?.billingName);
   const job=(p&&jobDescOf(p))||p?.name||'your project';
   const subject=`Your project with Inkable Studios${p?.estNo?' — '+p.estNo:''}`;
-  const depositDue=!!p&&!depositWaived(jobId)&&getJobDepositPct(p)>0&&getProjectAmount(p)>0&&!(getAmountPaid(jobId)>0.005);
+  const depositDue=!!p&&!depositWaived(jobId)&&getJobDepositPct(p)>0&&getProjectAmount(p)>0&&!(getSettled(jobId)>0.005);
   const what=meta.proofLink
     ?'you can see your proof and pay any balance'
     :'here are your estimate and project details'+(depositDue?'. You can also pay the deposit to get started':'');
@@ -6957,7 +7080,7 @@ function buildJobEmail(jobId,type,shareUrl){
 }
 function payEmailFill(p){
   const n=getCharges(p.id).length, meta=getJobMeta(p.id), t=invoiceTermsFor(p.id,jobPayTerms(p),meta), late=new Date()>=new Date(t.due.getFullYear(),t.due.getMonth(),t.due.getDate()+1);
-  return {balance:fmt(Math.max(0,getProjectAmount(p)-getAmountPaid(p.id))),
+  return {balance:fmt(getAmountOwed(p)),
     extras:n?`That includes ${n} extra revision${n===1?'':'s'} (${fmt(chargesTotal(p.id))}).`:'',
     due:t.days?`${late?'It was':'It\'s'} due on ${t.dueStr}.`:meta.status==='done'?'The balance is due now.':'The balance is due before installation or pickup.'};
 }
@@ -6965,7 +7088,7 @@ function payEmailFill(p){
 // made, then reminders. Nothing to ask for once it's paid.
 function payEmailsFor(jobId){
   const p=getProjects().find(x=>x.id===jobId), meta=getJobMeta(jobId), sent=payMailState(meta).invoiceAt;
-  if(!p||meta.status==='cancelled'||!(sent||['prod','done'].includes(meta.status))||!isJobCommitted(jobId)||!(getProjectAmount(p)-getAmountPaid(jobId)>0.005))return [];
+  if(!p||meta.status==='cancelled'||!(sent||['prod','done'].includes(meta.status))||!isJobCommitted(jobId)||!(getAmountOwed(p)>0.005))return [];
   return sent?['reminder','invoice']:meta.status==='done'?['invoice','reminder']:['invoice'];
 }
 function jobEmailOpened(jobId,type){ if(PAY_MAILS[type])payEmailOpened(jobId,type);else proofEmailOpened(jobId,type); }
@@ -9051,7 +9174,7 @@ function confirmRepriceOfCommittedJob(old,newTotal,again){
   const paid=getAmountPaid(old.id), acc=getEstimateAcceptance(old.id);
   if(!(paid>0.005)&&!acc)return true;
   const who=acc?.name||getClients().find(c=>c.id===old.clientId)?.name||old.state?.form?.billingName||'The client';
-  const owe=newTotal-paid;
+  const owe=newTotal-getSettled(old.id);
   const msg=`${old.estNo||'This job'}: the total changes from ${fmt(oldTotal)} to ${fmt(newTotal)}.\n\n`+
     (acc?`${who} accepted ${fmt(estTotal)} online`+(paid>0.005?` and has paid ${fmt(paid)}.`:'.'):`${who} has paid ${fmt(paid)} so far.`)+
     `\nIf you save, they will be asked to accept the new total of ${fmt(newTotal)}`+
@@ -9411,10 +9534,11 @@ function printProjectsList(){
 function printSalesList(){
   const projects=getProjects();
   const clients=getClients();
-  let totalAll=0,paidAll=0,balAll=0,marginAll=0,expensesAll=0;
+  let totalAll=0,refundAll=0,paidAll=0,balAll=0,marginAll=0,expensesAll=0;
   // Same order as the Sales tab (newest first), and each row is added up in
   // the cents it prints with, so the totals match the columns above them.
-  const sorted=[...projects].sort((a,b)=>jobDateValue(b)-jobDateValue(a)||(b.estNo||'').localeCompare(a.estNo||'',undefined,{numeric:true}));
+  const owedView=salesView==='owed';
+  const sorted=owedView?owedJobs().map(x=>x.p):[...projects].sort((a,b)=>jobDateValue(b)-jobDateValue(a)||(b.estNo||'').localeCompare(a.estNo||'',undefined,{numeric:true}));
   const cents=n=>Number((Number(n)||0).toFixed(2));
   const rows=sorted.map(p=>{
     const cl=clients.find(c=>c.id===p.clientId);
@@ -9422,10 +9546,10 @@ function printSalesList(){
     const total=getProjectAmount(p);
     const paid=getAmountPaid(p.id);
     const {excluded,status}=getJobMeta(p.id), cancelled=status==='cancelled';
-    const balance=cancelled?0:Math.max(0,total-paid); // a cancelled job owes nothing
+    const balance=cancelled?0:getAmountOwed(p); // a cancelled job owes nothing
     const res=getJobResult(p,getJobFinancials(p));
     // A cancelled job isn't a sale, but a deposit you kept is money collected.
-    if(!excluded&&(isJobCommitted(p.id)||cancelled)){ if(!cancelled)totalAll+=cents(total); paidAll+=cents(paid);balAll+=cents(balance);marginAll+=cents(res.profit);expensesAll+=cents(res.cost);}
+    if(!excluded&&(isJobCommitted(p.id)||cancelled)){ if(!cancelled){totalAll+=cents(total);refundAll+=cents(getNotOwed(p.id));} paidAll+=cents(paid);balAll+=cents(balance);marginAll+=cents(res.profit);expensesAll+=cents(res.cost);}
     const statusLabel=salesStatusLabel(p,total);
     return `<tr>
       <td>${escapeHtml(clientName)}</td>
@@ -9443,12 +9567,65 @@ function printSalesList(){
   </tr></thead><tbody>${rows||'<tr><td colspan="8" class="muted">No sales yet.</td></tr>'}</tbody></table>
   <div class="summary">
     <div class="summary-row"><span>Total sold (committed jobs)</span><span>${fmt(totalAll)}</span></div>
+    ${refundAll>0.005?`<div class="summary-row"><span>Refunds taken off the price</span><span>${fmt(-refundAll)}</span></div>`:''}
     <div class="summary-row"><span>Total collected</span><span>${fmt(paidAll)}</span></div>
     <div class="summary-row total"><span>Balance outstanding</span><span>${fmt(balAll)}</span></div>
     <div class="summary-row"><span>Total expenses</span><span>${fmt(expensesAll)}</span></div>
     <div class="summary-row"><span>Total margin</span><span>${fmt(marginAll)}</span></div>
   </div>`;
-  openPrintWindow('Sales — Inkable Studios',projects.length+' job'+(projects.length!==1?'s':''),body);
+  openPrintWindow((owedView?'Who owes me':'Sales')+' — Inkable Studios',sorted.length+' job'+(sorted.length!==1?'s':''),body);
+}
+
+// ── Payment list (Reports): every payment and refund in the period, as a file
+// for a spreadsheet. Its totals are the ones Reports and the Tax report show.
+function paymentListRows(range){
+  const clients=getClients(), rows=[];
+  getProjects().forEach(p=>{
+    if(getJobMeta(p.id).excluded)return; // left out of Reports too
+    const shares=paymentShares(getJobFinancials(p)), cl=clients.find(c=>c.id===p.clientId);
+    getPayments(p.id).forEach(pm=>{
+      if(!dateInRange(pm.date,range))return;
+      rows.push({at:new Date(pm.date).getTime(),client:cl?cl.name:(p.state?.form?.billingName||''),estNo:p.estNo||'',job:jobDescOf(p)||jobItemsSummary(p),
+        amount:Number(pm.amount)||0,fee:Number(pm.cardFee)||0,method:String(pm.method||'').replace(/^Refund — /,''),...shares});
+    });
+  });
+  rows.sort((a,b)=>a.at-b.at||a.estNo.localeCompare(b.estNo,undefined,{numeric:true}));
+  // Each row takes its cents from the running total, so the columns add up to the cent.
+  let tax=0, taxable=0;
+  rows.forEach(r=>{
+    const t0=cents(tax), s0=cents(taxable);
+    tax+=r.amount*r.taxRatio; taxable+=r.amount*r.taxableRatio;
+    r.tax=cents(cents(tax)-t0); r.taxable=cents(cents(taxable)-s0);
+    r.beforeTax=cents(r.amount-r.tax); r.total=cents(r.amount+r.fee);
+  });
+  return rows;
+}
+function paymentListCsv(rows,covers){
+  // A name starting with = + - @ would run as a formula in a spreadsheet.
+  const text=s=>{ s=String(s??'').replace(/\s+/g,' ').trim(); return '"'+(/^[=+\-@]/.test(s)?"'":'')+s.replace(/"/g,'""')+'"'; };
+  const num=n=>cents(n).toFixed(2), sum=k=>rows.reduce((s,r)=>s+r[k],0);
+  const day=t=>new Date(t).toLocaleDateString('en-US',{year:'numeric',month:'2-digit',day:'2-digit'});
+  const lines=[
+    ['Date','Client','Job number','Job','Payment or refund','How it was paid','Price before tax','Sales tax','Card fee','Total','Taxable sales'].map(text),
+    ...rows.map(r=>[day(r.at),text(r.client),text(r.estNo),text(r.job),text(r.amount<0?'Refund':'Payment'),text(r.method),num(r.beforeTax),num(r.tax),num(r.fee),num(r.total),num(r.taxable)]),
+    [text('TOTAL'),'','','','','',num(sum('beforeTax')),num(sum('tax')),num(sum('fee')),num(sum('total')),num(sum('taxable'))],
+    [],
+    [text('What this shows')],
+    [text('Period: '+covers+'. Each payment is on the day the money came in. Refunds are negative.')],
+    [text('Total: the money received. It is the same as "Revenue collected" in Reports.')],
+    [text('Sales tax: the tax inside each payment. It is the same as "Sales tax collected" in Reports.')],
+    [text('Taxable sales: the price that tax was charged on. Tax-exempt jobs show 0.')],
+    [text('Card fee: a fee the client paid on top at checkout. The app does not charge sales tax on it. A card fee that is already part of the price is inside "Price before tax".')],
+    [text('Jobs marked Exclude in Sales are not here.')],
+  ];
+  return '\ufeff'+lines.map(l=>l.join(',')).join('\r\n')+'\r\n';
+}
+function downloadPaymentList(){
+  const range=getPeriodRange(currentReportsPeriod,reportsPeriodOffset), all=currentReportsPeriod==='all', rows=paymentListRows(range);
+  if(!rows.length){ appAlert('No payments in this period. Pick another one with the buttons or ◀ ▶.'); return; }
+  const covers=all?'All time':fmtLongDate(range.start)+' to '+fmtLongDate(range.end);
+  downloadBlob(new Blob([paymentListCsv(rows,covers)],{type:'text/csv;charset=utf-8'}),'inkable-payments-'+(all?'all-time':dayValue(range.start)+'-to-'+dayValue(range.end))+'.csv');
+  showToast('⬇','Payment list downloaded',`${rows.length} payment${rows.length===1?'':'s'}, ${covers}. It opens in Excel, Google Sheets or Numbers.`,{duration:7000});
 }
 
 function printReportsSummary(){
@@ -10099,7 +10276,7 @@ function invoiceTermsFor(projectId,payTerms,meta){
 function prepInvoice(d,projectId){
   const t=invoiceTermsFor(projectId,d.payTerms), extra=projectId?chargesTotal(projectId):0;
   if(extra>0)Object.assign(d,{estimateTotal:d.total,extraTotal:extra,extraCount:getCharges(projectId).length,total:cents((Number(d.total)||0)+extra)});
-  const paid=(d.payments||[]).reduce((a,x)=>a+(Number(x.amount)||0),0), bal=cents((Number(d.total)||0)-paid);
+  const paid=(d.payments||[]).reduce((a,x)=>a+(Number(x.amount)||0)+(Number(x.notOwed)||0),0), bal=cents((Number(d.total)||0)-paid);
   d.date=t.invDate;
   d.dueLine=d.total>0&&bal<=0.005?'Paid in full':t.days?'Due: '+t.dueStr+' ('+t.label+')':'Due on receipt';
   d.lateFeeNote=bal>0.005?String(setting('lateFeeNote')||'').trim():'';
@@ -10157,6 +10334,7 @@ function drawReceiptPDF(doc,W,H,M,d){
     y+=bold?20:16;
   };
   row('Job Total',d.jobTotal,false);
+  if(d.notOwed>0.004)row('Refund taken off the price',-d.notOwed,false);
   row('Total Paid',d.totalPaid,false);
   y+=4;
   doc.setDrawColor(0);doc.setLineWidth(1);doc.line(TX,y-14,W-M,y-14);
@@ -10200,7 +10378,7 @@ function gatherReceiptData(project){
   const clientName=client?client.name:(f.billingName||'');
   const jobTotal=getProjectAmount(project);
   const payments=getPayments(project.id).map(p=>({date:p.date,method:p.method+(p.cardFee?` (+ ${fmt(Math.abs(p.cardFee))} card fee)`:''),amount:p.amount}));
-  const totalPaid=payments.reduce((s,p)=>s+p.amount,0);
+  const totalPaid=payments.reduce((s,p)=>s+p.amount,0), notOwed=getNotOwed(project.id);
   return{
     clientName,jobName:f.jobName||'Untitled Job',
     clientAddr:client?client.addr||'':'',
@@ -10208,7 +10386,7 @@ function gatherReceiptData(project){
     clientPhone:client?client.phone||'':'',
     invNo:f.invNo||('INV-'+project.projectNum),
     date:new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}),
-    payments,jobTotal,totalPaid,balance:Math.max(0,jobTotal-totalPaid),
+    payments,jobTotal,totalPaid,notOwed,balance:Math.max(0,jobTotal-totalPaid-notOwed),
   };
 }
 
@@ -10286,7 +10464,7 @@ function drawPaymentsBlock(doc,W,M,y,d,onNewPage){
   const pays=(d.payments||[]).filter(p=>Math.abs(Number(p.amount)||0)>0.004);
   if(!pays.length)return y;
   const TOTALS_W=220, TX=W-M-TOTALS_W, H=792;
-  if(y+pays.length*14+50>H-70){ doc.addPage(); y=onNewPage?onNewPage(doc):M; }
+  if(y+pays.length*14+64>H-70){ doc.addPage(); y=onNewPage?onNewPage(doc):M; }
   doc.setFont('helvetica','bold');doc.setFontSize(8.5);doc.setTextColor(0);
   doc.text('PAYMENTS RECEIVED',TX,y); y+=14;
   let paid=0;
@@ -10297,7 +10475,13 @@ function drawPaymentsBlock(doc,W,M,y,d,onNewPage){
     doc.setTextColor(0); doc.text(fmt(-amt),W-M-8,y,{align:'right'});
     y+=14;
   });
-  const balance=cents(d.total-paid);
+  const notOwed=pays.reduce((t,pm)=>t+(Number(pm.notOwed)||0),0);
+  if(notOwed>0.004){
+    doc.setTextColor(70); doc.text('Refund taken off the price',TX,y);
+    doc.setTextColor(0); doc.text(fmt(-notOwed),W-M-8,y,{align:'right'});
+    y+=14;
+  }
+  const balance=cents(d.total-paid-notOwed);
   doc.setDrawColor(0);doc.setLineWidth(1);doc.line(TX,y-6,W-M,y-6);
   y+=8;
   doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(0);

@@ -3,7 +3,7 @@ import { db } from "./_shared/db.js";
 import { isAgent } from "./_shared/agent-auth.js";
 import { catalog, buildEstimate, numbersFrom, costEntries } from "./_shared/agent-estimate.js";
 import * as P from "./_shared/pricing-core.js";
-import { jobDepositPct, depositAmount, nextPayment, paidSoFar, depositWaived, withWaiver, withCharges, baseTotalOf } from "./_shared/pay.js";
+import { jobDepositPct, depositAmount, nextPayment, paidSoFar, settledSoFar, depositWaived, withWaiver, withCharges, baseTotalOf } from "./_shared/pay.js";
 
 // The AI agent's door into the app: no browser needed. See AGENT_API.md.
 // It can price a job, save a new estimate, look jobs up, add a note, and move
@@ -126,14 +126,14 @@ async function jobRows(where, value) {
 }
 function jobOut(req, settings, r) {
   const form = parse(r.state)?.form || {}, waived = depositWaived(r.tags), s = withWaiver(withCharges(form.estimateSummary || null, r.charges), r.tags), total = Number(s?.total) || null;
-  const paid = Math.round(paidSoFar(r.payments) * 100) / 100;
+  const paid = Math.round(paidSoFar(r.payments) * 100) / 100, settled = Math.round(settledSoFar(r.payments) * 100) / 100; // settled: refunds not owed again count too
   const stage = s ? (s.paySchedule?.length > 1 ? Number(s.paySchedule[0]) : jobDepositPct(s, settings)) : null;
   const accepted = !!(r.estimate_accepted_at && total && Math.abs(Number(r.estimate_accepted_total) - baseTotalOf(s)) < 0.005);
   return { estNo: r.est_no, client: r.client_name || form.billingName || "", clientEmail: r.client_email || "", description: form.jobDesc || "", date: r.saved_at,
-    status: r.status || "send", tags: (r.tags || []).filter(t => t !== "nodeposit"), total, paid, balance: total ? Math.max(0, Math.round((total - paid) * 100) / 100) : null,
-    accepted, depositWaived: waived, depositReceived: waived || !!total && (stage > 0 ? paid >= depositAmount(s, stage) - 0.005 : accepted),
+    status: r.status || "send", tags: (r.tags || []).filter(t => t !== "nodeposit"), total, paid, balance: total ? Math.max(0, Math.round((total - settled) * 100) / 100) : null,
+    accepted, depositWaived: waived, depositReceived: waived || !!total && (stage > 0 ? settled >= depositAmount(s, stage) - 0.005 : accepted),
     extraRevisions: { count: s?.extraCount || 0, amount: s?.extraTotal || 0 }, // already in total and balance
-    nextPayment: s ? nextPayment(s, settings, paid)?.amount ?? null : null,
+    nextPayment: s ? nextPayment(s, settings, settled)?.amount ?? null : null,
     clientOpenedLink: !!r.first_viewed_at, proofAnswer: r.response || null, proofNote: r.response_note || "", clientLink: linkFor(req, r.token) };
 }
 

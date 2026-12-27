@@ -247,7 +247,7 @@
           ${data.requestedDate ? `<div><div class="lbl">Requested</div><div class="val">${fmtDate(data.requestedDate)}</div></div>` : ''}
           ${data.installDate ? `<div><div class="lbl">Est. install</div><div class="val">${fmtDate(data.installDate)}</div></div>` : ''}
           ${data.estimateSummary ? `<div><div class="lbl">Total</div><div class="val">${fmtMoney(data.estimateSummary.total)}</div></div>` : ''}
-          ${data.validUntil && !data.hideEstimate && data.status !== 'cancelled' && !data.estimateAccepted && !((data.paid||0) > 0.005) ? `<div><div class="lbl">${data.expired ? 'Expired' : 'Valid through'}</div><div class="val" style="${data.expired ? 'color:#e8a33d' : ''}">${fmtDate(data.validUntil)}</div></div>` : ''}
+          ${data.validUntil && !data.hideEstimate && data.status !== 'cancelled' && !data.estimateAccepted && !(settledOf(data) > 0.005) ? `<div><div class="lbl">${data.expired ? 'Expired' : 'Valid through'}</div><div class="val" style="${data.expired ? 'color:#e8a33d' : ''}">${fmtDate(data.validUntil)}</div></div>` : ''}
         </div>
       </div>`;
   }
@@ -615,7 +615,7 @@
   // The client still has to accept this price: before the first payment, or
   // again after the job was re-priced (the server says which).
   function mustAccept(data){
-    return data.needsAcceptance != null ? !!data.needsAcceptance : !data.estimateAccepted && !((data.paid||0) > 0.005);
+    return data.needsAcceptance != null ? !!data.needsAcceptance : !data.estimateAccepted && !(settledOf(data) > 0.005);
   }
   function validityNoticeHtml(data){
     if(!data.validUntil || !mustAccept(data) || !data.expired) return '';
@@ -640,7 +640,7 @@
     // Older jobs already being paid have nothing to accept; an expired one is
     // explained by the notice under the estimate.
     if(!mustAccept(data) || data.expired) return '';
-    const paid = data.paid || 0;
+    const paid = settledOf(data);
     const balance = data.balance != null ? data.balance : Math.max(0, summary.total - paid);
     const min = data.minCardAmount || 0.5;
     const next = nextOf(data);
@@ -767,7 +767,7 @@
           </div>
         </section>`;
     }
-    const paid = data.paid || 0;
+    const paid = settledOf(data);
     const balance = data.balance != null ? data.balance : Math.max(0, summary.total - paid);
     const min = data.minCardAmount || 0.5;
     const next = nextOf(data);
@@ -777,13 +777,13 @@
       body = `<div style="padding:16px;font-size:13px;font-weight:700;color:var(--green)">✓ Paid in full</div>`;
     }else if(balance < min){
       // Stripe can't take a card payment this small.
-      body = `<div style="padding:0 16px 14px;font-size:12px;color:var(--muted)">Paid so far: ${fmtMoney(paid)} of ${fmtMoney(summary.total)}. The remaining ${fmtMoney(balance)} is too small to pay by card — please contact us to settle it.</div>`;
+      body = `<div style="padding:0 16px 14px;font-size:12px;color:var(--muted)">Paid so far: ${fmtMoney(data.paid || 0)} of ${fmtMoney(summary.total)}${data.refundOff > 0 ? ` (${fmtMoney(data.refundOff)} was refunded and isn't owed)` : ''}. The remaining ${fmtMoney(balance)} is too small to pay by card — please contact us to settle it.</div>`;
     }else if(paid > 0.005){
       // Paid in stages: the next stage, and paying off everything is always an option.
       const staged = next && next.stage && Math.abs(next.amount - balance) > 0.005;
       body = `
         <div style="padding:0 16px 14px">
-          <div style="font-size:11.5px;color:var(--muted);margin-bottom:10px">Paid so far: ${fmtMoney(paid)} of ${fmtMoney(summary.total)}</div>
+          <div style="font-size:11.5px;color:var(--muted);margin-bottom:10px">Paid so far: ${fmtMoney(data.paid || 0)} of ${fmtMoney(summary.total)}${data.refundOff > 0 ? ` (${fmtMoney(data.refundOff)} was refunded and isn't owed)` : ''}</div>
           ${staged ? `<div class="actions" style="margin-top:0;margin-bottom:8px"><button class="btn-primary" style="flex:1" id="payNextBtn">Pay ${esc(nextLabel(next))} — ${payAmt(data, next.amount)}</button></div>` : ''}
           <button class="${staged ? 'btn-ghost' : 'btn-primary'}" style="width:100%;font-family:inherit;font-size:13.5px;font-weight:700;padding:11px 14px;border-radius:9px;${staged ? '' : 'border:none;'}cursor:pointer" id="payRemainingBtn">Pay Remaining Balance — ${payAmt(data, balance)}</button>
           ${cardFeeNote(data)}
@@ -820,6 +820,8 @@
       </section>`;
   }
 
+  // What counts against the price: money paid, plus refunds that aren't owed again.
+  function settledOf(data){ return (data.paid || 0) + (data.refundOff || 0); }
   // The next payment the server worked out; older answers without it: the deposit.
   function nextOf(data){
     if(data.nextPayment !== undefined) return data.nextPayment;

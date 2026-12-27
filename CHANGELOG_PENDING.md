@@ -554,5 +554,16 @@ Compared with numbers worked out by hand. The money, tax, cost and owed totals i
 - A **cancelled job** showed the profit of its full price on the Sales tab and the job page, even if nothing was paid. Now it shows what you kept and its share of the costs, like Reports.
 - **Printed Sales list**: cancelled jobs said Estimate or Partial with a balance. Now they say Cancelled and owe nothing, and "Total collected" includes a deposit you kept, so it matches Reports.
 - Reports: profit is written with commas like the other amounts. Top clients and lead sources include a card fee paid at checkout, so they add up to the revenue shown.
-- Not changed, waiting on the owner: a partial refund on a paid job shows as a balance owed again (Sales, Reports, client page); a refund in a later month doesn't take that job's costs back; the card fee isn't taxed.
+- Not changed: the card fee isn't taxed (being decided with the owner).
 - Tests: `tests/pass/new-r.mjs`.
+
+## Refunds, "Who owes me" and the payment list (Dec 27)
+- **Refunding a paid job.** The refund windows have a box: "The client doesn't owe this again". It starts ticked when the job was paid in full, so a $50 refund no longer shows as $50 owed in Sales,
+  Reports, the emails, the invoice, the receipt or the client page. Unticked, they owe it as before (for example to pay another way). It starts unticked when only a deposit was paid, or when everything
+  goes back before the job is done. Refunds recorded before this change have no tick, so they work as before.
+- **Costs after a refund.** While the job stands, its costs stay in the month they were counted: that money was spent. If the job is cancelled, they come back in the month of the refund. The months now add up to All Time.
+- **Google Calendar.** The install comes off when the job is cancelled or deleted. The date stays on a cancelled job, and goes back on the calendar if it's reopened before that day. If Google doesn't answer, the app says the install is still there.
+- **Sales → Who owes me.** Every job with money owed, with the total (the same one as in Reports). The ones to collect now come first, then the ones that aren't due yet, oldest first in each. Each says since when, with the client's phone. Print prints this view.
+- **Reports → Payment List.** A spreadsheet file with every payment and refund in the period shown: client, job, price before tax, sales tax, card fee, total and taxable sales. Totals match Reports and the Tax Report, and each column is explained at the bottom.
+- The job number on the Sales tab opens the job.
+- Tests: `tests/pass/new-s.mjs`.

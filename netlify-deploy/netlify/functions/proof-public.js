@@ -1,5 +1,5 @@
 import { db } from "./_shared/db.js";
-import { jobDepositPct, depositAmount, paidSoFar, needsAcceptance, isProofing, nextPayment, cardFeeFor, STRIPE_MIN, depositWaived, withWaiver, withCharges, baseTotalOf, estimateValidity, acceptName } from "./_shared/pay.js";
+import { jobDepositPct, depositAmount, paidSoFar, settledSoFar, notOwed, needsAcceptance, isProofing, nextPayment, cardFeeFor, STRIPE_MIN, depositWaived, withWaiver, withCharges, baseTotalOf, estimateValidity, acceptName } from "./_shared/pay.js";
 
 
 // Converts a Google Drive "view" link into the embeddable "preview" format
@@ -85,15 +85,15 @@ export default async (req) => {
       let settings = settingsRows[0]?.data || {};
       if (typeof settings === "string") { try { settings = JSON.parse(settings); } catch { settings = {}; } }
 
-      const paid = paidSoFar(payments);
-      const balance = estimateSummary ? Math.max(0, estimateSummary.total - paid) : 0;
+      const paid = paidSoFar(payments), settled = settledSoFar(payments);
+      const balance = estimateSummary ? Math.max(0, estimateSummary.total - settled) : 0;
       // Back from Stripe: has that checkout's payment been recorded yet?
       const session = url.searchParams.get("session");
       const paymentConfirmed = !!session && (payments || []).some(p => p.stripeSessionId === session);
       const accepted = !!(r.estimate_accepted_at && estimateSummary &&
         Math.abs(Number(r.estimate_accepted_total) - baseTotalOf(estimateSummary)) < 0.005);
       const proofing = isProofing(r.proof_link, r.status);
-      const mustAccept = !!estimateSummary && needsAcceptance({ accepted, acceptedAt: r.estimate_accepted_at, paid, proofing });
+      const mustAccept = !!estimateSummary && needsAcceptance({ accepted, acceptedAt: r.estimate_accepted_at, paid: settled, proofing });
       const validity = estimateValidity(estimateSummary);
       // Expiry only matters while the client still has to accept this price.
       const expired = !!(validity.expiresAt && Date.now() > validity.expiresAt && mustAccept);
@@ -132,6 +132,7 @@ export default async (req) => {
         estimateChangedSinceAccepted: !!(r.estimate_accepted_at && estimateSummary &&
           Math.abs(Number(r.estimate_accepted_total) - baseTotalOf(estimateSummary)) >= 0.005),
         paid,
+        refundOff: notOwed(payments), // refunded and not owed again
         balance,
         paymentConfirmed,
         // Accept box shown (first payment, or re-priced since accepting).
@@ -146,7 +147,7 @@ export default async (req) => {
         depositAmount: estimateSummary ? depositAmount(estimateSummary, depositPct) : 0,
         // What the next payment button asks for (a schedule's next stage, the
         // deposit, or what's left); null = nothing due until completion.
-        nextPayment: estimateSummary ? nextPayment(estimateSummary, settings, paid) : null,
+        nextPayment: estimateSummary ? nextPayment(estimateSummary, settings, settled) : null,
         paySchedule: estimateSummary?.paySchedule || null,
         // Jobs set to add the card fee only when paying by card.
         cardFee: estimateSummary?.cardFeeOnCard ? { pct: Number(estimateSummary.cardFeePct) || 0, fixed: Number(estimateSummary.cardFeeFixed) || 0 } : null,
