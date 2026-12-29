@@ -128,7 +128,7 @@ const EXTRA_SETTINGS=[
   {key:'accentColor',def:'',kind:'color',tab:'business',group:'Branding',label:'Client page color',help:'Buttons and links on the client page, e.g. #00a8e8. Blank = built-in blue.'},
   {key:'bizLogo',def:'',kind:'logo',tab:'business',group:'Branding',label:'Logo',help:'PNG or JPG, on the estimate PDF and the client page. Blank = built-in logo.'},
   // Emails tab
-  {key:'mailWith',def:'gmail',kind:'select',tab:'emails',group:'On a computer',label:'Write emails in',help:'Phones always use their own email app.',options:[['gmail','Gmail, in a new tab'],['app','The computer\'s email app']]},
+  {key:'mailWith',def:'gmail',kind:'select',tab:'emails',group:'On a computer',label:'Write emails in',help:'Phones always use their own email app.',options:[['gmail','Gmail, in a small window'],['app','The computer\'s email app']]},
   {key:'revisionsIncluded',def:2,kind:'int',tab:'emails',group:'Proof revisions',label:'Revisions included',help:'On top of the first proof. Written as {revisions} in the emails.'},
   {key:'revisionFee',def:20,kind:'num',tab:'emails',group:'Proof revisions',label:'Each extra revision',help:'Written as {fee} in the emails. Added to the job\'s last payment when you upload a new proof after the included ones are used up. The client pays exactly this: sales tax is inside it.',pre:'$'},
   {key:'mailProof',def:PROOF_MAILS.proof.text,kind:'mail',tab:'emails',group:'Proof emails',label:'Proof ready',needs:'{link}'},

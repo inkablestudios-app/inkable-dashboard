@@ -5544,7 +5544,7 @@ function notifAct(el,act){
   const mail={followup:'followup',payreminder:'reminder',payinvoice:'invoice'}[act];
   if(mail){
     const link=clientLinkCache[n.projectId];
-    if(link){ const href=mailHref(buildJobEmail(n.projectId,mail,clientLinkUrl(link))); if(writesInGmail())window.open(href,'_blank','noopener');else window.location.href=href; jobEmailOpened(n.projectId,mail); }
+    if(link){ const href=mailHref(buildJobEmail(n.projectId,mail,clientLinkUrl(link))); if(!writesInGmail())window.location.href=href;else if(!openMailWindow(href))window.open(href,'_blank','noopener'); jobEmailOpened(n.projectId,mail); }
     else document.getElementById('clientLinkSection-'+n.projectId)?.scrollIntoView({block:'center'});
     return;
   }
@@ -6005,7 +6005,7 @@ const EXTRA_SETTINGS=[
   {key:'accentColor',def:'',kind:'color',tab:'business',group:'Branding',label:'Client page color',help:'Buttons and links on the client page, e.g. #00a8e8. Blank = built-in blue.'},
   {key:'bizLogo',def:'',kind:'logo',tab:'business',group:'Branding',label:'Logo',help:'PNG or JPG, on the estimate PDF and the client page. Blank = built-in logo.'},
   // Emails tab
-  {key:'mailWith',def:'gmail',kind:'select',tab:'emails',group:'On a computer',label:'Write emails in',help:'Phones always use their own email app.',options:[['gmail','Gmail, in a new tab'],['app','The computer\'s email app']]},
+  {key:'mailWith',def:'gmail',kind:'select',tab:'emails',group:'On a computer',label:'Write emails in',help:'Phones always use their own email app.',options:[['gmail','Gmail, in a small window'],['app','The computer\'s email app']]},
   {key:'revisionsIncluded',def:2,kind:'int',tab:'emails',group:'Proof revisions',label:'Revisions included',help:'On top of the first proof. Written as {revisions} in the emails.'},
   {key:'revisionFee',def:20,kind:'num',tab:'emails',group:'Proof revisions',label:'Each extra revision',help:'Written as {fee} in the emails. Added to the job\'s last payment when you upload a new proof after the included ones are used up. The client pays exactly this: sales tax is inside it.',pre:'$'},
   {key:'mailProof',def:PROOF_MAILS.proof.text,kind:'mail',tab:'emails',group:'Proof emails',label:'Proof ready',needs:'{link}'},
@@ -7087,7 +7087,27 @@ function mailHref(e){
   if(/@gmail\.com$/i.test(from))q.unshift(['authuser',from]);
   return 'https://mail.google.com/mail/?'+q.filter(([,v])=>v).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');
 }
-function mailAttrs(e){ return `href="${escAttr(mailHref(e))}"`+(writesInGmail()?' target="_blank" rel="noopener"':''); }
+function mailAttrs(e){ return `href="${escAttr(mailHref(e))}"`+(writesInGmail()?' target="_blank" rel="noopener" data-mailwin="1"':''); }
+// Gmail has no link that shows the inbox and a written email together, so the email opens in a
+// small window over the Dashboard, and gmailClientHref opens the whole Gmail. False = blocked.
+function openMailWindow(href){
+  const wd=Math.min(760,screen.availWidth||760), ht=Math.min(780,screen.availHeight||780);
+  const x=Math.max(0,Math.round((window.screenX||0)+((window.outerWidth||wd)-wd)/2)), y=Math.max(0,Math.round((window.screenY||0)+((window.outerHeight||ht)-ht)/2));
+  const win=window.open(href,'_blank',`popup=yes,width=${wd},height=${ht},left=${x},top=${y}`);
+  if(!win)return false;
+  try{ win.opener=null; }catch(e){}
+  return true;
+}
+document.addEventListener('click',ev=>{
+  const a=ev.target.closest?.('a[data-mailwin]');
+  if(!a||ev.ctrlKey||ev.metaKey||ev.shiftKey)return;
+  if(openMailWindow(a.href))ev.preventDefault(); // blocked: the link opens a tab instead
+},true);
+// The whole Gmail, inbox and all, on the messages with this client.
+function gmailClientHref(to){
+  const from=String(getBusinessInfo().bizEmail||'').trim();
+  return 'https://mail.google.com/mail/'+(/@gmail\.com$/i.test(from)?'?authuser='+encodeURIComponent(from):'')+'#search/'+encodeURIComponent(`from:${to} OR to:${to}`);
+}
 const mailToAttrs=to=>mailAttrs({to:String(to||''),subject:'',body:''});
 function mailOpenedTitle(){ return writesInGmail()?'The email is ready in Gmail':'The email is ready in your email app'; }
 function mailtoHref(e){ return 'mailto:'+encodeURIComponent(e.to)+'?subject='+encodeURIComponent(e.subject)+'&body='+encodeURIComponent(e.body.replace(/\r?\n/g,'\r\n')); }
@@ -7171,6 +7191,7 @@ function emailLinkButtonHtml(jobId,shareUrl){
   return `<div style="margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
       ${buttons}
       ${tip?`<span style="font-size:10.5px;color:var(--muted)">${escapeHtml(tip)}</span>`:''}
+      ${e.to&&writesInGmail()?`<a style="font-size:10.5px;color:var(--blue);text-decoration:none" href="${escAttr(gmailClientHref(e.to))}" target="_blank" rel="noopener">📥 Open my Gmail ↗</a>`:''}
       <span style="font-size:10px;color:var(--muted2)">${e.to?'To '+escapeHtml(e.to):'No email on file for this client — add one in Clients, or type it in the email'}</span>
     </div>`;
 }
