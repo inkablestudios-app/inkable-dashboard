@@ -32,7 +32,7 @@ export default async (req) => {
     }
 
     if (req.method === "POST") {
-      const { projectId, resetResponse } = await req.json();
+      const { projectId, resetResponse, notRevision } = await req.json();
       if (!projectId) return Response.json({ error: "projectId is required" }, { status: 400 });
 
       // Idempotent — "same link always works" means re-clicking "Get
@@ -47,7 +47,10 @@ export default async (req) => {
         // re-fetch of the link (just to copy it again) never touches this.
         if (resetResponse) {
           await db.sql`
-            UPDATE proof_shares SET response = NULL, response_note = '', response_at = NULL, approval_checks = ''
+            UPDATE proof_shares SET
+              -- They asked for a different job (it got a new price), not for a revision: that one isn't counted.
+              changes_count = GREATEST(0, COALESCE(changes_count, 0) - CASE WHEN ${!!notRevision}::boolean AND response = 'changes' THEN 1 ELSE 0 END),
+              response = NULL, response_note = '', response_at = NULL, approval_checks = ''
             WHERE project_id = ${projectId}
           `;
         }

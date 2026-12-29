@@ -1920,6 +1920,12 @@ function getJobDepositPct(p){
     const v=pd.depositPct; if(v!=null&&v!==''&&Number(v)>=0)return Number(v); }catch(e){} // 0 = no deposit
   return getRates().depositPct;
 }
+// The money that starts the job is in: the deposit (or the first stage), or the whole
+// price on a job with no deposit. Same rule as startMoneyIn in _shared/pay.js.
+function startMoneyIn(p){
+  const total=p?getProjectAmount(p):0, pct=total>0?getJobDepositPct(p):0;
+  return total>0&&getSettled(p.id)>=(pct>0?cents(getEstimateAmount(p)*pct/100):total)-0.005;
+}
 // A cancelled job owes nothing (money already received still counts in Reports).
 function isJobCommitted(id){
   if(getJobMeta(id).status==='cancelled')return false;
@@ -2756,7 +2762,11 @@ function submitPayment(){
   const balanceBefore=Math.max(0,total-settledBefore);
   if(total>0&&amount>balanceBefore+0.005&&!askFirst(`That's ${fmt(amount-balanceBefore)} more than the balance due (${fmt(balanceBefore)}).\n\nRecord it anyway? The extra will show as a credit owed back to the client.`,submitPayment,{yes:'Record it anyway'}))return;
 
+  const inBefore=proj&&startMoneyIn(proj);
   addPayment(paymentModalProjectId,amount,method,date);
+  // The deposit is in: "Send Estimate" becomes "Awaiting Artwork", as when it's paid by card.
+  const pm=getJobMeta(paymentModalProjectId), toArt=!!proj&&!inBefore&&startMoneyIn(proj)&&(pm.status||'send')==='send';
+  if(toArt)setJobMeta(paymentModalProjectId,{...pm,status:'art'});
 
   // A payment crossing the 50% mark is the signal to start preparing the
   // proof — worth a clear, immediate confirmation right when it happens,
@@ -2769,10 +2779,11 @@ function submitPayment(){
     const clients=getClients();
     const cl=proj?clients.find(c=>c.id===proj.clientId):null;
     const who=cl?cl.name:(proj?.estNo||'This job');
-    showToast('💰','Deposit paid — ready to start the proof',`${who} (${proj?.estNo||''}) has paid the ${depPct}% deposit.`,{color:'var(--amber)',duration:9000});
+    showToast('💰','Deposit paid',`${who} (${proj?.estNo||''}) has paid the ${depPct}% deposit.${toArt?` The job is now at "${STATUS_LABELS.art}".`:''}`,{color:'var(--amber)',duration:9000});
   }
 
   closePaymentModal();
+  if(toArt)renderProjects();
   renderSales();
   renderReports();
   refreshReminders();
@@ -5282,6 +5293,12 @@ let notifSignature='';
 // itself the moment its status moves or its balance is paid.
 // Quote, artwork and proof wait on the client (the workflow's 3 days, counted
 // from the last status change); a job tagged On Hold is left alone.
+const QUOTE_MAIL='Quote email';
+function quoteSentAt(p){
+  const quoted=new Date(p.state?.form?.estimateSummary?.quotedAt||0).getTime()||0;
+  const mail=p.clientId?getClientLog(p.clientId).filter(e=>e.jobId===p.id&&e.type==='email'&&(e.note||'').startsWith(QUOTE_MAIL)).map(e=>Number(String(e.id).split('_')[1])||0):[];
+  return Math.max(quoted,...mail);
+}
 function computeReminders(){
   const{overdueBalanceDays,backupReminderDays}=getReminderSettings();
   const quoteWait=Math.floor(Number(setting('quoteWaitDays'))||0), balanceWait=Math.floor(Number(setting('balanceWaitDays'))||0), proofWait=Math.floor(Number(setting('proofWaitDays'))||0);
@@ -5312,7 +5329,8 @@ function computeReminders(){
     const held=(meta.tags||[]).includes('hold');
     const add=(type,key,at,short,message)=>reminders.push({type,key,at,short,message,projectId:p.id,estNo:p.estNo});
 
-    const since=Math.max(Number(meta.statusAt)||0,savedDate.getTime()), waited=Math.floor((now-since)/86400000);
+    // An open quote waits from its last price or the last time its email was opened, not from when it was first made.
+    const since=Math.max(Number(meta.statusAt)||0,savedDate.getTime(),meta.status==='send'?quoteSentAt(p):0), waited=Math.floor((now-since)/86400000);
     if(!held&&meta.status==='awaiting'&&proofWait>0){
       const d=Number(meta.statusAt)>0?Math.floor((now-Number(meta.statusAt))/86400000):-1;
       if(d>=proofWait)add('proof','proofwait|'+p.id+'|'+meta.statusAt,Number(meta.statusAt),`No answer on the proof for ${nDays(d)}`,`${who}'s proof has waited ${nDays(d)} for an answer`);
@@ -7046,7 +7064,7 @@ function linkOpensHtml(jobId,data){
 }
 // How many of the included revisions the client has asked for on their page.
 function revisionCountHtml(jobId,data){
-  const n=Number(data.changesCount)||0, included=Number(setting('revisionsIncluded'))||0;
+  const n=revisionsAsked(jobId,data), included=Number(setting('revisionsIncluded'))||0;
   if(!n||!['awaiting','revision'].includes(getJobMeta(jobId).status))return '';
   const over=revisionsUsedUp(jobId)&&getJobMeta(jobId).status==='revision';
   return `<div style="font-size:11px;color:${over?'var(--amber)':'var(--muted)'};margin-top:6px">Changes asked on their page: ${n} time${n===1?'':'s'}, ${included} included.${over?` Send the ${feeText()} email before you revise. Uploading the new version adds it to the last payment.`:''} <span style="color:var(--muted2)">(A new size, material or quantity isn't a revision: it needs a new price.)</span></div>`;
@@ -7178,7 +7196,20 @@ function proofEmailOpened(jobId,type){
   showToast('✉',mailOpenedTitle(),'Press Send there.'+(type!=='revision'&&wait>0?` If there's no answer in ${wait} day${wait===1?'':'s'}, the app reminds you.`:''),{duration:7000});
   renderJobPage();
 }
-function revisionsUsedUp(jobId){ return (Number(clientLinkCache[jobId]?.changesCount)||0)>(Number(setting('revisionsIncluded'))||0); }
+// The email with the client link, on a job still at "Send Estimate": the days without an answer count from it.
+function quoteEmailOpened(jobId){
+  const p=getProjects().find(x=>x.id===jobId);
+  if(!p||getJobMeta(jobId).status!=='send'||getJobMeta(jobId).proofLink)return;
+  logJobEmail(p,QUOTE_MAIL); refreshReminders(); renderJobPage();
+}
+// They asked for changes and the job got a new price since: that was a different job (size,
+// material, quantity), not a revision, so it isn't counted as one.
+function askedForNewJob(jobId,data){
+  const at=getProjects().find(p=>p.id===jobId)?.state?.form?.repricedAt;
+  return data?.response==='changes'&&!!at&&new Date(at)>new Date(data.responseAt);
+}
+function revisionsAsked(jobId,data){ return (Number(data?.changesCount)||0)-(askedForNewJob(jobId,data)?1:0); }
+function revisionsUsedUp(jobId){ return revisionsAsked(jobId,clientLinkCache[jobId])>(Number(setting('revisionsIncluded'))||0); }
 function emailLinkButtonHtml(jobId,shareUrl){
   const pay=payEmailsFor(jobId), types=pay.length?pay:proofEmailsFor(jobId), e=types.length?buildJobEmail(jobId,types[0],shareUrl):buildClientLinkEmail(jobId,shareUrl), last=types.length&&!pay.length?lastProofEmail(jobId):null;
   // Highlighted only when it's time to send it: not a paid extra before it's needed, nor a reminder before it's late.
@@ -7186,7 +7217,7 @@ function emailLinkButtonHtml(jobId,shareUrl){
   // The page is redrawn only after the browser has taken the link.
   const buttons=types.length
     ?types.map((t,i)=>`<a class="btn ${i||quiet(t)?'btn-ghost':'btn-primary'}" style="font-size:10.5px;padding:5px 12px;text-decoration:none" ${mailAttrs(buildJobEmail(jobId,t,shareUrl))} onclick="setTimeout(()=>jobEmailOpened('${escAttr(jobId)}','${t}'),0)">✉ ${(PROOF_MAILS[t]||PAY_MAILS[t]).button}${t==='revision'?` (${feeText()})`:''}</a>`).join('')
-    :`<a class="btn btn-primary" style="font-size:10.5px;padding:5px 12px;text-decoration:none" ${mailAttrs(e)}>✉ Email link</a>`;
+    :`<a class="btn btn-primary" style="font-size:10.5px;padding:5px 12px;text-decoration:none" ${mailAttrs(e)} onclick="setTimeout(()=>quoteEmailOpened('${escAttr(jobId)}'),0)">✉ Email link</a>`;
   const tip=[types[0]==='revision'?'To send a new version, upload it first.':'',last?`Last: ${last.note.replace(' opened from the app','')}, ${last.date}`:''].filter(Boolean).join(' ');
   return `<div style="margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
       ${buttons}
@@ -7248,9 +7279,9 @@ async function resetClientResponseAndMarkAwaiting(jobId,newProof){
     if(checkRes.ok){
       const shareData=await checkRes.json();
       if(shareData.exists){
-        const reset=await fetch(CLOUD_API_BASE+'/proof-share',{method:'POST',headers,body:JSON.stringify({projectId:jobId,resetResponse:true})});
+        const reset=await fetch(CLOUD_API_BASE+'/proof-share',{method:'POST',headers,body:JSON.stringify({projectId:jobId,resetResponse:true,notRevision:askedForNewJob(jobId,shareData)})});
         if(!reset.ok)throw new Error('Server returned '+reset.status);
-        const round=Number(shareData.changesCount)||0;
+        const round=revisionsAsked(jobId,shareData);
         if(newProof&&shareData.response==='changes'&&round>(Number(setting('revisionsIncluded'))||0)&&!['approved','prod','done','cancelled'].includes(getJobMeta(jobId).status)&&addRevisionCharge(jobId,'rev_'+round)){
           chargesChanged();
           showToast('＋',`Extra revision added: ${feeText()}`,'It goes on the last payment. To take it off, open the job and look under Price.',{color:'var(--amber)',duration:9000});
@@ -9347,6 +9378,10 @@ function savePricerProject(again=()=>savePricerProject()){
   }
 
   const newTotal=parseFloat(entry.state.form.estimateSummary?.total);
+  // When the price last changed: a new price after the client asked for changes means a different job, not a revision.
+  const oldTotal=old?getEstimateAmount(old):NaN;
+  const repricedAt=old&&Math.abs(newTotal-oldTotal)>=0.005?new Date().toISOString():old?.state?.form?.repricedAt;
+  if(repricedAt)entry.state.form.repricedAt=repricedAt;
   // The guards above keep the total at $0 or more ($0 is fine, e.g. a
   // warranty redo); refuse anything below, just in case.
   if(newTotal<0){ appAlert('The total is below $0.00. Check the discount and the prices before saving.'); return false; }

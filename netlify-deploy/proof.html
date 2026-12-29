@@ -488,6 +488,22 @@
     draw(); close.focus();
   }
 
+  function approveConfirmHtml(){
+    return `
+        <div id="approveConfirm">
+          <div class="checks">
+            <div class="checks-title">Before you approve, please check the proof and confirm:</div>
+            <label><input type="checkbox" data-check="spelling"/><span>The <b>spelling</b> is correct, including names, numbers and addresses</span></label>
+            <label><input type="checkbox" data-check="sizes"/><span>The <b>sizes</b> are correct</span></label>
+            <label><input type="checkbox" data-check="colors"/><span>The <b>colors</b> are correct</span></label>
+            <div class="checks-note">We make your job from this proof. Once it's produced, it can't be changed.</div>
+          </div>
+          <div class="actions">
+            <button class="btn-ghost" id="cancelApproveBtn">Cancel</button>
+            <button class="btn-approve" id="confirmApproveBtn" disabled>✓ Approve proof</button>
+          </div>
+        </div>`;
+  }
   function proofSectionHtml(data){
     // No proof yet is normal early on — the client can still see the
     // estimate and pay the deposit that gets the design work started.
@@ -508,6 +524,12 @@
           </span>
           ${data.responseNote ? `<div style="font-size:12.5px;color:var(--muted);margin-bottom:10px">Your note: "${esc(data.responseNote)}"</div>` : ''}
           ${fileViewHtml(data.proofEmbedUrl, 'proof')}
+          ${data.canApproveAsIs ? `
+          <div class="actions" id="mainActions" style="display:block">
+            <div style="font-size:12.5px;color:var(--muted);margin-bottom:8px">Changed your mind? You can still approve this proof as it is.</div>
+            <button class="btn-ghost" id="approveBtn" style="border:1px solid var(--border);color:var(--text)">✓ Approve as it is</button>
+          </div>
+          ${approveConfirmHtml()}` : ''}
         </section>`;
     }
     if(['prod','done'].includes(data.status)){
@@ -526,19 +548,7 @@
           <button class="btn-approve" id="approveBtn">✓ Approve</button>
           <button class="btn-changes" id="changesBtn">✎ Request Changes</button>
         </div>
-        <div id="approveConfirm">
-          <div class="checks">
-            <div class="checks-title">Before you approve, please check the proof and confirm:</div>
-            <label><input type="checkbox" data-check="spelling"/><span>The <b>spelling</b> is correct, including names, numbers and addresses</span></label>
-            <label><input type="checkbox" data-check="sizes"/><span>The <b>sizes</b> are correct</span></label>
-            <label><input type="checkbox" data-check="colors"/><span>The <b>colors</b> are correct</span></label>
-            <div class="checks-note">We make your job from this proof. Once it's produced, it can't be changed.</div>
-          </div>
-          <div class="actions">
-            <button class="btn-ghost" id="cancelApproveBtn">Cancel</button>
-            <button class="btn-approve" id="confirmApproveBtn" disabled>✓ Approve proof</button>
-          </div>
-        </div>
+        ${approveConfirmHtml()}
         <div id="changesForm">
           <textarea id="changesNote" placeholder="What would you like changed?"></textarea>
           <div class="actions">
@@ -563,17 +573,19 @@
 
   function wireProofActions(data){
     if(!document.getElementById('approveBtn')) return; // nothing to approve: no proof yet, answered, in production, done or cancelled
+    const main = document.getElementById('mainActions'), shown = main.style.display || 'flex';
     document.getElementById('approveBtn').onclick = () => {
-      document.getElementById('mainActions').style.display = 'none';
+      main.style.display = 'none';
       document.getElementById('approveConfirm').style.display = 'block';
     };
     document.getElementById('cancelApproveBtn').onclick = () => {
       document.getElementById('approveConfirm').style.display = 'none';
-      document.getElementById('mainActions').style.display = 'flex';
+      main.style.display = shown;
     };
     const boxes = [...document.querySelectorAll('#approveConfirm [data-check]')], confirmBtn = document.getElementById('confirmApproveBtn');
     boxes.forEach(b => { b.onchange = () => { confirmBtn.disabled = !boxes.every(x => x.checked); }; });
     confirmBtn.onclick = () => submitResponse('approved', '', Object.fromEntries(boxes.map(b => [b.dataset.check, b.checked])));
+    if(!document.getElementById('changesBtn')) return; // they already asked for changes: only approving as it is
     document.getElementById('changesBtn').onclick = () => {
       document.getElementById('mainActions').style.display = 'none';
       document.getElementById('changesForm').style.display = 'block';

@@ -124,16 +124,18 @@ async function jobRows(where, value) {
            ELSE COALESCE(jm.status, 'send') NOT IN ('done', 'cancelled') END)
     ORDER BY p.updated_at DESC LIMIT 200`;
 }
+// Same as the Dashboard: a refund they don't owe again isn't owed, and a cancelled job owes nothing.
+const owedOn = (r, total) => r.status === "cancelled" ? 0 : Math.max(0, Math.round((total - settledSoFar(r.payments)) * 100) / 100);
 function jobOut(req, settings, r) {
   const form = parse(r.state)?.form || {}, waived = depositWaived(r.tags), s = withWaiver(withCharges(form.estimateSummary || null, r.charges), r.tags), total = Number(s?.total) || null;
   const paid = Math.round(paidSoFar(r.payments) * 100) / 100, settled = Math.round(settledSoFar(r.payments) * 100) / 100; // settled: refunds not owed again count too
   const stage = s ? (s.paySchedule?.length > 1 ? Number(s.paySchedule[0]) : jobDepositPct(s, settings)) : null;
   const accepted = !!(r.estimate_accepted_at && total && Math.abs(Number(r.estimate_accepted_total) - baseTotalOf(s)) < 0.005);
   return { estNo: r.est_no, client: r.client_name || form.billingName || "", clientEmail: r.client_email || "", description: form.jobDesc || "", date: r.saved_at,
-    status: r.status || "send", tags: (r.tags || []).filter(t => t !== "nodeposit"), total, paid, balance: total ? Math.max(0, Math.round((total - settled) * 100) / 100) : null,
+    status: r.status || "send", tags: (r.tags || []).filter(t => t !== "nodeposit"), total, paid, balance: total ? owedOn(r, total) : null,
     accepted, depositWaived: waived, depositReceived: waived || !!total && (stage > 0 ? settled >= depositAmount(s, stage) - 0.005 : accepted),
     extraRevisions: { count: s?.extraCount || 0, amount: s?.extraTotal || 0 }, // already in total and balance
-    nextPayment: s ? nextPayment(s, settings, settled)?.amount ?? null : null,
+    nextPayment: s && r.status !== "cancelled" ? nextPayment(s, settings, settled)?.amount ?? null : null,
     clientOpenedLink: !!r.first_viewed_at, proofAnswer: r.response || null, proofNote: r.response_note || "", clientLink: linkFor(req, r.token) };
 }
 
@@ -179,7 +181,7 @@ function historyOut(req, settings, r) {
   const reason = String(r.notes || "").split("\n").map(l => CANCEL_LINE.exec(l)?.[1]).filter(Boolean).pop();
   const ordered = base.status !== "cancelled" && (base.paid > 0.005 || COMMITTED.includes(base.status) || base.accepted || base.depositWaived);
   const { client, clientEmail, ...job } = base;
-  return { ...job, total, balance: total ? Math.max(0, cent(total - base.paid)) : null, ordered, excluded: !!r.is_excluded,
+  return { ...job, total, balance: total ? owedOn(r, total) : null, ordered, excluded: !!r.is_excluded,
     items: lines.map((l, i) => itemOut(l, frozen.length === lines.length ? parseFloat(frozen[i]?.matTotal) : NaN)),
     estimateNotes: form.notes || "", installDate: r.install_date || "", proofLink: r.proof_link || "", estimateVisualLink: r.estimate_visual_link || "",
     internal: { notes: r.notes || "", ...(base.status === "cancelled" ? { cancelReason: reason || "" } : {}) } };

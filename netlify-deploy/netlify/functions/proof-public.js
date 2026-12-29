@@ -120,6 +120,8 @@ export default async (req) => {
         proofEmbedUrl: r.proof_link ? getDriveEmbedUrl(r.proof_link) : null,
         estimateVisualEmbedUrl: r.estimate_visual_link ? getDriveEmbedUrl(r.estimate_visual_link) : null,
         response: r.response,
+        // After asking for changes they can still approve the proof as it is, unless they accepted a new price since: that job needs a new proof.
+        canApproveAsIs: r.response === "changes" && !!r.proof_link && !["approved", "prod", "done", "cancelled"].includes(r.status) && !(accepted && new Date(r.estimate_accepted_at) > new Date(r.response_at)),
         responseNote: r.response_note,
         estimateSummary,
         // Once accepted, the terms they accepted, even if the job's were edited since.

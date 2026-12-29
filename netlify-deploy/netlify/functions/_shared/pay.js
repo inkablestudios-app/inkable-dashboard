@@ -96,6 +96,15 @@ export function needsAcceptance({ accepted, acceptedAt, paid, proofing }) {
 // The job has moved past the estimate: a proof is up for the client.
 export const isProofing = (proofLink, status) => !!proofLink && !["send", "art", "cancelled"].includes(status || "send");
 
+// The money that starts the job is in: the deposit (or the first stage), or the whole
+// price on a job with no deposit. Same rule as startMoneyIn in index.html.
+export function startMoneyIn(summary, settings, tags, payments) {
+  const s = withWaiver(summary, tags), total = Number(s?.total) || 0;
+  if (!(total > 0)) return false;
+  const first = paySchedule(s)?.[0] ?? jobDepositPct(s, settings);
+  return settledSoFar(payments) >= (first > 0 ? depositAmount(s, first) : total) - 0.005;
+}
+
 // Stripe won't take a card payment under 50 cents.
 export const STRIPE_MIN = 0.5;
 

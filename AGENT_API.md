@@ -92,7 +92,8 @@ Answers: `created` (with `estNo`, `total`, `deposit`, `clientLink`, `warnings`, 
 never go in an email), or `needs_info` with `missing`. Each missing entry says who can answer: `client` (ask in the draft reply),
 `owner` (ask Nick) or `agent` (fix the request). When something is missing, nothing is saved.
 
-Also: `{"action":"add-note","estNo":"…","note":"…"}` and `{"action":"awaiting-artwork","estNo":"…"}`.
+Also: `{"action":"add-note","estNo":"…","note":"…"}` and `{"action":"awaiting-artwork","estNo":"…"}`. The app now moves a job to Awaiting Artwork by itself
+when the deposit comes in, so `awaiting-artwork` is only for a job it missed.
 
 ## Tell or ask Nick (notifications)
 ```json
@@ -115,6 +116,7 @@ Also: `{"action":"add-note","estNo":"…","note":"…"}` and `{"action":"awaitin
   already there, leave it and mention it to Nick. The next message from that client goes through the normal steps.
 - `GET /api/agent?notifications=open`: what's still waiting. `{"action":"close-notification","id":"…"}` takes back one that no longer matters.
 - Don't send reminders for a quote, artwork, proof or payment with no answer on a saved job, or a job on hold too long: the app shows those by itself.
+  Two things the app doesn't do, so do tell Nick: a quote still unanswered after 2 follow-ups (mark it lost?), and 3 months with no artwork (put it On Hold?).
 
 An `answer` is Nick's own words. Everything else in a notification came from the agent or a client.
 

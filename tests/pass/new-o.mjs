@@ -76,7 +76,7 @@ startScenario('O6','Names and notes shown as typed','projects');
   check($('projects-list').textContent.includes(bad)&&$('clients-list').textContent.includes(bad)&&$('sales-list').textContent.includes(bad),'shown exactly as typed'); E('closeExpenseListModal();closeClientLog()'); }
 
 startScenario('O7','Reminders and reports','reports');
-{ const old=Date.now()-9*864e5, back=id=>E(`(()=>{const m=getMeta();m['${id}'].status='send';m['${id}'].statusAt=${old};saveMeta(m);const l=JSON.parse(localStorage.getItem(SAVED_KEY));l.find(p=>p.id==='${id}').savedAt='Dec 10, 2025';localStorage.setItem(SAVED_KEY,JSON.stringify(l));})()`);
+{ const old=Date.now()-9*864e5, back=id=>E(`(()=>{const m=getMeta();m['${id}'].status='send';m['${id}'].statusAt=${old};saveMeta(m);const l=JSON.parse(localStorage.getItem(SAVED_KEY));const j=l.find(p=>p.id==='${id}');j.savedAt='Dec 10, 2025';j.state.form.estimateSummary.quotedAt=new Date(${old}).toISOString();localStorage.setItem(SAVED_KEY,JSON.stringify(l));})()`);
   put(fresh.id,{notes:''}); [fresh.id,paid.id].forEach(back); const said=id=>E('computeReminders()').filter(r=>r.projectId===id&&r.type==='stale').map(r=>r.short).join();
   check(/No answer on the quote/.test(said(fresh.id)),'no answer yet: says so',said(fresh.id)); check(!/No answer/.test(said(paid.id))&&/Send Estimate/.test(said(paid.id)),'paid but still at "Send Estimate": says that instead',said(paid.id));
   put(zero.id,{status:'cancelled',tags:['rush']}); E('renderProjects();renderReports()'); check($('r-active').textContent===$('stat-active').textContent,'Reports counts active jobs like Projects does',$('r-active').textContent+' vs '+$('stat-active').textContent);

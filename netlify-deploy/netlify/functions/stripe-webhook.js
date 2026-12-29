@@ -1,5 +1,6 @@
 import { db } from "./_shared/db.js";
 import crypto from "node:crypto";
+import { startMoneyIn } from "./_shared/pay.js";
 
 
 // Stripe signs webhooks as "t=<timestamp>,v1=<hmac>". Verifying this
@@ -154,6 +155,18 @@ export default async (req) => {
             estimate_accepted_terms = checkout_accept->>'terms',
             checkout_accept = NULL
           WHERE project_id = ${projectId} AND checkout_accept->>'session' = ${session.id}`;
+        // The deposit is in: "Send Estimate" becomes "Awaiting Artwork" (workflow
+        // whiteboard). A job already further along stays where it is.
+        const [job] = await db.sql`
+          SELECT p.state, jm.tags, jm.payments, (SELECT data FROM pricing_settings WHERE id = 1) AS settings
+          FROM projects p JOIN job_meta jm ON jm.project_id = p.id
+          WHERE p.id = ${projectId} AND COALESCE(jm.status, 'send') = 'send'`;
+        const state = typeof job?.state === "string" ? JSON.parse(job.state) : job?.state;
+        if (job && startMoneyIn(state?.form?.estimateSummary, job.settings, job.tags, job.payments)) {
+          await db.sql`
+            UPDATE job_meta SET status = 'art', status_at = ${Date.now()}, updated_at = NOW()
+            WHERE project_id = ${projectId} AND COALESCE(status, 'send') = 'send'`;
+        }
       }
     }
   } catch (err) {

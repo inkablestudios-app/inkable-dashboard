@@ -159,6 +159,7 @@ startScenario('ST14','Reminder days','settings');
 await setSettings({'xs-quoteWaitDays':3,settingOverdueBalanceDays:5});
 { const old=new Date(Date.now()-6*864e5); const n=await newJob(()=>item(0,{desc:'old quote',mode:'flat',price:100})); U.type($('pricerDate'),old.toISOString().slice(0,10)); const p=await save(n);
   E(`setJobMeta('${p.id}',{...getJobMeta('${p.id}'),statusAt:${old.getTime()}})`); await sleep(20);
+  E(`(()=>{const l=JSON.parse(localStorage.getItem(SAVED_KEY));l.find(x=>x.id==='${p.id}').state.form.estimateSummary.quotedAt='${old.toISOString()}';localStorage.setItem(SAVED_KEY,JSON.stringify(l));})()`); // last priced then too
   let rem=E('computeReminders()'); check(rem.some(r=>r.type==='stale'&&r.projectId===p.id),'stale estimate (6 days, limit 3) shows in the bell',JSON.stringify(rem.map(r=>r.type)));
   const old2=new Date(Date.now()-8*864e5); const n2=await newJob(()=>item(0,{desc:'unpaid',mode:'flat',price:100})); U.type($('pricerDate'),old2.toISOString().slice(0,10)); const p2=await save(n2);
   E(`addPayment('${p2.id}',20,'Cash','${old2.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}')`); await sleep(20);

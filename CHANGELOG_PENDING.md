@@ -596,3 +596,11 @@ Compared with numbers worked out by hand. The money, tax, cost and owed totals i
 - Tests: `tests/pass/new-w.mjs`. The test setup now acts as a phone.
 - The "Email link" message called the job by the client's own name when it had no job description ("For Test Client, you can…"). It now says "For your project".
 - Gmail has no link that shows the inbox and a written email together (tried with the owner), so next to the email buttons "📥 Open my Gmail" opens the whole Gmail on the messages with that client.
+
+## Checked against the workflow whiteboard (Dec 29)
+- **The deposit moves the job.** When the deposit comes in, by card or added with + Payment, a job at Send Estimate goes to Awaiting Artwork by itself, as on the whiteboard. Jobs further along stay where they are. Before, only "Start without deposit" and the agent moved it.
+- **Approving after asking for changes.** The client page showed no way to approve once the client had asked for changes, although the extra revision email offers "Keep the current proof as it is". Now it has "Approve as it is", with the same three checks. Not when they accepted a new price since: that job needs a new proof.
+- **A new size, material or quantity isn't a revision.** When a job gets a new price after the client asks for changes, that request no longer uses up a revision, and uploading its proof no longer adds the $20.
+- **"No answer on the quote"** counts from the last price or the last time "Email link" was opened, not from the day the estimate was made. The email is also noted in Calls & emails.
+- **The agent's client page:** a refund the client doesn't owe again, and a cancelled job, no longer show as money owed.
+- Tests: `tests/pass/new-x.mjs`. Two older tests now also set the day the quote was last priced.
