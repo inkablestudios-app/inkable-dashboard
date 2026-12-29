@@ -8079,7 +8079,11 @@ function loadPricerFromSaved(project){
   document.getElementById('pricerTaxRate').value=pricerState.taxRate;
   syncChargeFields();
 
-  (pd.lines||[]).forEach(line=>addLineItemFromSaved(line));
+  // Items that were in the Items list (✓) when saved go back there, not open for editing.
+  (pd.lines||[]).forEach(line=>{
+    const el=addLineItemFromSaved(line);
+    if(el&&line.done){ el.classList.add('done'); document.getElementById('doneItemsContainer').appendChild(el); }
+  });
   if(!(pd.lines||[]).length) addLineItem(); // never leave the pricer with zero items
 
   pricerCleanState=pricerSnapshot(); // as saved: nothing to lose yet
@@ -8887,7 +8891,7 @@ function autoMinCharge(){
   const box=document.getElementById('minChargeVal'); if(!box||box.dataset.manual==='1')return;
   // a saved job only once its minimum box is ticked (opening it changes nothing)
   if(pricerState.editingId&&!document.getElementById('minChargeChk')?.checked)return;
-  const inst=[...document.querySelectorAll('#lineItemsContainer .li-install-chk')].some(c=>c.checked);
+  const inst=[...document.querySelectorAll('.line-item .li-install-chk')].some(c=>c.checked);
   const v=inst&&Number(setting('minChargeInstall'))>0?setting('minChargeInstall'):setting('minChargeDefault');
   if(box.value!==String(v))box.value=String(v);
 }
@@ -9112,6 +9116,7 @@ function collectPricerData(){
   return{
       lines:Array.from(document.querySelectorAll('.line-item')).map(el=>({
         desc:el.querySelector('.line-desc')?.value||'',
+        ...(el.classList.contains('done')?{done:true}:{}), // in the Items list, not open for editing
         vehicleInfo:el.querySelector('.li-vehicle-info')?.value||'',
         pricingMode:el.dataset.pricingMode||'material',
         flatSubMode:el.dataset.flatSubMode||'total',

@@ -584,3 +584,8 @@ Compared with numbers worked out by hand. The money, tax, cost and owed totals i
 - Jobs already saved keep the price they were quoted. "Use today's rates" or "Re-price open estimates" brings them to the new rule. The agent prices the same way.
 - To turn it off: Settings → Shop → Rush, trips & quantity breaks → "Add rush on top of the minimum charge".
 - Tests: `tests/pass/new-u.mjs`.
+
+## Items marked done stay in the Items list (Dec 29, found in the owner's made-up job)
+- Items ticked ✓ in the pricer go back to the Items list when the saved estimate is opened again. Before, all of them opened for editing. Estimates saved before this open as they used to until their items are ticked and saved once.
+- Fix: the minimum charge "with installation" dropped to the pickup minimum once the item with installation was ticked ✓ (new estimates, when the two minimums differ in Settings).
+- Tests: `tests/pass/new-v.mjs`.
