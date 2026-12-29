@@ -576,4 +576,11 @@ Compared with numbers worked out by hand. The money, tax, cost and owed totals i
 - Tests: `tests/pass/new-t.mjs`.
 
 ## Minimum charge box has a label (Dec 27, found in the owner's made-up job)
-- In the pricer's Tax & Charges, the dollar box under "Deposit to start" had no name, so it read as part of the deposit. It now says "Minimum charge … least this job can cost, before tax". Prices don't change.
+- In the pricer's Tax & Charges, the dollar box under "Deposit to start" had no name, so it read as part of the deposit. It now says "Minimum charge … least this job can cost, before rush and tax". Prices don't change.
+
+## Rush on top of the minimum charge (Dec 29, owner's decision)
+- A rush job under the minimum is now the minimum plus the rush %: $100 + 25% = $125 before card fee and tax. Before, the minimum swallowed the rush and the price was the same with or without it.
+- Jobs already above the minimum without their rush don't change. Hardware, subcontractors and trips inside the minimum aren't rushed, as before.
+- Jobs already saved keep the price they were quoted. "Use today's rates" or "Re-price open estimates" brings them to the new rule. The agent prices the same way.
+- To turn it off: Settings → Shop → Rush, trips & quantity breaks → "Add rush on top of the minimum charge".
+- Tests: `tests/pass/new-u.mjs`.

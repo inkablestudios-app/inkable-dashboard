@@ -97,6 +97,7 @@ const EXTRA_SETTINGS=[
   {key:'custPrintRate',def:2.5,kind:'num',tab:'shop',group:"Customer's own material",label:'Print only',help:'$/sqft for an item marked "Customer\'s material" that you print. Replaces the material price, but never charges more than the item would cost with your own material.',pre:'$'},
   {key:'custCutRate',def:1.5,kind:'num',tab:'shop',group:"Customer's own material",label:'Cut only',help:'$/sqft for an item marked "Customer\'s material" that you only cut.',pre:'$'},
   {key:'rushPct',def:0,kind:'num',tab:'shop',group:'Rush, trips & quantity breaks',label:'Rush fee',help:'Added when "Rush" is ticked in the pricer (on items, design, install and setup). You can change it on each job. 0 = off.',post:'%'},
+  {key:'rushOnMin',def:true,kind:'bool',tab:'shop',group:'Rush, trips & quantity breaks',label:'Add rush on top of the minimum charge',help:'A small rush job is the minimum plus the rush %, e.g. $100 + 25% = $125. Off: the minimum already covers the rush. Jobs already saved keep the price they were quoted.'},
   {key:'tripBase',def:0,kind:'num',tab:'shop',group:'Rush, trips & quantity breaks',label:'Trip charge — base',help:'Charged when "Trip charge" is ticked in the pricer.',pre:'$'},
   {key:'tripPerMile',def:0,kind:'num',tab:'shop',group:'Rush, trips & quantity breaks',label:'Trip charge — per mile',pre:'$'},
   {key:'tripFreeMiles',def:0,kind:'num',tab:'shop',group:'Rush, trips & quantity breaks',label:'Free miles',help:'Miles included before the per-mile charge starts.',post:'mi'},
@@ -142,7 +143,7 @@ const EXTRA_SETTINGS=[
   {key:'holdMonths',def:8,kind:'int',tab:'reminders',group:'More reminders',label:'Job on hold too long',help:'Remind me to cancel a job after this many months On Hold. 0 = off.',post:'months'},
   {key:'taxFiling',def:'quarterly',kind:'select',tab:'reminders',group:'More reminders',label:'Sales tax filing',options:[['monthly','Monthly'],['quarterly','Quarterly'],['yearly','Yearly']]},
 ];
-const RATES_ADDED_OFF={printLaborRate:0,cutLaborRate:0,lamLaborRate:0,rushPct:0,tripBase:0,tripPerMile:0,tripFreeMiles:0,qtyBreaks:[],feeFixed:0,taxCardFee:false};
+const RATES_ADDED_OFF={printLaborRate:0,cutLaborRate:0,lamLaborRate:0,rushPct:0,tripBase:0,tripPerMile:0,tripFreeMiles:0,qtyBreaks:[],feeFixed:0,taxCardFee:false,rushOnMin:false};
 const DEFAULT_BUSINESS={bizEmail:'inkablestudios@gmail.com',bizPhone:'',bizInstagram:'@inkablehtx',defaultNotes:'',defaultTerms:''};
 const PRICER_COST_CATS=[['materials','Materials'],['design','Design Labor'],['install','Install Labor'],['setup','Setup'],['hardware','Hardware']];
 function getRates(src){
@@ -171,7 +172,7 @@ function getRates(src){
     printLaborRate:pd.printLaborRate??0, cutLaborRate:pd.cutLaborRate??0, lamLaborRate:pd.lamLaborRate??0.15,
     custPrintRate:pd.custPrintRate??2.5, custCutRate:pd.custCutRate??1.5,
     rushPct:pd.rushPct??0, tripBase:pd.tripBase??0, tripPerMile:pd.tripPerMile??0, tripFreeMiles:pd.tripFreeMiles??0,
-    qtyBreaks:Array.isArray(pd.qtyBreaks)?pd.qtyBreaks:[], feeFixed:pd.feeFixed??0, taxCardFee:pd.taxCardFee??true,
+    qtyBreaks:Array.isArray(pd.qtyBreaks)?pd.qtyBreaks:[], feeFixed:pd.feeFixed??0, taxCardFee:pd.taxCardFee??true, rushOnMin:pd.rushOnMin??true,
     vendorPct:pd.vendorPct??30, vendorMin:pd.vendorMin??30,
   };
 }
@@ -196,7 +197,7 @@ function rateSnapshot(r){
     installSqftBasic:r.installLevels.basic.sqftPerHr,installSqftStandard:r.installLevels.standard.sqftPerHr,installSqftAdvanced:r.installLevels.advanced.sqftPerHr,
     processingFeeRate:r.processingFeeRate,myCostDesign:r.myCostDesign,myCostInstall:r.myCostInstall,myCostSetup:r.myCostSetup,
     printLaborRate:r.printLaborRate,cutLaborRate:r.cutLaborRate,lamLaborRate:r.lamLaborRate,custPrintRate:r.custPrintRate,custCutRate:r.custCutRate,
-    rushPct:r.rushPct,tripBase:r.tripBase,tripPerMile:r.tripPerMile,tripFreeMiles:r.tripFreeMiles,qtyBreaks:r.qtyBreaks,feeFixed:r.feeFixed,taxCardFee:r.taxCardFee,
+    rushPct:r.rushPct,tripBase:r.tripBase,tripPerMile:r.tripPerMile,tripFreeMiles:r.tripFreeMiles,qtyBreaks:r.qtyBreaks,feeFixed:r.feeFixed,taxCardFee:r.taxCardFee,rushOnMin:r.rushOnMin,
     vendorPct:r.vendorPct,vendorMin:r.vendorMin};
 }
 function jobRates(pd){ return pd&&pd.rates?getRates({...getPricingData(),...RATES_ADDED_OFF,...pd.rates}):getRates(); }
@@ -244,12 +245,24 @@ function priceJob(lineData,o){
   const hardwareTotal=add([hardwareOnly,subsTotal]);
   // Rush: a % on the work (items, design, install, setup). Trip: base + per mile past the free miles.
   const rushPct=o.rush?nonNeg(o.rushPct):0;
-  const rushTotal=rushPct>0?cents((totalMat+designTotal+totalInstall+setupTotal)*rushPct/100):0;
+  const work=add([totalMat,designTotal,totalInstall,setupTotal]);
+  let rushTotal=rushPct>0?cents(work*rushPct/100):0;
   const tripTotal=o.trip?cents(nonNeg(o.tripBase)+Math.max(0,nonNeg(o.tripMiles)-nonNeg(o.tripFreeMiles))*nonNeg(o.tripPerMile)):0;
-  const sub=add([totalMat,designTotal,totalInstall,setupTotal,hardwareTotal,rushTotal,tripTotal]);
+  // A job under the minimum without its rush (rushOnMin): the rush is a % of the minimum, less any
+  // hardware, subcontractors and trip in it (never rushed), and goes on top of it.
+  let minVal=o.minCharge?nonNeg(o.minChargeVal):0;
+  if(o.rushOnMin&&rushTotal>0&&minVal>0){
+    const plain=add([work,hardwareTotal,tripTotal]), net=v=>cents(v-discountAmount(o.dtype,o.dval,v));
+    if(net(plain)<minVal){
+      const onMin=cents((minVal-hardwareTotal-tripTotal)*rushPct/100);
+      minVal=add([minVal,Math.max(onMin,cents(net(add([plain,rushTotal]))-net(plain)))]);
+      rushTotal=Math.max(rushTotal,onMin);
+    }
+  }
+  const sub=add([work,hardwareTotal,rushTotal,tripTotal]);
   const disc=cents(discountAmount(o.dtype,o.dval,sub));
   let taxable=cents(sub-disc), minChargeAdj=0;
-  if(o.minCharge&&taxable<nonNeg(o.minChargeVal)){ minChargeAdj=cents(nonNeg(o.minChargeVal)-taxable); taxable=add([taxable,minChargeAdj]); }
+  if(taxable<minVal){ minChargeAdj=cents(minVal-taxable); taxable=add([taxable,minChargeAdj]); }
   // The fee is worked out on the price with its tax. On a taxable job the fee is taxed too
   // (feeTaxed), so the tax is then on the price and the fee together.
   const priceTax=o.taxExempt?0:cents(taxable*o.taxRate/100), cardFeeTaxed=!!o.feeTaxed&&!o.taxExempt;
@@ -371,7 +384,7 @@ function gatherPricerPDFDataFromSaved(p){
   // never silently add a fee to a job that was priced without it.
   const processingFeeOn=!!pd.processingFeeOn, taxExempt=!!pd.taxExempt, minCharge=!!pd.minCharge;
   const m=priceJob(lineData,{setupTotal:setupHrsTotal*rates.setupRate,hardware:nonNeg(pd.hardware),subs:nonNeg(pd.subs),
-    dtype,dval,minCharge,minChargeVal:nonNeg(pd.minChargeVal),taxExempt,taxRate,feeOn:processingFeeOn&&pd.feeMode!=='cardOnly',feeRate:rates.processingFeeRate,feeFixed:rates.feeFixed,feeTaxed:rates.taxCardFee,
+    dtype,dval,minCharge,minChargeVal:nonNeg(pd.minChargeVal),taxExempt,taxRate,feeOn:processingFeeOn&&pd.feeMode!=='cardOnly',feeRate:rates.processingFeeRate,feeFixed:rates.feeFixed,feeTaxed:rates.taxCardFee,rushOnMin:rates.rushOnMin,
     rush:!!pd.rush,rushPct:pd.rushPct!=null?nonNeg(pd.rushPct):rates.rushPct,trip:!!pd.trip,tripMiles:nonNeg(pd.tripMiles),tripBase:rates.tripBase,tripPerMile:rates.tripPerMile,tripFreeMiles:rates.tripFreeMiles});
 
   const clients=getClients();
