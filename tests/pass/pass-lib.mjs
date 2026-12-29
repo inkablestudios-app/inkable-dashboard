@@ -90,6 +90,8 @@ export async function bootDashboard(server){
   const dom=new JSDOM(fs.readFileSync(ROOT+'index.html','utf8'),{url:'https://x.netlify.app/',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:vc,
     beforeParse(w){
       w.eval(jspdf);
+      // As a phone, so the emails are mailto: links the tests can read (on a computer they open in Gmail: new-w.mjs).
+      Object.defineProperty(w.navigator,'userAgent',{value:'Mozilla/5.0 (Linux; Android 16) Chrome/140 Mobile',configurable:true});
       w.fetch=server.route;
       w.matchMedia=()=>({matches:false,addListener(){},addEventListener(){}});
       w.HTMLCanvasElement.prototype.getContext=()=>null;

@@ -3344,7 +3344,7 @@ function renderClientProfile(){
         <div class="cp-name">${escapeHtml(client.name)}</div>
         <div class="cp-contact">
           ${client.phone?`<a href="tel:${escapeHtml(client.phone.replace(/[^0-9+]/g,''))}">📞 ${escapeHtml(client.phone)}</a>`:''}
-          ${client.email?`<a href="mailto:${escapeHtml(client.email)}">✉ ${escapeHtml(client.email)}</a>`:''}
+          ${client.email?`<a ${mailToAttrs(client.email)}>✉ ${escapeHtml(client.email)}</a>`:''}
           ${addr?`<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr)}" target="_blank" rel="noopener">📍 ${escapeHtml(addr)}</a>`:''}
           ${client.leadSource?`<span>Found you via: ${escapeHtml(LEAD_SOURCE_LABELS[client.leadSource]||client.leadSource)}</span>`:''}
           <span style="color:${daysAgo!==null&&daysAgo>21?'var(--amber)':'var(--muted)'}">${lastContact?'Last contact: '+escapeHtml(lastContact)+(daysAgo!==null?' ('+(daysAgo===0?'today':daysAgo+'d ago')+')':''):'No contact logged yet'}</span>
@@ -3563,7 +3563,7 @@ function drawJobPage(){
         <div class="cp-box" style="font-size:12px;line-height:1.7">
           <div style="font-weight:700;color:var(--text);font-size:13px">${escapeHtml(clientName)}</div>
           ${cl?.phone?`<div><a style="color:var(--blue);text-decoration:none" href="tel:${escapeHtml(cl.phone.replace(/[^0-9+]/g,''))}">📞 ${escapeHtml(cl.phone)}</a></div>`:''}
-          ${cl?.email?`<div><a style="color:var(--blue);text-decoration:none" href="mailto:${escapeHtml(cl.email)}">✉ ${escapeHtml(cl.email)}</a></div>`:''}
+          ${cl?.email?`<div><a style="color:var(--blue);text-decoration:none" ${mailToAttrs(cl.email)}>✉ ${escapeHtml(cl.email)}</a></div>`:''}
           ${addr?`<div><a style="color:var(--blue);text-decoration:none" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr)}" target="_blank" rel="noopener">📍 ${escapeHtml(addr)}</a></div>`:''}
         </div>
         <div class="cp-section"><span>Proof</span></div>
@@ -3747,7 +3747,7 @@ function openClientDetailModal(clientId){
 
   document.getElementById('clientDetailBody').innerHTML=`
     <div style="font-size:13px;color:var(--text);margin-bottom:2px">${client.phone?`<a href="tel:${escapeHtml(client.phone.replace(/[^0-9+]/g,''))}" style="color:var(--text);text-decoration:none">${escapeHtml(client.phone)}</a>`:'<span style="color:var(--muted2)">No phone</span>'}</div>
-    <div style="font-size:13px;color:var(--text);margin-bottom:2px">${client.email?`<a href="mailto:${escapeHtml(client.email)}" style="color:var(--blue);text-decoration:none">${escapeHtml(client.email)}</a>`:'<span style="color:var(--muted2)">No email</span>'}</div>
+    <div style="font-size:13px;color:var(--text);margin-bottom:2px">${client.email?`<a ${mailToAttrs(client.email)} style="color:var(--blue);text-decoration:none">${escapeHtml(client.email)}</a>`:'<span style="color:var(--muted2)">No email</span>'}</div>
     <div style="font-size:13px;color:var(--text);margin-bottom:8px">${addrLine||'<span style="color:var(--muted2)">No address</span>'}</div>
     ${client.leadSource?`<div style="font-size:11px;color:var(--blue);margin-bottom:8px">Source: ${LEAD_SOURCE_LABELS[client.leadSource]||client.leadSource}</div>`:''}
     ${client.notes?`<div style="font-size:12px;color:var(--muted);background:var(--dark);border-radius:6px;padding:8px 10px;margin-bottom:8px">${client.notes}</div>`:''}
@@ -5520,10 +5520,10 @@ function notifCard(n,inGroup){
   if(need&&n.type==='question')acts=(n.options||[]).map((o,i)=>btn('option',escapeHtml(o),` data-i="${i}"`)).join('')
     +`<span class="nt-type"><input class="nt-input" maxlength="2000" placeholder="${(n.options||[]).length?'Or type an answer':'Type your answer'}" value="${escAttr(notifDrafts[n.key]||'')}" oninput="notifDrafts[this.closest('[data-nkey]').dataset.nkey]=this.value" onkeydown="if(event.key==='Enter'){event.preventDefault();notifAct(this,'send')}"/>${btn('send','Send')}</span>${btn('myself','✉ '+REPLY_MYSELF,` title="Closes the question${n.link?' and opens the email':''}. The agent won't write a draft for it."`)}`;
   if(need&&n.type==='todo')acts=btn('done','✓ Done');
-  if(need&&n.type==='proof')acts=btn('followup','✉ Follow up',' title="Opens your email app with the follow-up written"');
+  if(need&&n.type==='proof')acts=btn('followup','✉ Follow up',' title="Opens the email with the follow-up written"');
   if(need&&n.type==='overdue'){
     const m=getJobMeta(n.projectId), mails=payMailState(m), over=mails.reminders.length>=PAY_REMINDERS;
-    acts=mails.invoiceAt||m.status==='done'?btn('payreminder',over?'✉ Send another reminder':'✉ Send reminder',' title="Opens your email app with the reminder written"'):btn('payinvoice','✉ Send final invoice',' title="Opens your email app with the email written"');
+    acts=mails.invoiceAt||m.status==='done'?btn('payreminder',over?'✉ Send another reminder':'✉ Send reminder',' title="Opens the email with the reminder written"'):btn('payinvoice','✉ Send final invoice',' title="Opens the email with the email written"');
     if(over&&m.status!=='done')acts+=btn('canceljob','Close the job');
   }
   if(need&&n.type==='hold')acts=btn('canceljob','Cancel the job');
@@ -5544,7 +5544,7 @@ function notifAct(el,act){
   const mail={followup:'followup',payreminder:'reminder',payinvoice:'invoice'}[act];
   if(mail){
     const link=clientLinkCache[n.projectId];
-    if(link){ window.location.href=mailtoHref(buildJobEmail(n.projectId,mail,clientLinkUrl(link))); jobEmailOpened(n.projectId,mail); }
+    if(link){ const href=mailHref(buildJobEmail(n.projectId,mail,clientLinkUrl(link))); if(writesInGmail())window.open(href,'_blank','noopener');else window.location.href=href; jobEmailOpened(n.projectId,mail); }
     else document.getElementById('clientLinkSection-'+n.projectId)?.scrollIntoView({block:'center'});
     return;
   }
@@ -6005,6 +6005,7 @@ const EXTRA_SETTINGS=[
   {key:'accentColor',def:'',kind:'color',tab:'business',group:'Branding',label:'Client page color',help:'Buttons and links on the client page, e.g. #00a8e8. Blank = built-in blue.'},
   {key:'bizLogo',def:'',kind:'logo',tab:'business',group:'Branding',label:'Logo',help:'PNG or JPG, on the estimate PDF and the client page. Blank = built-in logo.'},
   // Emails tab
+  {key:'mailWith',def:'gmail',kind:'select',tab:'emails',group:'On a computer',label:'Write emails in',help:'Phones always use their own email app.',options:[['gmail','Gmail, in a new tab'],['app','The computer\'s email app']]},
   {key:'revisionsIncluded',def:2,kind:'int',tab:'emails',group:'Proof revisions',label:'Revisions included',help:'On top of the first proof. Written as {revisions} in the emails.'},
   {key:'revisionFee',def:20,kind:'num',tab:'emails',group:'Proof revisions',label:'Each extra revision',help:'Written as {fee} in the emails. Added to the job\'s last payment when you upload a new proof after the included ones are used up. The client pays exactly this: sales tax is inside it.',pre:'$'},
   {key:'mailProof',def:PROOF_MAILS.proof.text,kind:'mail',tab:'emails',group:'Proof emails',label:'Proof ready',needs:'{link}'},
@@ -7076,6 +7077,19 @@ function greetingName(cl,billingName){
   if(!name||BUSINESS_WORDS.test(name))return 'there';
   return name.split(/\s+/)[0];
 }
+// On a computer, emails open already written in Gmail (Settings → Emails): with no email app set
+// up, a mailto: link only opens an empty tab. Phones hand them to their email app. `authuser` asks
+// for the shop's account when more than one Google account is signed in.
+function writesInGmail(){ return setting('mailWith')==='gmail'&&!isAppleTouch()&&!/Android/i.test(navigator.userAgent); }
+function mailHref(e){
+  if(!writesInGmail())return mailtoHref(e);
+  const from=String(getBusinessInfo().bizEmail||'').trim(), q=[['view','cm'],['fs','1'],['to',e.to],['su',e.subject],['body',e.body]];
+  if(/@gmail\.com$/i.test(from))q.unshift(['authuser',from]);
+  return 'https://mail.google.com/mail/?'+q.filter(([,v])=>v).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');
+}
+function mailAttrs(e){ return `href="${escAttr(mailHref(e))}"`+(writesInGmail()?' target="_blank" rel="noopener"':''); }
+const mailToAttrs=to=>mailAttrs({to:String(to||''),subject:'',body:''});
+function mailOpenedTitle(){ return writesInGmail()?'The email is ready in Gmail':'The email is ready in your email app'; }
 function mailtoHref(e){ return 'mailto:'+encodeURIComponent(e.to)+'?subject='+encodeURIComponent(e.subject)+'&body='+encodeURIComponent(e.body.replace(/\r?\n/g,'\r\n')); }
 function feeText(){ return fmt(Number(setting('revisionFee'))||0).replace(/\.00$/,''); }
 // One of the proof or payment emails, with this job's details filled in.
@@ -7108,7 +7122,7 @@ function payEmailOpened(jobId,type){
   if(type==='reminder')setPayMail(jobId,{id:'rem_'+dayValue(now),at:now});
   else if(!had)setPayMail(jobId,{id:'invoice',at:now});
   logJobEmail(p,PAY_MAILS[type].log);
-  showToast('✉','The email is ready in your email app',type==='invoice'?'Attach the photo of the finished job and the invoice PDF, then press Send.':'Press Send there.',{duration:8000});
+  showToast('✉',mailOpenedTitle(),type==='invoice'?'Attach the photo of the finished job and the invoice PDF, then press Send.':'Press Send there.',{duration:8000});
   refreshReminders(); renderJobPage();
 }
 function logJobEmail(p,name){
@@ -7141,7 +7155,7 @@ function proofEmailOpened(jobId,type){
     if(wait>0&&meta.status==='awaiting')saveNotifStates({['proofwait|'+jobId+'|'+meta.statusAt]:{snoozeUntil:Date.now()+wait*864e5}});
   }
   logJobEmail(p,mail.log);
-  showToast('✉','The email is ready in your email app','Press Send there.'+(type!=='revision'&&wait>0?` If there's no answer in ${wait} day${wait===1?'':'s'}, the app reminds you.`:''),{duration:7000});
+  showToast('✉',mailOpenedTitle(),'Press Send there.'+(type!=='revision'&&wait>0?` If there's no answer in ${wait} day${wait===1?'':'s'}, the app reminds you.`:''),{duration:7000});
   renderJobPage();
 }
 function revisionsUsedUp(jobId){ return (Number(clientLinkCache[jobId]?.changesCount)||0)>(Number(setting('revisionsIncluded'))||0); }
@@ -7151,13 +7165,13 @@ function emailLinkButtonHtml(jobId,shareUrl){
   const quiet=t=>t==='revision'?!revisionsUsedUp(jobId):t==='reminder'?!notifs.needs.some(n=>n.projectId===jobId&&n.type==='overdue'):false;
   // The page is redrawn only after the browser has taken the link.
   const buttons=types.length
-    ?types.map((t,i)=>`<a class="btn ${i||quiet(t)?'btn-ghost':'btn-primary'}" style="font-size:10.5px;padding:5px 12px;text-decoration:none" href="${escAttr(mailtoHref(buildJobEmail(jobId,t,shareUrl)))}" onclick="setTimeout(()=>jobEmailOpened('${escAttr(jobId)}','${t}'),0)">✉ ${(PROOF_MAILS[t]||PAY_MAILS[t]).button}${t==='revision'?` (${feeText()})`:''}</a>`).join('')
-    :`<a class="btn btn-primary" style="font-size:10.5px;padding:5px 12px;text-decoration:none" href="${escAttr(mailtoHref(e))}">✉ Email link</a>`;
+    ?types.map((t,i)=>`<a class="btn ${i||quiet(t)?'btn-ghost':'btn-primary'}" style="font-size:10.5px;padding:5px 12px;text-decoration:none" ${mailAttrs(buildJobEmail(jobId,t,shareUrl))} onclick="setTimeout(()=>jobEmailOpened('${escAttr(jobId)}','${t}'),0)">✉ ${(PROOF_MAILS[t]||PAY_MAILS[t]).button}${t==='revision'?` (${feeText()})`:''}</a>`).join('')
+    :`<a class="btn btn-primary" style="font-size:10.5px;padding:5px 12px;text-decoration:none" ${mailAttrs(e)}>✉ Email link</a>`;
   const tip=[types[0]==='revision'?'To send a new version, upload it first.':'',last?`Last: ${last.note.replace(' opened from the app','')}, ${last.date}`:''].filter(Boolean).join(' ');
   return `<div style="margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
       ${buttons}
       ${tip?`<span style="font-size:10.5px;color:var(--muted)">${escapeHtml(tip)}</span>`:''}
-      <span style="font-size:10px;color:var(--muted2)">${e.to?'To '+escapeHtml(e.to):'No email on file for this client — add one in Clients, or type it in your email app'}</span>
+      <span style="font-size:10px;color:var(--muted2)">${e.to?'To '+escapeHtml(e.to):'No email on file for this client — add one in Clients, or type it in the email'}</span>
     </div>`;
 }
 async function getOrCreateClientLink(jobId){
@@ -11007,7 +11021,7 @@ function drawTotalsBlock(doc,W,M,y,d,onNewPage){
 
     <!-- REMINDERS TAB -->
     <div class="settings-tab-panel" id="stab-emails">
-      <div style="font-size:11.5px;color:var(--muted);line-height:1.6">The emails you send from a job's "Send to client" box. They open in your email app, already written; nothing is sent until you press Send there. The app fills in <b>{name}</b>, <b>{job}</b>, <b>{estimate}</b>, <b>{link}</b>, <b>{revisions}</b> and <b>{fee}</b>; in the payment emails also <b>{balance}</b>, <b>{extras}</b> (extra revisions, if any) and <b>{due}</b> (when it's due). Empty a box to get the original wording back.</div>
+      <div style="font-size:11.5px;color:var(--muted);line-height:1.6">The emails you send from a job's "Send to client" box. They open in Gmail or your email app, already written; nothing is sent until you press Send there. The app fills in <b>{name}</b>, <b>{job}</b>, <b>{estimate}</b>, <b>{link}</b>, <b>{revisions}</b> and <b>{fee}</b>; in the payment emails also <b>{balance}</b>, <b>{extras}</b> (extra revisions, if any) and <b>{due}</b> (when it's due). Empty a box to get the original wording back.</div>
       <div id="extraSettings-emails"></div>
     </div>
     <div class="settings-tab-panel" id="stab-reminders">

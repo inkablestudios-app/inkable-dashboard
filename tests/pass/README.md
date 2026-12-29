@@ -33,3 +33,4 @@ Later tests, same setup:
 - `new-t.mjs`: sales tax on the card fee (in the estimate, at checkout, tax-exempt, jobs quoted before, refunds, Reports, the switch in Settings).
 - `new-u.mjs`: rush on top of the minimum charge (amounts, saved jobs, the switch in Settings) and the name on the minimum charge box.
 - `new-v.mjs`: items marked done stay in the Items list after saving, and the installation minimum counts them.
+- `new-w.mjs`: on a computer the emails open in Gmail; phones and the switch in Settings.
