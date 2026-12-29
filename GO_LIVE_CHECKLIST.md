@@ -1,5 +1,7 @@
 # Before switching Stripe to the real (live) account
 
+The app itself went live on Dec 29, 2026; Stripe is what's left.
+
 Do NOT skip these. Tick each one off before taking real payments.
 
 - [ ] In Stripe, switch to Live mode and copy the live secret key (`sk_live_...`).
@@ -10,11 +12,13 @@ Do NOT skip these. Tick each one off before taking real payments.
 - [ ] Create a NEW webhook in Stripe Live mode pointing at
       `https://inkable-dashboard.netlify.app/api/stripe-webhook` (event: `checkout.session.completed`),
       and put its own `whsec_...` signing secret in `STRIPE_WEBHOOK_SECRET`, also marked secret.
+- [ ] In the code first: send a fixed `Stripe-Version` (Stripe's 2026-09-30 version refuses `payment_method_types`, and a live
+      account may use a newer version than the test one) and hide Link (`wallet_options[link][display]=never`), so checkout is cards only.
 - [ ] Redeploy so Netlify picks up the new values.
 - [ ] One real small payment (e.g. $1), check it lands in the Dashboard, then refund it with the ↩ Refund button and check it in Stripe.
 - [ ] Everything under "Before going live" in the handoff is done (payment overwrite fix: done;
       localStorage storage error; owner notification; cash/check "remove fee" option decided).
-- [ ] Database migrations 008 to 019 (estimate visual, checkout, status time, client email, estimate acceptance, client settings columns, agent key, notifications, on-hold date, notification emails, proof opens, acceptance by paying, final payment) applied: on the test address, saving a
+- [x] (Dec 29, live) Database migrations 008 to 019 (estimate visual, checkout, status time, client email, estimate acceptance, client settings columns, agent key, notifications, on-hold date, notification emails, proof opens, acceptance by paying, final payment) applied: on the test address, saving a
       job, saving a client and opening a client link all work. If job saves fail with a server error, the migration
       didn't run. (012 is also added by the clients function on its own if it hasn't run.)
 - [ ] Settings → Shop / Business / Reminders: the new settings (labor per sq ft, customer's material,

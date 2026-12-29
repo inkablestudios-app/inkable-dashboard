@@ -1,4 +1,8 @@
-# Pending changes (on branch wip-v2.38, not deployed)
+# Changes
+
+**Live since Dec 29, 2026** (commit 21cd4e1, owner's OK): everything below, with migrations 008 to 019 applied to the live database.
+Stripe on the live site is not set up yet (GO_LIVE_CHECKLIST.md), so card payments don't work there. Before this, live was the Sep 15 version (52b6d2c).
+Add new, not yet live changes under a "Not live yet" heading here.
 
 - v2.37: six bug fixes (proof page buttons, status race, Sales greying, sync indicator, modals/Escape/tablet drag, contact email).
 - v2.38: Processing Fee checkbox + Settings rate.
