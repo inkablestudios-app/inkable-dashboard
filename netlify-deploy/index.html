@@ -7058,7 +7058,7 @@ function buildClientLinkEmail(jobId,shareUrl){
   const cl=p?getClients().find(c=>c.id===p.clientId):null;
   const meta=getJobMeta(jobId);
   const first=greetingName(cl,p?.state?.form?.billingName);
-  const job=(p&&jobDescOf(p))||p?.name||'your project';
+  const job=(p&&jobDescOf(p))||'your project'; // p.name is the client's own name
   const subject=`Your project with Inkable Studios${p?.estNo?' — '+p.estNo:''}`;
   const depositDue=!!p&&!depositWaived(jobId)&&getJobDepositPct(p)>0&&getProjectAmount(p)>0&&!(getSettled(jobId)>0.005);
   const what=meta.proofLink

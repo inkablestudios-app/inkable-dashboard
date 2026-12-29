@@ -594,3 +594,4 @@ Compared with numbers worked out by hand. The money, tax, cost and owed totals i
 - The email buttons opened an empty tab on a computer with no email app set up. On a computer they now open a new Gmail message, already written, in a new tab, from the shop's account (the email in Settings → Business, when it's a Gmail address). Nothing is sent until you press Send.
 - Phones keep using their own email app. To use a computer's email app instead: Settings → Emails → "Write emails in".
 - Tests: `tests/pass/new-w.mjs`. The test setup now acts as a phone.
+- The "Email link" message called the job by the client's own name when it had no job description ("For Test Client, you can…"). It now says "For your project".
