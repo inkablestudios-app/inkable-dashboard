@@ -604,3 +604,8 @@ Compared with numbers worked out by hand. The money, tax, cost and owed totals i
 - **"No answer on the quote"** counts from the last price or the last time "Email link" was opened, not from the day the estimate was made. The email is also noted in Calls & emails.
 - **The agent's client page:** a refund the client doesn't owe again, and a cancelled job, no longer show as money owed.
 - Tests: `tests/pass/new-x.mjs`. Two older tests now also set the day the quote was last priced.
+
+## Two Production steps from the whiteboard (Dec 29, owner's OK)
+- **Vended tag**, next to Rush and On Hold on the job page, for jobs another shop is making. It shows in the Projects list. The client never sees it.
+- **Marking a job Done with money still owed asks first** and says how much. Yes is there for clients who pay later. No question when it's paid or the job is excluded.
+- Tests: `tests/pass/new-y.mjs`.

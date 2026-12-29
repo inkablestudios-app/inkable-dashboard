@@ -42,7 +42,7 @@ Rules:
 - Everything under `internal` is for Nick only and never goes in an email.
 - It only looks: it can't copy a past job, reopen a quote or change a status. Tell Nick instead.
 - Statuses: `send` (Send Estimate), `art` (Awaiting Artwork), `prep`, `proof`, `awaiting` (Awaiting Proof Approval), `revision`, `approved`, `prod`, `done`, `cancelled`.
-  A lost quote is `cancelled`; `hold` in `tags` means On Hold.
+  A lost quote is `cancelled`; `hold` in `tags` means On Hold, `vended` that another shop is making it.
 
 ## Send work (POST, JSON)
 `price` works out a price and saves nothing. `create-estimate` saves it:

@@ -99,6 +99,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--black);color:var(--text);
 .tag{font-size:9px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 6px;border-radius:3px}
 .tag-rush{background:#7f1d1d;color:#fca5a5}
 .tag-hold{background:#1c1917;color:#a8a29e}
+.tag-vended{background:#1e3a5f;color:#93c5fd}
 .job-date{font-size:11px;color:var(--muted);font-family:'DM Mono',monospace}
 .job-actions{display:flex;gap:6px;justify-content:flex-end}
 .action-btn{background:none;border:1px solid var(--border);color:var(--muted);border-radius:5px;padding:3px 8px;font-size:11px;cursor:pointer;font-family:'DM Sans',sans-serif;white-space:nowrap;transition:all .12s}
@@ -506,6 +507,7 @@ summary.nt-sub{padding:8px 0;cursor:pointer}
 .modal-tag-btn{padding:7px 14px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid var(--border);color:var(--muted);background:none;transition:all .12s;font-family:'DM Sans',sans-serif}
 .modal-tag-btn.active-rush{background:#7f1d1d;color:#fca5a5;border-color:#7f1d1d}
 .modal-tag-btn.active-hold{background:#292524;color:#a8a29e;border-color:#44403c}
+.modal-tag-btn.active-vended{background:#1e3a5f;color:#93c5fd;border-color:#1e3a5f}
 .jp-date{background:var(--dark);border:1px solid var(--border);border-radius:6px;padding:5px 8px;color:var(--text);font-size:12px;font-family:inherit;color-scheme:dark}
 .jp-nodep,.jp-due{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);font-size:12px;color:var(--muted);line-height:1.5}
 #appDialogText{padding-top:24px;font-size:13.5px;line-height:1.55;color:var(--text);white-space:pre-line;overflow-wrap:anywhere}
@@ -2309,6 +2311,7 @@ function renderProjects(){
       <div class="job-tags">
         ${isRush?'<span class="tag tag-rush">RUSH</span>':''}
         ${isHold?'<span class="tag tag-hold">HOLD</span>':''}
+        ${tags.includes('vended')?'<span class="tag tag-vended">VENDED</span>':''}
         ${getEstimateAcceptance(p.id)?'<span class="tag" style="background:#10b98122;color:var(--green)" title="Client accepted the estimate">ACCEPTED</span>':''}
       </div>
       <div class="job-date">${p.savedAt||'—'}</div>
@@ -2375,7 +2378,22 @@ function confirmCancelJob(){
 }
 function quickStatusChange(id, sel){
   if(sel.value==='cancelled'&&getJobMeta(id).status!=='cancelled'){ openCancelJob(id); return; }
-  applyStatusChange(id,sel.value);
+  const status=sel.value;
+  sel.value=getJobMeta(id).status||'send'; // until it's really changed: the pop-up may get a No
+  changeStatus(id,status);
+}
+function changeStatus(id,status){
+  if(!okDoneUnpaid(id,status,()=>changeStatus(id,status)))return;
+  applyStatusChange(id,status);
+}
+// Nothing is installed or handed over until it's paid (workflow whiteboard): marking a job
+// Done with money still owed asks first. Yes is for clients who pay later.
+function okDoneUnpaid(id,status,again){
+  const p=getProjects().find(x=>x.id===id), meta=getJobMeta(id);
+  if(!p||status!=='done'||meta.status==='done'||meta.excluded)return true;
+  const owed=getAmountOwed(p); if(!(owed>0.005))return true;
+  const who=getClients().find(c=>c.id===p.clientId)?.name||p.state?.form?.billingName||'The client';
+  return askFirst(`${who} still owes ${fmt(owed)} on ${p.estNo||'this job'}.\n\nMark it Done anyway? It stays in "Who owes me" until it's paid.`,again,{yes:'Mark it Done'});
 }
 function applyStatusChange(id,status,cancelLine){
   const meta=getJobMeta(id);
@@ -3529,6 +3547,7 @@ function drawJobPage(){
           <span>Created ${escapeHtml(fmtStoredDate(p.savedAt)||'—')}</span>
           ${tags.includes('rush')?'<span class="tag tag-rush">RUSH</span>':''}
           ${tags.includes('hold')?'<span class="tag tag-hold">HOLD</span>':''}
+          ${tags.includes('vended')?'<span class="tag tag-vended">VENDED</span>':''}
           ${acc?`<span style="color:var(--green)">✍️ Accepted by ${escapeHtml(acc.name||'client')}</span>`:''}
         </div>
       </div>
@@ -3605,6 +3624,7 @@ function drawJobPage(){
           <div class="cp-actions" style="margin-top:10px">
             <button class="modal-tag-btn${tags.includes('rush')?' active-rush':''}" onclick="jpToggleTag('${pid}','rush')">🔥 Rush</button>
             <button class="modal-tag-btn${tags.includes('hold')?' active-hold':''}" onclick="jpToggleTag('${pid}','hold')">⏸ On Hold</button>
+            <button class="modal-tag-btn${tags.includes('vended')?' active-vended':''}" onclick="jpToggleTag('${pid}','vended')" title="Another shop is making it">🚚 Vended</button>
           </div>
         </div>
         <div class="cp-section"><span>Payments (${payments.length})</span><button class="pay-record-btn" onclick="openPaymentModal('${pid}')">＋ Add</button></div>
@@ -9613,7 +9633,7 @@ function printProjectsList(){
     const cl=clients.find(c=>c.id===p.clientId);
     const clientName=cl?cl.name:(p.state?.form?.billingName||'—');
     const statusLabel=STATUS_LABELS[meta.status]||meta.status;
-    const tags=(meta.tags||[]).map(t=>t==='rush'?'🔥 Rush':t==='hold'?'⏸ Hold':t==='nodeposit'?'No deposit':t).join(', ');
+    const tags=(meta.tags||[]).map(t=>t==='rush'?'🔥 Rush':t==='hold'?'⏸ Hold':t==='vended'?'🚚 Vended':t==='nodeposit'?'No deposit':t).join(', ');
     const installDate=meta.installDate?new Date(meta.installDate+'T00:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'—';
     return `<tr>
       <td>${escapeHtml(clientName)}</td>
