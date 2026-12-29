@@ -613,3 +613,9 @@ Compared with numbers worked out by hand. The money, tax, cost and owed totals i
 - **Vended tag**, next to Rush and On Hold on the job page, for jobs another shop is making. It shows in the Projects list. The client never sees it.
 - **Marking a job Done with money still owed asks first** and says how much. Yes is there for clients who pay later. No question when it's paid or the job is excluded.
 - Tests: `tests/pass/new-y.mjs`.
+
+## Refreshing stays where you are (Dec 29, owner's request; not on the live site yet)
+- Refreshing the Dashboard went back to Projects every time. Now it stays on the same tab, job or client, at the same spot on the page, with the same search, filter, sorting and Reports period. "← Back" still goes where it did.
+- An open estimate or Settings comes back too, right after the sync, so it opens with the latest from the server. Changes not saved are not kept: the browser asks before refreshing, as before.
+- A newly opened Dashboard, or one you logged out of, still starts at Projects.
+- Tests: `tests/pass/same-place.cjs`.

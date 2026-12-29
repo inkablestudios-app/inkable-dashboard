@@ -4866,7 +4866,8 @@ function showApp(){
   authExpiredShown=false;
   document.getElementById('authGate').style.display='none';
   document.getElementById('appShell').style.display='flex';
-  pullFromServerOnLoad();
+  restorePlace();
+  pullFromServerOnLoad().then(restorePlaceWindow);
 }
 async function checkAuthOnLoad(){
   const token=localStorage.getItem(AUTH_TOKEN_KEY);
@@ -4930,6 +4931,7 @@ async function submitAuthGate(){
 function logout(){
   dropDriveAccess();
   localStorage.removeItem(AUTH_TOKEN_KEY);
+  placeReady=false; sessionStorage.removeItem(PLACE_KEY); // logging out starts over at Projects
   location.reload();
 }
 // The server stopped accepting this device's login (it expired, or the
@@ -5731,9 +5733,90 @@ function showNeedsYou(){
   setStatusFilter('needs',document.getElementById('needsFilterPill'));
 }
 
+// ── Same place after a refresh ────────────────────────────────────────
+// Refreshing used to land on Projects. The place is noted when the page goes
+// away and put back when it loads. sessionStorage: each browser tab has its
+// own, and a newly opened Dashboard still starts at Projects.
+const PLACE_KEY='inkable_place';
+const PLACE_SCROLL=['.main','#tab-projects .job-list','#tab-sales .job-list','#installs-list','#client-profile','#job-page'];
+let placeReady=false;  // put back already: from here on it can be noted again
+let placeWindow=null;  // the estimate or Settings still to reopen
+let placeScroll=null;
+function currentPlaceWindow(){
+  if(document.getElementById('settingsOverlay').classList.contains('open'))
+    return {settings:document.querySelector('.settings-tab-panel.active')?.id.replace(/^stab-/,'')||'shop'};
+  if(!pricerIsOpen())return null;
+  if(pricerState.editingId)return {edit:pricerState.editingId};
+  // A new estimate never saved: only an untouched one can be reopened as it was.
+  return pricerHasUnsavedChanges()?null:{blankFor:pricerState.clientId||''};
+}
+function notePlace(){
+  if(!placeReady)return;
+  const place={
+    tab:document.querySelector('.tab-content.active')?.id.replace(/^tab-/,'')||'projects',
+    job:jobPageId, back:jobPageReturn, client:clientProfileId, clientFilter:clientProfileFilter,
+    filter:currentFilter, search:document.getElementById('search-input').value, sortCol, sortDir,
+    salesView, period:currentReportsPeriod, periodBack:reportsPeriodOffset,
+    scroll:placeScroll||PLACE_SCROLL.map(q=>document.querySelector(q)?.scrollTop||0),
+    window:placeWindow||currentPlaceWindow(),
+  };
+  try{ sessionStorage.setItem(PLACE_KEY,JSON.stringify(place)); }catch(e){}
+}
+function putScrollBack(){
+  placeScroll?.forEach((y,i)=>{ const el=document.querySelector(PLACE_SCROLL[i]); if(el&&y)el.scrollTop=y; });
+}
+// Right away, from this device's copy of the jobs.
+function restorePlace(){
+  if(placeReady)return; // logging in again after the login expired: still where it was
+  placeReady=true;
+  let p=null; try{ p=JSON.parse(sessionStorage.getItem(PLACE_KEY)); }catch(e){}
+  if(!p)return;
+  try{
+    document.getElementById('search-input').value=p.search||'';
+    if(p.sortCol&&(p.sortCol!==sortCol||p.sortDir!==sortDir)){ sortCol=p.sortCol; sortDir=p.sortDir==='asc'?'desc':'asc'; sortBy(p.sortCol); }
+    const pill=document.querySelector(`#tab-projects .filter-pill[data-status="${p.filter}"]`);
+    if(pill)setStatusFilter(p.filter,pill);
+    salesView=p.salesView==='owed'?'owed':'all';
+    const period=document.querySelector(`#reports-period-row [data-period="${p.period}"]`);
+    if(period){ setReportsPeriod(p.period,period); reportsPeriodOffset=p.periodBack||0; }
+    if(p.client&&getClients().some(c=>c.id===p.client)){ clientProfileId=p.client; clientProfileFilter=p.clientFilter||'all'; }
+    if(p.tab==='job-page'){
+      openJobPage(p.job);
+      if(jobPageVisible()){ jobPageReturn=p.back||'projects'; renderJobPage(); } // "← Back" still goes where it did
+    }else if(p.tab==='client-profile'){
+      if(clientProfileId){ openClientProfile(clientProfileId); setClientProfileFilter(p.clientFilter||'all'); }
+      else switchTab('clients');
+    }else if(document.getElementById('tab-'+p.tab))switchTab(p.tab);
+    placeScroll=p.scroll||null; putScrollBack();
+    placeWindow=p.window||null;
+  }catch(e){ console.warn('Could not go back to the same place:',e); }
+}
+// The estimate or Settings only after the sync, so they open with the latest
+// from the server and not this device's older copy. Not if something else was
+// clicked meanwhile.
+function restorePlaceWindow(){
+  if(document.getElementById('authGate').style.display!=='none')return; // after logging in
+  putScrollBack(); placeScroll=null;
+  const win=placeWindow; placeWindow=null;
+  if(!win)return;
+  if(win.settings){
+    const btn=[...document.querySelectorAll('.settings-tab')].find(b=>b.getAttribute('onclick').includes(`'${win.settings}'`));
+    openSettings(); if(btn)switchSettingsTab(win.settings,btn);
+  }else if(win.edit)editInPricer(win.edit);
+  else proceedNewEstimate(null,getClients().some(c=>c.id===win.blankFor)?win.blankFor:'');
+}
+['click','keydown'].forEach(t=>document.addEventListener(t,e=>{
+  if(placeReady&&!e.target?.closest?.('#authGate')){ placeWindow=null; placeScroll=null; }
+},true));
+['wheel','touchmove'].forEach(t=>document.addEventListener(t,()=>{ placeScroll=null; },{capture:true,passive:true}));
+window.addEventListener('pagehide',notePlace);
+// Phones can drop a page in the background without a "pagehide".
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden')notePlace(); });
+
 // ── Init ──────────────────────────────────────────────────────────────
 renderProjects();
-checkAuthOnLoad();
+// Once the whole page is read: going back to a job or an estimate needs all of it.
+document.addEventListener('DOMContentLoaded',checkAuthOnLoad);
 
 // Keep things current while the Dashboard sits open — a client responding
 // to a proof, or a change made from another device, has no other way to
