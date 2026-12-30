@@ -1,6 +1,7 @@
 import { db } from "./_shared/db.js";
 import crypto from "node:crypto";
 import { startMoneyIn } from "./_shared/pay.js";
+import { stripeHeaders } from "./_shared/stripe.js";
 
 
 // Stripe signs webhooks as "t=<timestamp>,v1=<hmac>". Verifying this
@@ -46,7 +47,7 @@ async function getStripeFee(session, amount) {
   try {
     const res = await fetch(
       `https://api.stripe.com/v1/payment_intents/${encodeURIComponent(session.payment_intent)}?expand[]=latest_charge.balance_transaction`,
-      { headers: { Authorization: "Basic " + Buffer.from(key + ":").toString("base64") } }
+      { headers: stripeHeaders(key) }
     );
     const pi = await res.json();
     const cents = pi?.latest_charge?.balance_transaction?.fee;

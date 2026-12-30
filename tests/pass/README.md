@@ -36,4 +36,5 @@ Later tests, same setup:
 - `new-w.mjs`: on a computer the emails open in Gmail; phones and the switch in Settings.
 - `new-x.mjs`: the whiteboard check of Dec 29 (the deposit moves the job to Awaiting Artwork, approving the current proof after asking for changes, a new size isn't a revision, the quote reminder counts from sending, what the agent sees as owed).
 - `new-y.mjs`: the Vended tag, and the question before an unpaid job is marked Done.
+- `new-z.mjs`: what the app sends to Stripe (cards only, no Link, one fixed Stripe version).
 - `same-place.cjs`: refreshing keeps the same place, computer and phone (real Chromium, a stand-in server; needs only Playwright: `node same-place.cjs`).

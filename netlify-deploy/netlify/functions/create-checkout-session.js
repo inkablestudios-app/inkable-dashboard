@@ -1,4 +1,5 @@
 import { db } from "./_shared/db.js";
+import { stripeHeaders } from "./_shared/stripe.js";
 import { jobDepositPct, depositAmount, settledSoFar, needsAcceptance, isProofing, nextPayment, cardFeeFor, STRIPE_MIN, toCents, withWaiver, withCharges, baseTotalOf, estimateValidity, acceptName } from "./_shared/pay.js";
 
 
@@ -14,10 +15,7 @@ async function stripeRequest(path, params) {
   const body = new URLSearchParams(params);
   const res = await fetch(`${STRIPE_API}${path}`, {
     method: "POST",
-    headers: {
-      "Authorization": "Basic " + Buffer.from(secretKey + ":").toString("base64"),
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
+    headers: stripeHeaders(secretKey, { "Content-Type": "application/x-www-form-urlencoded" }),
     body: body.toString(),
   });
   const data = await res.json();
@@ -30,7 +28,7 @@ async function stripeRequest(path, params) {
 async function checkoutWasPaid(sessionId) {
   try {
     const res = await fetch(`${STRIPE_API}/checkout/sessions/${encodeURIComponent(sessionId)}`, {
-      headers: { "Authorization": "Basic " + Buffer.from(process.env.STRIPE_SECRET_KEY + ":").toString("base64") },
+      headers: stripeHeaders(process.env.STRIPE_SECRET_KEY),
     });
     if (!res.ok) return false;
     const s = await res.json();
@@ -161,6 +159,9 @@ export default async (req) => {
       // Cards only (Apple Pay / Google Pay included): they're confirmed on
       // the spot, unlike bank debits that can still fail days later.
       "payment_method_types[0]": "card",
+      // Without Link: it adds bank payments and Klarna to a card checkout, and a
+      // "Save my information" box that's already ticked.
+      "wallet_options[link][display]": "never",
       // A checkout left open can't be paid later, after the balance changed
       // (30 minutes is Stripe's minimum).
       "expires_at": String(Math.floor(Date.now() / 1000) + 31 * 60),

@@ -1,6 +1,7 @@
 import { db } from "./_shared/db.js";
 import { requireAuth } from "./_shared/auth.js";
 import { toCents } from "./_shared/pay.js";
+import { stripeHeaders } from "./_shared/stripe.js";
 
 // Sends money back to the client's card through Stripe and records it on the
 // job as a negative payment. Needs the Dashboard login: the AI agent's key and
@@ -16,11 +17,10 @@ async function stripe(path, params, idempotencyKey) {
   if (!key) throw new Error("STRIPE_SECRET_KEY is not configured");
   const res = await fetch(STRIPE_API + path, {
     ...(params ? { method: "POST", body: new URLSearchParams(params).toString() } : {}),
-    headers: {
-      Authorization: "Basic " + Buffer.from(key + ":").toString("base64"),
+    headers: stripeHeaders(key, {
       ...(params ? { "Content-Type": "application/x-www-form-urlencoded" } : {}),
       ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
-    },
+    }),
   });
   const data = await res.json();
   if (!res.ok) {

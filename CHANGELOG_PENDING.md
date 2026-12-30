@@ -4,6 +4,12 @@
 Stripe on the live site is not set up yet (GO_LIVE_CHECKLIST.md), so card payments don't work there. Before this, live was the Sep 15 version (52b6d2c).
 Add new, not yet live changes under a "Not live yet" heading here.
 
+## Not live yet
+- Card checkout is cards only: Link is hidden, which brought bank payments, Klarna and a ticked "Save my information". Every call to Stripe uses one
+  fixed Stripe version (`_shared/stripe.js`). Tests: `new-z.mjs`. Not tried against Stripe itself yet.
+
+## Live
+
 - v2.37: six bug fixes (proof page buttons, status race, Sales greying, sync indicator, modals/Escape/tablet drag, contact email).
 - v2.38: Processing Fee checkbox + Settings rate.
 - Stripe Checkout payments (create-checkout-session, stripe-webhook, proof page pay buttons).

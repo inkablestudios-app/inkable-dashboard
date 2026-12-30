@@ -6,14 +6,16 @@ Do NOT skip these. Tick each one off before taking real payments.
 
 - [ ] In Stripe, switch to Live mode and copy the live secret key (`sk_live_...`).
 - [ ] In Netlify (Project configuration > Environment variables), edit `STRIPE_SECRET_KEY`:
-      paste the key in the **Value** box (not the Key/name box), and tick
+      choose a different value for each deploy context, paste the key in **Production** only (Branch deploys keeps the
+      test key, for the test address), and tick
       **"Contains secret values"** so it is hidden. (The test key had to be stored
       as a normal, visible value because Netlify's tools would not save it as secret.)
 - [ ] Create a NEW webhook in Stripe Live mode pointing at
-      `https://inkable-dashboard.netlify.app/api/stripe-webhook` (event: `checkout.session.completed`),
-      and put its own `whsec_...` signing secret in `STRIPE_WEBHOOK_SECRET`, also marked secret.
-- [ ] In the code first: send a fixed `Stripe-Version` (Stripe's 2026-09-30 version refuses `payment_method_types`, and a live
-      account may use a newer version than the test one) and hide Link (`wallet_options[link][display]=never`), so checkout is cards only.
+      `https://inkable-dashboard.netlify.app/api/stripe-webhook` (events: `checkout.session.completed` and `checkout.session.async_payment_succeeded`;
+      payload format **Snapshot**, not Thin),
+      and put its own `whsec_...` signing secret in `STRIPE_WEBHOOK_SECRET`, Production only, also marked secret.
+- [ ] Done in the code Dec 30 (`_shared/stripe.js`: fixed Stripe version; Link hidden, so cards only). Try it with the test key on the test
+      address BEFORE it goes live: one checkout, one payment, one refund.
 - [ ] Redeploy so Netlify picks up the new values.
 - [ ] One real small payment (e.g. $1), check it lands in the Dashboard, then refund it with the ↩ Refund button and check it in Stripe.
 - [ ] Everything under "Before going live" in the handoff is done (payment overwrite fix: done;
