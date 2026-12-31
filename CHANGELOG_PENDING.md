@@ -1,15 +1,16 @@
 # Changes
 
 **Live since Dec 29, 2026** (commit 21cd4e1, owner's OK): everything below, with migrations 008 to 019 applied to the live database.
-Stripe on the live site is not set up yet (GO_LIVE_CHECKLIST.md), so card payments don't work there. Before this, live was the Sep 15 version (52b6d2c).
+Stripe's live keys are set up since Dec 31 (GO_LIVE_CHECKLIST.md). Before this, live was the Sep 15 version (52b6d2c).
 Add new, not yet live changes under a "Not live yet" heading here.
 
 ## Not live yet
-- Card checkout is cards only: Link is hidden, which brought bank payments, Klarna and a ticked "Save my information". Every call to Stripe uses one
-  fixed Stripe version (`_shared/stripe.js`). Tests: `new-z.mjs`. Not tried against Stripe itself yet.
+(nothing)
 
 ## Live
 
+- Card checkout is cards only: Link is hidden, which brought bank payments, Klarna and a ticked "Save my information". Every call to Stripe uses one
+  fixed Stripe version (`_shared/stripe.js`). Tests: `new-z.mjs`. Live since Dec 31 (f09ec7c); the live checkout page opens, cards only. Still to do: one real payment and refund (EST-1005, Stripe Test).
 - v2.37: six bug fixes (proof page buttons, status race, Sales greying, sync indicator, modals/Escape/tablet drag, contact email).
 - v2.38: Processing Fee checkbox + Settings rate.
 - Stripe Checkout payments (create-checkout-session, stripe-webhook, proof page pay buttons).
@@ -620,7 +621,7 @@ Compared with numbers worked out by hand. The money, tax, cost and owed totals i
 - **Marking a job Done with money still owed asks first** and says how much. Yes is there for clients who pay later. No question when it's paid or the job is excluded.
 - Tests: `tests/pass/new-y.mjs`.
 
-## Refreshing stays where you are (Dec 29, owner's request; not on the live site yet)
+## Refreshing stays where you are (Dec 29, owner's request; live since Dec 31)
 - Refreshing the Dashboard went back to Projects every time. Now it stays on the same tab, job or client, at the same spot on the page, with the same search, filter, sorting and Reports period. "← Back" still goes where it did.
 - An open estimate or Settings comes back too, right after the sync, so it opens with the latest from the server. Changes not saved are not kept: the browser asks before refreshing, as before.
 - A newly opened Dashboard, or one you logged out of, still starts at Projects.
