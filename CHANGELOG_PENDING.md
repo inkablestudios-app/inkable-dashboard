@@ -6,7 +6,10 @@ Add new, not yet live changes under a "Not live yet" heading here.
 
 ## Not live yet
 
-(nothing)
+- **Backup reminder** (Nick, Jan 1): only in the bell, under "Reminders". "Needs you" in Projects now lists only projects and clients waiting for an estimate.
+  How often is picked in Settings → Data, under Download Backup (every week, 2 weeks, month, 3 months, never; starts at every week). It replaces the "30 days"
+  box in the Reminders tab; an old saved number there is ignored. Counted in whole days from the last download, only while the Dashboard is open: nothing runs
+  on the server. No migration. Tests: `notifications.mjs` (N6).
 
 ## Live
 

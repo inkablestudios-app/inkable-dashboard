@@ -5343,7 +5343,7 @@ function readJSONKey(key,fallback){
 }
 function getNotifData(){ return {proofs:{},agent:[],states:{},...readJSONKey(NOTIF_KEY,{})}; }
 function escAttr(s){ return escapeHtml(s).replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
-let notifs={needs:[],news:[],history:[],groups:[]};
+let notifs={needs:[],news:[],history:[],general:[],groups:[]}; // general: reminders about no project (the backup)
 const LOOSE='new:'; // home of a notification with no project yet: this + the client's name
 let notifSignature='';
 
@@ -5358,8 +5358,15 @@ function quoteSentAt(p){
   const mail=p.clientId?getClientLog(p.clientId).filter(e=>e.jobId===p.id&&e.type==='email'&&(e.note||'').startsWith(QUOTE_MAIL)).map(e=>Number(String(e.id).split('_')[1])||0):[];
   return Math.max(quoted,...mail);
 }
+// When the next backup reminder is due (Settings → Data): a time, 0 = no backup yet, null = reminder off.
+function backupDueAt(){
+  const every=Number(setting('backupEveryDays'))||0, last=Number(getPricingData().lastBackupAt)||0;
+  if(!every)return null;
+  if(!last)return 0;
+  const d=new Date(last); return new Date(d.getFullYear(),d.getMonth(),d.getDate()+every).getTime();
+}
 function computeReminders(){
-  const{overdueBalanceDays,backupReminderDays}=getReminderSettings();
+  const{overdueBalanceDays}=getReminderSettings();
   const quoteWait=Math.floor(Number(setting('quoteWaitDays'))||0), balanceWait=Math.floor(Number(setting('balanceWaitDays'))||0), proofWait=Math.floor(Number(setting('proofWaitDays'))||0);
   const now=new Date(), holdMonths=Math.floor(Number(setting('holdMonths'))||0);
   const projects=getProjects();
@@ -5367,14 +5374,13 @@ function computeReminders(){
   const reminders=[];
   const nDays=n=>n+' day'+(n===1?'':'s');
 
-  // Backup nudge — only once there's something worth backing up.
-  if(projects.length){
-    const last=getPricingData().lastBackupAt;
-    const days=last?Math.floor((now-last)/86400000):null;
-    if(days===null||days>=backupReminderDays){
-      const message=days===null?'You haven\'t downloaded a backup yet':`Last backup was ${days} days ago — time for a new one`;
-      reminders.push({type:'backup',key:'backup',projectId:'__backup',estNo:'Settings → Data',message,short:message});
-    }
+  // Backup nudge — only once there's something worth backing up. Counted in
+  // calendar days, so a weekly one comes back on the same weekday, any hour.
+  const due=backupDueAt();
+  if(projects.length&&due!==null&&now>=due){
+    const last=Number(getPricingData().lastBackupAt)||0, days=Math.round((new Date().setHours(0,0,0,0)-new Date(last).setHours(0,0,0,0))/86400000);
+    const message=last?`Last backup was ${nDays(days)} ago. Time for a new one.`:'You haven\'t downloaded a backup yet';
+    reminders.push({type:'backup',key:'backup',projectId:'__backup',estNo:'Settings → Data',message,short:message});
   }
 
   projects.forEach(p=>{
@@ -5449,7 +5455,7 @@ const NOTIF_LOOK={question:['\u{F2753}',0],changes:['✎',1],todo:['\u{FF4CC}',2
 function buildNotifs(){
   const {proofs,agent,states}=getNotifData();
   const projects=getProjects(), byId=new Map(projects.map(p=>[p.id,p])), clients=new Map(getClients().map(c=>[c.id,c])), meta=getMeta();
-  const now=Date.now(), needs=[], news=[], history=[];
+  const now=Date.now(), needs=[], news=[], history=[], general=[];
   const whoOf=p=>{ const cl=p&&clients.get(p.clientId); return cl?cl.name:(p?.state?.form?.billingName||p?.estNo||p?.name||''); };
   const item=(key,type,p,at,text,more)=>({key,type,group:key,home:p?p.id:'',projectId:p?p.id:'',estNo:p?.estNo||'',who:whoOf(p),at:Number(at)||0,text,...more});
   const addNeed=n=>{ const s=states[n.key]||{}; if(!s.doneAt&&!(s.snoozeUntil>now))needs.push(n); };
@@ -5497,8 +5503,9 @@ function buildNotifs(){
     });
   });
   computeReminders().forEach(r=>{
-    const p=byId.get(r.projectId);
-    addNeed(item(r.key,r.type,p,r.at||0,r.short,p?{}:{who:'Backup',estNo:r.estNo}));
+    // Not about a project: only in the bell, never in "Needs you".
+    if(r.type==='backup'){ general.push(item(r.key,r.type,null,0,r.short,{who:'Backup',estNo:r.estNo,icon:NOTIF_LOOK.backup[0]})); return; }
+    addNeed(item(r.key,r.type,byId.get(r.projectId),r.at||0,r.short));
   });
   needs.forEach(n=>{ n.icon=NOTIF_LOOK[n.type]?.[0]||'•'; n.rank=NOTIF_LOOK[n.type]?.[1]??8; });
   history.forEach(n=>{ n.icon=n.icon||NOTIF_LOOK[n.type]?.[0]||'•'; });
@@ -5507,7 +5514,7 @@ function buildNotifs(){
   // The bell's rows: one per group. News from an email that also asks something isn't counted twice.
   const groups=new Map();
   [...needs,...news].forEach(n=>{ const g=groups.get(n.group); if(g)g.items.push(n);else groups.set(n.group,{need:n.rank!=null,items:[n]}); });
-  notifs={needs,news,history,groups:[...groups.values()]};
+  notifs={needs,news,history,general,groups:[...groups.values()]};
   return notifs;
 }
 // Called after anything that can change the list. Redraws the projects only
@@ -5515,7 +5522,7 @@ function buildNotifs(){
 function refreshReminders(){
   buildNotifs();
   renderNotificationBell();
-  const sig=JSON.stringify([notifs.needs,notifs.news]);
+  const sig=JSON.stringify([notifs.needs,notifs.news,notifs.general]);
   if(sig===notifSignature)return;
   notifSignature=sig;
   if(document.getElementById('tab-projects')?.classList.contains('active')||jobPageVisible())renderProjects();
@@ -5558,7 +5565,7 @@ function notifTime(at){
   const d=new Date(at), same=d.toDateString()===new Date().toDateString();
   return d.toLocaleString('en-US',same?{hour:'numeric',minute:'2-digit'}:{month:'short',day:'numeric'});
 }
-function findNotif(key){ return [...notifs.needs,...notifs.news,...notifs.history].find(n=>n.key===key); }
+function findNotif(key){ return [...notifs.needs,...notifs.news,...notifs.history,...notifs.general].find(n=>n.key===key); }
 // iPads usually call themselves a Mac; no real Mac has a touch screen.
 function isAppleTouch(){ return /iPhone|iPod|iPad/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1); }
 // An iPhone or iPad opens mail.google.com links as a website: the Gmail app only answers to its own
@@ -5604,7 +5611,6 @@ function notifCard(n,inGroup){
     if(over&&m.status!=='done')acts+=btn('canceljob','Close the job');
   }
   if(need&&n.type==='hold')acts=btn('canceljob','Cancel the job');
-  if(need&&n.type==='backup')acts=btn('backup','Open Settings');
   if(need&&!editing)acts+=btn('snooze',`Remind me in ${SNOOZE_DAYS} days`,' style="color:var(--muted)"');
   if(unread)acts=btn('read','✓ Got it');
   if(!inGroup)acts+=notifLinks(n.link);
@@ -5617,7 +5623,6 @@ function notifCard(n,inGroup){
 function notifAct(el,act){
   const key=el.closest('[data-nkey]')?.dataset.nkey, n=findNotif(key), now=Date.now();
   if(!n)return;
-  if(act==='backup'){ openNotifBackup(); return; }
   const mail={followup:'followup',payreminder:'reminder',payinvoice:'invoice'}[act];
   if(mail){
     const link=clientLinkCache[n.projectId];
@@ -5676,7 +5681,7 @@ function looseNeedRows(){
   const q=(document.getElementById('search-input')?.value||'').toLowerCase().trim(), seen=new Set();
   return notifs.needs.filter(n=>!n.projectId&&!seen.has(n.home)&&seen.add(n.home)&&(!q||notifWho(n).toLowerCase().includes(q)))
     .map(n=>`<div class="job-row" style="display:flex" data-nkey="${escAttr(n.key)}" onclick="openNotif(findNotif(this.dataset.nkey))">
-      <div class="job-client" style="min-width:0">${escapeHtml(notifWho(n))}${n.home?projectNotifDot(n.home):'<span class="nt-dot nt-need"></span>'}<div style="font-size:11px;font-weight:400;color:var(--muted)">${n.home?'No estimate yet':'Settings'}</div></div></div>`).join('');
+      <div class="job-client" style="min-width:0">${escapeHtml(notifWho(n))}${projectNotifDot(n.home)}<div style="font-size:11px;font-weight:400;color:var(--muted)">No estimate yet</div></div></div>`).join('');
 }
 function drawLoosePage(el){
   el.innerHTML=`<div class="cp-head"><div style="min-width:0">
@@ -5723,7 +5728,7 @@ function keepNotifFocus(draw){
 function renderNotificationBell(){
   const badge=document.getElementById('notifBadge');
   if(!badge)return;
-  const total=bellGroups().length;
+  const total=bellGroups().length+notifs.general.length;
   badge.textContent=total>99?'99+':total;
   badge.style.display=total?'flex':'none';
   // "Needs you" filter above the projects, only while something does
@@ -5743,7 +5748,8 @@ function bellShortHtml(){
   return (needs.length?`<div class="nt-head">Needs you</div>`+needs.slice(0,BELL_NEEDS).map(row).join(''):'')
     +(needs.length>BELL_NEEDS?`<button class="nt-foot" onclick="event.stopPropagation();showNeedsYou()">See all ${needs.length}</button>`:'')
     +(news.length?`<div class="nt-head"><span>New</span><button onclick="event.stopPropagation();markNewsRead(bellGroups().filter(g=>!g.need).flatMap(g=>g.items))">Mark all read</button></div>`+news.slice(0,BELL_NEWS).map(row).join('')+(moreNews>0?`<div class="nt-sub" style="padding:4px 12px">and ${moreNews} more, on their projects</div>`:''):'')
-    +(!groups.length?'<div style="padding:16px;font-size:12px;color:var(--muted);text-align:center">Nothing new</div>':'')
+    +(notifs.general.length?'<div class="nt-head">Reminders</div>'+notifs.general.map(n=>bellRow(n,n.text)).join(''):'')
+    +(!groups.length&&!notifs.general.length?'<div style="padding:16px;font-size:12px;color:var(--muted);text-align:center">Nothing new</div>':'')
     +(bellHistory().length?`<button class="nt-foot" onclick="event.stopPropagation();notifView='history';renderNotificationBell()">History</button>`:'');
 }
 // Answered questions are in their project's own history. Only a client with no estimate yet keeps a row here (just the
@@ -6174,6 +6180,8 @@ const EXTRA_SETTINGS=[
   {key:'mailRevision',def:PROOF_MAILS.revision.text,kind:'mail',tab:'emails',group:'Proof emails',label:'Extra revision cost',needs:'{fee}'},
   {key:'mailInvoice',def:PAY_MAILS.invoice.text,kind:'mail',tab:'emails',group:'Payment emails',label:'Final invoice',needs:'{link}'},
   {key:'mailPayReminder',def:PAY_MAILS.reminder.text,kind:'mail',tab:'emails',group:'Payment emails',label:'Payment reminder',needs:'{link}'},
+  // Data tab
+  {key:'backupEveryDays',def:7,kind:'select',tab:'data',group:'',label:'Remind me to back up',help:'Shows in the bell when it\'s time. The next one counts from your last download.',options:[[7,'Every week'],[14,'Every 2 weeks'],[30,'Every month'],[90,'Every 3 months'],[0,'Never']]},
   // Reminders tab
   {key:'installReminderDays',def:1,kind:'int',tab:'reminders',group:'More reminders',label:'Upcoming install',help:'Remind me this many days before an install. 0 = off.',post:'days'},
   {key:'quoteWaitDays',def:3,kind:'int',tab:'reminders',group:'More reminders',label:'Quote or artwork waiting on the client',help:'Remind me when a quote has no answer, or the artwork hasn\'t arrived, after this many days. 0 = off.',post:'days'},
@@ -6237,7 +6245,7 @@ function parseSchedule(text){
   return Math.abs(parts.reduce((a,b)=>a+b,0)-100)<0.001?parts:null;
 }
 function renderExtraSettings(){
-  ['shop','business','themes','emails','reminders'].forEach(tab=>{
+  ['shop','business','themes','emails','data','reminders'].forEach(tab=>{
     const box=document.getElementById('extraSettings-'+tab); if(!box||!settingsDraft)return;
     let html='', group='';
     EXTRA_SETTINGS.filter(e=>e.tab===tab).forEach(e=>{
@@ -6393,15 +6401,11 @@ function getBusinessInfo(){
   return out;
 }
 
-// Two independent thresholds — how many days before a quiet estimate or
-// an unpaid balance is worth a nudge. Kept separate on purpose: money
-// owed and a client who's gone quiet aren't the same kind of "overdue"
-// and don't belong on the same clock.
+// How many days before an unpaid balance is worth a nudge.
 function getReminderSettings(){
   const pd=getPricingData();
   return{
     overdueBalanceDays:pd.overdueBalanceDays??14,
-    backupReminderDays:pd.backupReminderDays??30,
   };
 }
 
@@ -6430,7 +6434,6 @@ function openSettings(){
     installSqftStandard:pd.installSqftStandard??100,
     installSqftAdvanced:pd.installSqftAdvanced??20,
     overdueBalanceDays:pd.overdueBalanceDays??14,
-    backupReminderDays:pd.backupReminderDays??30,
     processingFeeRate:pd.processingFeeRate??2.9,
     taxRate:pd.taxRate??8.25,
     depositPct:pd.depositPct??50,
@@ -6470,7 +6473,8 @@ function renderBackupSummary(){
   if(!el)return;
   const projects=getProjects().length;
   const clients=getClients().length;
-  el.textContent=`Currently: ${projects} project${projects!==1?'s':''}, ${clients} client${clients!==1?'s':''}`;
+  const last=Number(getPricingData().lastBackupAt)||0;
+  el.textContent=`Currently: ${projects} project${projects!==1?'s':''}, ${clients} client${clients!==1?'s':''} · Last backup: ${last?new Date(last).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'none yet'}`;
 }
 function exportAllData(){
   const data={};
@@ -6491,6 +6495,7 @@ function exportAllData(){
   const pd={...getPricingData(),lastBackupAt:Date.now()};
   localStorage.setItem(PRICING_KEY,JSON.stringify(pd));
   syncPricingToServer({patch:{lastBackupAt:pd.lastBackupAt}});
+  renderBackupSummary();
   refreshReminders();
 }
 function handleRestoreFile(event){
@@ -7621,7 +7626,6 @@ function renderSettingsPanel(){
   set('settingInstallSqftStandard',s.installSqftStandard);
   set('settingInstallSqftAdvanced',s.installSqftAdvanced);
   set('settingOverdueBalanceDays',s.overdueBalanceDays);
-  set('settingBackupReminderDays',s.backupReminderDays);
   set('settingProcessingFeeRate',s.processingFeeRate);
   set('settingTaxRate',s.taxRate);
   set('settingDepositPct',s.depositPct);
@@ -7735,7 +7739,6 @@ function saveSettings(){
   s.installSqftStandard=num('settingInstallSqftStandard',s.installSqftStandard??100);
   s.installSqftAdvanced=num('settingInstallSqftAdvanced',s.installSqftAdvanced??20);
   s.overdueBalanceDays=num('settingOverdueBalanceDays',s.overdueBalanceDays??14);
-  s.backupReminderDays=Math.max(1,num('settingBackupReminderDays',s.backupReminderDays??30));
   s.processingFeeRate=num('settingProcessingFeeRate',s.processingFeeRate??2.9);
   s.taxRate=num('settingTaxRate',s.taxRate??8.25);
   s.depositPct=Math.min(100,Math.max(0,num('settingDepositPct',s.depositPct??50))); // 0 = no deposit, pay at completion
@@ -7772,6 +7775,7 @@ function saveSettings(){
   // If the pricer is open, refresh its material dropdowns + totals so the
   // new prices apply immediately without needing to reopen the job.
   refreshOpenPricerAfterSettingsSave();
+  refreshReminders(); // a changed number of days shows at once
 
   const btn=document.querySelector('.settings-topbar .btn-primary');
   if(btn){const orig=btn.textContent;btn.textContent='\u{F2705} Saved';setTimeout(()=>{btn.textContent=orig;},2500);}
@@ -11220,13 +11224,14 @@ function drawTotalsBlock(doc,W,M,y,d,onNewPage){
 
       <div class="settings-section-title">Backup &amp; restore</div>
       <div style="font-size:11px;color:var(--muted);margin-bottom:16px;line-height:1.6">
-        Your data lives in the cloud database and syncs to every device you log in on. A backup file is an extra safety copy you keep yourself: download one every month or so and keep it somewhere safe (email it to yourself, or save it to Drive).</div>
+        Your data lives in the cloud database and syncs to every device you log in on. A backup file is an extra safety copy you keep yourself: download one regularly and keep it somewhere safe (email it to yourself, or save it to Drive).</div>
 
       <div style="background:var(--dark);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:14px">
         <div style="font-weight:700;font-size:13px;margin-bottom:4px">Export a backup</div>
         <div style="font-size:11px;color:var(--muted);margin-bottom:12px;line-height:1.5">Saves every project, client, payment record, and rate setting to one file. Keep it somewhere safe — email it to yourself, save it to cloud storage, whatever's easiest.</div>
         <div id="backupSummary" style="font-size:11px;color:var(--muted);margin-bottom:12px;font-family:'DM Mono',Icons,monospace"></div>
         <button class="btn btn-primary" onclick="exportAllData()">&#xF2B07; Download Backup</button>
+        <div id="extraSettings-data" style="margin-top:14px"></div>
       </div>
 
       <div style="background:var(--dark);border:1px solid var(--border);border-radius:10px;padding:16px">
@@ -11252,14 +11257,6 @@ function drawTotalsBlock(doc,W,M,y,d,onNewPage){
         <div style="font-size:11px;color:var(--muted);margin-bottom:10px">Remind me when a job in production still has money owed this many days after its estimate, until the final invoice is sent.</div>
         <div style="display:flex;align-items:center;gap:8px">
           <input type="number" id="settingOverdueBalanceDays" min="1" step="1" style="width:80px;background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:8px 10px;color:var(--text);font-size:12px;font-family:'DM Mono',Icons,monospace;outline:none"/>
-          <span style="font-size:12px;color:var(--muted)">days</span>
-        </div>
-      </div>
-      <div style="background:var(--dark);border:1px solid var(--border);border-radius:10px;padding:16px;margin-top:14px">
-        <div style="font-weight:700;font-size:13px;margin-bottom:8px">Backup reminder</div>
-        <div style="font-size:11px;color:var(--muted);margin-bottom:10px">Remind me to download a backup (Settings → Data) when the last one is older than this.</div>
-        <div style="display:flex;align-items:center;gap:8px">
-          <input type="number" id="settingBackupReminderDays" min="1" step="1" style="width:80px;background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:8px 10px;color:var(--text);font-size:12px"/>
           <span style="font-size:12px;color:var(--muted)">days</span>
         </div>
       </div>
