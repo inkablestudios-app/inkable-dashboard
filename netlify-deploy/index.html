@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-style="soft" data-band="0" data-ontop="white" data-onpage="white">
+<html lang="en" data-style="soft" data-band="0" data-ontop="cream" data-onpage="white">
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
@@ -54,10 +54,11 @@ body{font-family:var(--font);background:var(--black);color:var(--text);height:10
 .topbar{background:var(--dark);border-bottom:1px solid var(--border);padding:0 28px;display:flex;align-items:center;justify-content:space-between;height:56px;position:sticky;top:0;z-index:200;flex-shrink:0}
 .topbar-brand{display:flex;align-items:center;gap:10px}
 .topbar-logo{width:98px;height:42px;flex-shrink:0}
-/* The cream logo on dark, the black one on light */
+/* The cream or white logo on dark, the black one on light */
 .shop-logo{background:url(/logo-cream.png) center/contain no-repeat}
 html[data-onpage=black] .shop-logo,html[data-ontop=black] .topbar .shop-logo{background-image:url(/logo.png)}
-html[data-ontop=white] .topbar .shop-logo{background-image:url(/logo-cream.png)}
+html[data-ontop=cream] .topbar .shop-logo{background-image:url(/logo-cream.png)}
+html[data-ontop=white] .topbar .shop-logo{background-image:url(/logo-white.png)}
 .topbar-version{font-size:10px;font-family:'DM Mono',Icons,monospace;color:var(--muted);margin-left:4px}
 .topbar-right{display:flex;align-items:center;gap:10px}
 .btn{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:6px;font-family:var(--font);font-size:12px;font-weight:700;cursor:pointer;border:none;transition:all .15s;white-space:nowrap}

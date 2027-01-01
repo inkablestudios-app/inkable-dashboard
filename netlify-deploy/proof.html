@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-style="ink" data-band="1" data-ontop="white">
+<html lang="en" data-style="band" data-band="1" data-ontop="white">
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
@@ -11,8 +11,8 @@
   /* Black & White, in case themes.js can't load. The themes themselves are in themes.js,
      and the shop picks one in Settings → Themes. */
   :root{
-    color-scheme:light; --r:0px; --b:6px; --font:'Hanken Grotesk';
-    --black:#ffffff; --dark:#ffffff; --panel:#ffffff; --panel2:#f8f8f8; --border:#d7d7d7; --line2:#bfbfbf; --strong:#111111; --text:#111111; --muted:#5e5e5e; --muted2:#616161; --btn:#111111; --on-btn:#ffffff; --blue:#111111; --ok:#111111; --green:#136c34; --amber:#875706; --red:#b33333; --top:#0a0a0a; --on-top:#fff1da; --on-top-soft:#c2b7a6; --on-ok:#ffffff;
+    color-scheme:light; --r:16px; --b:999px; --font:'Archivo';
+    --black:#ffffff; --dark:#ffffff; --panel:#ffffff; --box:#fff1da; --panel2:#f8f8f8; --border:#d6d6d6; --line2:#bebebe; --strong:#101010; --text:#101010; --muted:#666666; --muted2:#6a6a6a; --btn:#00aeef; --on-btn:#101010; --blue:#00688f; --ok:#00aeef; --green:#136c34; --amber:#875706; --red:#a73030; --top:#0a0a0a; --on-top:#ffffff; --on-top-soft:#c2c2c2; --on-ok:#101010;
   }
   html[data-style=soft]{--r:18px; --b:12px; --font:'DM Sans'}
   html[data-style=band]{--r:16px; --b:999px; --font:'Archivo'}
@@ -228,7 +228,7 @@
 <body class="waiting">
 <div class="wrap">
   <header>
-    <img class="built-in" src="/logo-cream.png" alt="Inkable Studios"/>
+    <img class="built-in" src="/logo-white.png" alt="Inkable Studios"/>
     <div class="tagline">Vehicle wraps, signage &amp; print<br/>Katy / Houston, TX</div>
   </header>
   <div id="mainCard">
@@ -954,8 +954,8 @@
     const img = document.querySelector('header img');
     if(img && /^data:image\/(png|jpeg);base64,/.test(biz.logo || '')){ img.src = biz.logo; img.classList.remove('built-in'); }
     window.InkableThemes?.applyTheme(biz.theme, 'bw', biz.accent);
-    // the black logo on a light bar, the cream one on a dark bar
-    if(img?.classList.contains('built-in')) img.src = document.documentElement.dataset.ontop === 'black' ? '/logo.png' : '/logo-cream.png';
+    // the black logo on a light bar, the cream or white one on a dark bar
+    if(img?.classList.contains('built-in')) img.src = {black:'/logo.png', cream:'/logo-cream.png'}[document.documentElement.dataset.ontop] || '/logo-white.png';
   }
 
   let shownProof = ''; // the proof on screen right now
