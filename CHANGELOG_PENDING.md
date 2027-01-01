@@ -5,7 +5,12 @@ Stripe's live keys are set up since Dec 31 (GO_LIVE_CHECKLIST.md). Before this, 
 Add new, not yet live changes under a "Not live yet" heading here.
 
 ## Not live yet
-(nothing)
+- **Themes** (Jan 1): Black & White, Night and Shop Blue, picked in Settings → Themes, one for the Dashboard (Night until you choose) and one for the
+  client page (Black & White until you choose). Tapping one tries it on; Save Settings keeps it on every device. The palettes are in `themes.js`: a new one is
+  one line there. The fonts are in `fonts/`, no longer from Google (except DM Mono and the pricer's Poppins). No migration. Tests: `themes.cjs`.
+- **Client page, looks only:** bigger text, full-width buttons on phones, clearer second button ("Pay in Full" looked switched off), no emoji. The
+  printed estimate is unchanged. Settings → Branding → "Client page color" still wins over the theme's button color.
+- The setup rate in the pricer no longer runs off the side on small phones.
 
 ## Live
 

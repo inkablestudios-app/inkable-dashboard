@@ -7,7 +7,7 @@ const {check,near,sleep,startScenario,R,pdfText}=L;
 const S=await L.bootServer(); const D=await L.bootDashboard(S); const {E,d,$,w}=D; const U=L.ui(D);
 const items=()=>[...d.querySelectorAll('#lineItemsContainer .line-item')];
 async function setX(vals){ E('openSettings()'); await sleep(15); for(const [k,v] of Object.entries(vals)){ const el=$('xs-'+k)||$(k); if(el.type==='checkbox')el.checked=!!v; else if(el.tagName==='SELECT')U.pick(el,String(v)); else U.type(el,v); } const ab=D.alerts.length; E('saveSettings()'); await sleep(30); E('closeSettings()'); return D.alerts.length>ab?D.alerts.at(-1):''; }
-const page=async tok=>{ const cp=new JSDOM(fs.readFileSync(L.ROOT+'proof.html','utf8'),{url:'https://x.netlify.app/proof.html?token='+tok,runScripts:'dangerously',virtualConsole:new VirtualConsole(),beforeParse(cw){cw.fetch=S.route;}}); await sleep(80); return cp.window; };
+const page=async tok=>{ const cp=new JSDOM(fs.readFileSync(L.ROOT+'proof.html','utf8'),{url:'https://x.netlify.app/proof.html?token='+tok,runScripts:'dangerously',virtualConsole:new VirtualConsole(),beforeParse(cw){cw.fetch=S.route; cw.eval(fs.readFileSync(L.ROOT+'themes.js','utf8'));}}); await sleep(80); return cp.window; };
 const share=async id=>(await (await S.route('/api/proof-share',{method:'POST',body:JSON.stringify({projectId:id})})).json()).token;
 const pdf=async(fn)=>{ const k=D.pdfs.length; E(fn); await sleep(40); return D.pdfs.length>k?pdfText(D.pdfs.at(-1).buf).replace(/[ \t]+/g,' '):''; };
 const raw=()=>D.pdfs.at(-1).buf.toString('latin1');
@@ -85,8 +85,8 @@ check(/\/Width 30\s*\/Height 12/.test(raw()),'estimate PDF uses the new logo (30
 check(D.errs.length===0,'no errors drawing it',D.errs.slice(0,2));
 tok=await share(pl.id); cw=await page(tok);
 check(cw.document.querySelector('header img').getAttribute('src')===LOGO,'client page shows the logo');
-const cs=cw.document.documentElement.style; check(cs.getPropertyValue('--blue')==='#ff6600'&&cs.getPropertyValue('--on-blue')==='#04162b','client page color #ff6600 with dark button text');
-await setX({accentColor:'#1a237e'}); cw=await page(tok); check(cw.document.documentElement.style.getPropertyValue('--on-blue')==='#ffffff','dark color: white button text');
+const cs=cw.document.documentElement.style; check(cs.getPropertyValue('--btn')==='#ff6600'&&cs.getPropertyValue('--on-btn')==='#101010','client page color #ff6600 with dark button text');
+await setX({accentColor:'#1a237e'}); cw=await page(tok); check(cw.document.documentElement.style.getPropertyValue('--on-btn')==='#ffffff','dark color: white button text');
 check(/color code/.test(await setX({accentColor:'blue'})),'a color that isn\'t a code is refused');
 // a broken logo: falls back to the built-in one, the PDF still works
 E("{const s=getPricingData();s.bizLogo='data:image/png;base64,AAAA';localStorage.setItem(PRICING_KEY,JSON.stringify(s));}");

@@ -13,6 +13,9 @@ Written after a read-through of v2.38 on 2026-10-16. Keep this updated when the 
   A job's "name" is always the client's name (filled in automatically); jobs also have an optional short description (jobDesc). Clicking a job opens the job page (tab-job-page, renderJobPage), where everything about the job is edited: status, client link (send to client), proof and estimate visual, install date/time, tags, internal notes, calls & emails, payments, expenses (items in the pricer). openJobModal now just opens the job page; the old job window is no longer shown.
 - **Client page** (`netlify-deploy/proof.html`): opened by a client from a private link. Shows the proof,
   approve / request changes, estimate details, and the Stripe pay buttons.
+- **Themes** (`netlify-deploy/themes.js`): the list of palettes, used by both pages. Each has a few colors; the rest is worked out so text stays readable.
+  In the pages, use the color names (`var(--text)`, `var(--btn)` with `var(--on-btn)`, `var(--blue)` for links…), never a fixed color, or it will be wrong in
+  some theme. Saved in the settings as `dashTheme` and `clientTheme`. After adding a palette or a screen, run `tests/pass/themes.cjs`.
 - **Server** (`netlify-deploy/netlify/functions/`): small functions that read/write the Postgres database.
   All of them go through `_shared/db.js`: Netlify Database, or our own Postgres (Neon) when
   `INKABLE_DB_URL` is set and the data has been moved (`/api/db-transfer`, see MOVE_TO_NEON.md).

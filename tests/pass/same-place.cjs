@@ -14,6 +14,7 @@ async function run(browser,name,ctxOpt){
   const server={clients,projects:JSON.parse(JSON.stringify(projects)),jobMeta};
   await ctx.route('**/*',async r=>{ const u=new URL(r.request().url());
     if(u.host!=='shop.test')return r.abort();
+    if(/^\/(themes\.js|fonts\/)/.test(u.pathname))return r.fulfill({path:path.join(path.dirname(PAGE),u.pathname)});
     if(u.pathname==='/')return r.fulfill({contentType:'text/html',body:fs.readFileSync(PAGE,'utf8')});
     const body=JSON.stringify(u.pathname==='/api/sync-all'?server:u.pathname==='/api/auth'?{configured:true,token:tok}:{ok:true});
     if(u.pathname==='/api/sync-all'){ if(down)return r.abort(); if(delay)await new Promise(x=>setTimeout(x,delay)); if(expired)return r.fulfill({status:401,body:'{}'}).catch(()=>{}); }

@@ -160,6 +160,8 @@ export default async (req) => {
           instagram: settings.bizInstagram ?? "@inkablehtx",
           address: String(settings.bizAddress || "").slice(0, 200),
           website: String(settings.bizWebsite || "").slice(0, 200),
+          // Settings → Themes (blank = the page picks its usual one)
+          theme: /^[a-z0-9-]{1,30}$/.test(settings.clientTheme || "") ? settings.clientTheme : "",
           // Settings → Branding (blank = the built-in look)
           accent: /^#[0-9a-f]{6}$/i.test(settings.accentColor || "") ? settings.accentColor : "",
           logo: /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(settings.bizLogo || "") ? settings.bizLogo : "",
