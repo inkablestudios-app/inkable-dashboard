@@ -93,7 +93,7 @@ E("{const s=getPricingData();s.bizLogo='data:image/png;base64,AAAA';localStorage
 const pb=await job(330); const k0=D.pdfs.length; E(`generateSavedPDF('${pb.id}','estimate')`); await sleep(40);
 check(D.pdfs.length>k0&&!D.alerts.some(a=>/failed/.test(a)),'broken logo: built-in logo used, PDF still made');
 E("{const s=getPricingData();s.bizLogo='';localStorage.setItem(PRICING_KEY,JSON.stringify(s));}");
-await setX({accentColor:''}); cw=await page(tok); check(!cw.document.documentElement.style.getPropertyValue('--blue'),'blank color: built-in blue');
+await setX({accentColor:''}); cw=await page(tok); check(cw.document.documentElement.style.getPropertyValue('--btn')==='#111111','blank color: the theme\'s own');
 
 startScenario('D5','Invoice terms, due date, late fee note','new');
 const today=new Date();
