@@ -954,7 +954,7 @@
     if(img && /^data:image\/(png|jpeg);base64,/.test(biz.logo || '')){ img.src = biz.logo; img.classList.remove('built-in'); }
     window.InkableThemes?.applyTheme(biz.theme, 'bw', biz.accent);
     // the black logo on a light bar, the cream one on a dark bar
-    if(img?.classList.contains('built-in')) img.src = document.documentElement.dataset.ontop === 'black' ? '/logo.png' : '/logo-cream.png';
+    if(img?.classList.contains('built-in')) { const on = document.documentElement.dataset; img.src = on.ontop !== 'black' ? '/logo-cream.png' : on.able === 'cream' ? '/logo-cream-able.png' : '/logo.png'; }
   }
 
   let shownProof = ''; // the proof on screen right now

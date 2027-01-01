@@ -7,13 +7,14 @@
 //          'soft' rounded cards
 //          'band' rounded cards, wide headings
 //   page, card, text, main (buttons), top (the bar at the top): colors like #00aeef
+//   able   optional: 'cream' fills ABLE in the black logo with the shop's cream instead of white
 // The rest (lines, grey text, links, what reads on a button, job status colors) is worked out
 // from those, so that text stays readable on any palette.
 (function(root){
   const THEMES = [
     {id:'bw',    name:'Black & White', style:'ink',  page:'#ffffff', card:'#ffffff', text:'#111111', main:'#111111', top:'#0a0a0a'},
     {id:'night', name:'Night',         style:'soft', page:'#0b0b0c', card:'#19191b', text:'#f5f5f5', main:'#00aeef', top:'#0b0b0c'},
-    {id:'blue',  name:'Shop Blue',     style:'band', page:'#ffffff', card:'#f5f5f5', text:'#101010', main:'#00aeef', top:'#00aeef'},
+    {id:'blue',  name:'Shop Blue',     style:'band', page:'#ffffff', card:'#f5f5f5', text:'#101010', main:'#00aeef', top:'#00aeef', able:'cream'},
   ];
 
   const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
@@ -60,6 +61,7 @@
     el.dataset.band = contrast(t.top, t.page) > 1.15 ? '1' : '0'; // the top bar has a color of its own
     el.dataset.ontop = v['--on-top'] === '#101010' ? 'black' : 'white';   // which logo the top bar takes
     el.dataset.onpage = light(t.page) < 0.2 ? 'white' : 'black'; // and the rest of the page
+    el.dataset.able = t.able || 'white'; // what fills ABLE in the black logo
     // Ask for the theme's letters right away, so the text doesn't jump when they arrive.
     const font = '/fonts/' + {ink:'hanken-grotesk', soft:'dm-sans', band:'archivo'}[t.style] + '.woff2';
     if(!document.querySelector(`link[href="${font}"]`)) document.head.append(Object.assign(document.createElement('link'), {rel:'preload', as:'font', type:'font/woff2', crossOrigin:'anonymous', href:font}));
