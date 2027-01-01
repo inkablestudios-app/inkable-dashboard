@@ -14,7 +14,7 @@
   const THEMES = [
     {id:'bw',    name:'Black & White', style:'ink',  page:'#ffffff', card:'#ffffff', text:'#111111', main:'#111111', top:'#0a0a0a'},
     {id:'night', name:'Night',         style:'soft', page:'#0b0b0c', card:'#19191b', text:'#f5f5f5', main:'#00aeef', top:'#0b0b0c'},
-    {id:'blue',  name:'Shop Blue',     style:'band', page:'#ffffff', card:'#f5f5f5', text:'#101010', main:'#00aeef', top:'#00aeef', able:'cream'},
+    {id:'blue',  name:'Shop Blue',     style:'band', page:'#fff1da', card:'#fffaf0', text:'#101010', main:'#00aeef', top:'#00aeef', able:'cream'},
   ];
 
   const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
