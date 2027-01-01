@@ -27,7 +27,7 @@
   /* A bar of its own color, out to the edges of the screen */
   html[data-band="1"] header, html[data-style=band][data-band="1"] .jobhead{background:var(--top); box-shadow:0 0 0 100vmax var(--top); clip-path:inset(0 -100vmax)}
 
-  .jobhead{background:var(--panel); border-radius:var(--r); padding:22px 24px 20px}
+  .jobhead{background:var(--box,var(--panel)); border-radius:var(--r); padding:22px 24px 20px}
   .jobhead-top{display:flex; justify-content:space-between; align-items:flex-start; gap:12px}
   .jobhead-top h1{font-size:30px; line-height:1.1; margin:0; font-weight:800; letter-spacing:-0.02em; overflow-wrap:anywhere}
   .jobhead-top .client{font-size:15px; color:var(--muted); margin-bottom:4px}
@@ -45,7 +45,7 @@
   html[data-style=band] .jobhead :is(.client,.jobdesc,.estno,.lbl,.val,.val.late){color:var(--on-top)}
   html[data-style=band] .jobhead-meta{border-top:2px solid var(--on-top)}
   html[data-style=band] .jobhead-top h1{font-size:50px; font-weight:850; font-stretch:118%; letter-spacing:-0.03em}
-  html[data-style=band] .statuspill{background:var(--panel); color:var(--text)}
+  html[data-style=band] .statuspill{background:var(--box); color:var(--text)}
 
   section{margin-top:32px}
   .sectiontitle{font-size:22px; font-weight:800; letter-spacing:-0.01em; line-height:1.2; margin-bottom:6px}
@@ -94,7 +94,7 @@
   .already-changes{background:color-mix(in srgb,var(--amber) 14%,var(--black)); color:var(--amber)}
   .small{font-size:15px; color:var(--muted)}
 
-  .box{background:var(--panel); border-radius:var(--r); padding:18px 20px}
+  .box{background:var(--box,var(--panel)); border-radius:var(--r); padding:18px 20px}
   html[data-style=ink] :is(.box,.checks,.pv-page,.pv-msg){border:1.5px solid var(--strong)}
   .boxtitle{font-size:19px; font-weight:800; margin-bottom:6px}
   .box .small{margin-bottom:12px}
@@ -136,7 +136,7 @@
   .pp-contact{font-size:10.5px; color:#666; margin-top:3px}
   .pp-rule{width:52px; height:3px; background:#000; margin-top:8px}
   .pp-table{width:100%; border-collapse:collapse; font-size:12px; margin-top:6px}
-  @media screen{ html[data-style=band] .paper{background:var(--panel); color:var(--text)} } /* paper stays white when printed */
+  @media screen{ html[data-style=band] .paper{background:var(--box); color:var(--text)} } /* paper stays white when printed */
   .pp-table th{background:#000; color:#fff; font-size:9.5px; letter-spacing:.14em; text-transform:uppercase; text-align:left; padding:8px 9px}
   .pp-table td{padding:9px; border-bottom:1px solid #ccc; vertical-align:top; overflow-wrap:anywhere}
   .pp-table .num{text-align:right; white-space:nowrap; width:1%}

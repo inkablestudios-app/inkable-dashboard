@@ -58,7 +58,7 @@ E(`openClientProfile('${cid}')`); await sleep(20); E(`openJobPage('${id}')`); aw
 check(/← Client/.test(txt()),'from a client\'s page: "← Client"'); E('closeJobPage()'); await sleep(20);
 check(d.getElementById('tab-client-profile').classList.contains('active'),'…and back to the client\'s page');
 const ab=D.alerts.length; E(`openJobPage('${id}')`); await sleep(30);
-[...page().querySelectorAll('button')].find(b=>/⬆ Upload$/.test(b.textContent.trim())).click();
+[...page().querySelectorAll('button')].find(b=>/\u{F2B06} Upload$/u.test(b.textContent.trim())).click();
 await sleep(20); check(D.alerts.length>ab&&/Google (Drive|sign-in)/.test(D.alerts.at(-1)),'estimate visual upload asks to connect Google Drive first');
 check(E("fmtStoredDate('2026-12-19T07:57:02.511Z')")==='Dec 19, 2026'&&E("fmtStoredDate('Dec 19, 2026')")==='Dec 19, 2026','created date shown as "Dec 19, 2026"');
 check(/Dashboard v2\.39/.test(d.querySelector('.topbar-version').textContent),'version label v2.39');

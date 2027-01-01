@@ -6,6 +6,7 @@
 <title>Inkable Studios — Dashboard</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="/fonts/icons.woff2"/>
 <script src="/themes.js"></script>
 <script>
 // Before anything is drawn, so the page never flashes another theme. (Settings → Themes)
@@ -16,7 +17,12 @@ try{ InkableThemes.applyTheme((JSON.parse(localStorage.getItem('inkable_pricing'
 @font-face{font-family:'DM Sans';src:url(/fonts/dm-sans.woff2) format('woff2');font-weight:300 800;font-display:swap}
 @font-face{font-family:'Hanken Grotesk';src:url(/fonts/hanken-grotesk.woff2) format('woff2');font-weight:400 900;font-display:swap}
 @font-face{font-family:'Archivo';src:url(/fonts/archivo.woff2) format('woff2');font-weight:400 900;font-stretch:100% 125%;font-display:swap}
+/* One-color icons instead of emoji. They take the color of the text around them, in any theme. Each keeps the last
+   four digits of its emoji: \u{FF514} in the code (&#xFF514; in HTML) is emoji 1F514, the bell. A new icon has to be added to
+   the font (Phosphor, fill style). Menus (<option>), title="" hints and print windows can't show them: words only there. */
+@font-face{font-family:Icons;src:url(/fonts/icons.woff2) format('woff2');font-display:block;unicode-range:U+F0000-FFFFD}
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:where(button){font-family:var(--font)}
 
 /* Buttons/interactive chrome shouldn't be text-selectable — on touch
    devices, a tap that lingers even slightly on unselectable-by-default
@@ -38,7 +44,7 @@ button,.action-btn,.menu-item,.filter-pill,.pay-record-btn,.jt-btn,.li-lv-btn,.l
 
 /* Night, in case themes.js can't load. The themes themselves are in themes.js. */
 :root{
-  color-scheme:dark;--font:'DM Sans',sans-serif;
+  color-scheme:dark;--font:'DM Sans',Icons,sans-serif;
   --black:#0b0b0c;--dark:#121214;--panel:#19191b;--panel2:#262628;--raise:#262628;--border:#303031;--line2:#5d5d5e;--strong:#f5f5f5;--text:#f5f5f5;--muted:#a1a1a1;--muted2:#939393;--btn:#00aeef;--on-btn:#101010;--btn-dark:#0298d0;--blue:#00aeef;--ok:#35c46a;--hover:#242426;--tint:#172830;--green:#22c55e;--amber:#f59e0b;--red:#f26969;--purple:#b977f9;--top:#0b0b0c;--on-top:#fff1da;--on-top-soft:#c2b8a7;--top-line:#605c54;--top-good:#22c55e;--top-bad:#ef4444;--top-warn:#f59e0b;--on-ok:#101010;--status-send:#5895f7;--status-art:#f59e0b;--status-prep:#a27df8;--status-proof:#06b6d4;--status-approved:#10b981;--status-prod:#f97316;--status-done:#9095a0;--status-revision:#ef63a8;--status-awaiting:#eab308;--status-cancelled:#f26969;
 }
 body{font-family:var(--font);background:var(--black);color:var(--text);height:100vh;overflow:hidden;display:flex;flex-direction:column}
@@ -52,7 +58,7 @@ body{font-family:var(--font);background:var(--black);color:var(--text);height:10
 .shop-logo{background:url(/logo-cream.png) center/contain no-repeat}
 html[data-onpage=black] .shop-logo,html[data-ontop=black] .topbar .shop-logo{background-image:url(/logo.png)}
 html[data-ontop=white] .topbar .shop-logo{background-image:url(/logo-cream.png)}
-.topbar-version{font-size:10px;font-family:'DM Mono',monospace;color:var(--muted);margin-left:4px}
+.topbar-version{font-size:10px;font-family:'DM Mono',Icons,monospace;color:var(--muted);margin-left:4px}
 .topbar-right{display:flex;align-items:center;gap:10px}
 .btn{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:6px;font-family:var(--font);font-size:12px;font-weight:700;cursor:pointer;border:none;transition:all .15s;white-space:nowrap}
 .btn-primary{background:var(--btn);color:var(--on-btn)}
@@ -69,8 +75,8 @@ html[data-ontop=white] .topbar .shop-logo{background-image:url(/logo-cream.png)}
 .nav-item{display:flex;align-items:center;gap:10px;padding:9px 16px;font-size:13px;font-weight:500;color:var(--muted);cursor:pointer;border-left:2px solid transparent;transition:all .12s;margin:0 0 1px}
 .nav-item:hover{color:var(--text);background:var(--hover)}
 .nav-item.active{color:var(--blue);border-left-color:var(--blue);background:var(--tint);font-weight:600}
-.nav-item .icon{font-size:15px;width:18px;text-align:center}
-.nav-badge{margin-left:auto;background:var(--hover);border-radius:10px;padding:1px 7px;font-size:10px;font-family:'DM Mono',monospace;color:var(--muted)}
+.nav-item .icon{font-size:17px;width:18px;text-align:center}
+.nav-badge{margin-left:auto;background:var(--hover);border-radius:10px;padding:1px 7px;font-size:10px;font-family:'DM Mono',Icons,monospace;color:var(--muted)}
 .nav-badge.active{background:var(--btn);color:var(--on-btn)}
 
 /* ── MAIN CONTENT ── */
@@ -103,13 +109,13 @@ html[data-ontop=white] .topbar .shop-logo{background-image:url(/logo-cream.png)}
 .job-row{display:grid;grid-template-columns:170px 120px 150px 90px 80px 90px 60px 100px;gap:10px;align-items:center;padding:10px 16px;background:var(--panel);border:1px solid var(--border);border-radius:8px;margin-bottom:6px;transition:border-color .12s}
 .job-row:hover{border-color:var(--muted2)}
 .job-client{font-size:13px;font-weight:700;color:var(--text)}
-.job-number{font-size:11px;font-family:'DM Mono',monospace;color:var(--muted)}
+.job-number{font-size:11px;font-family:'DM Mono',Icons,monospace;color:var(--muted)}
 .job-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
 .tag{font-size:9px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 6px;border-radius:3px}
 .tag-rush{background:#7f1d1d;color:#fca5a5}
 .tag-hold{background:#1c1917;color:#a8a29e}
 .tag-vended{background:#1e3a5f;color:#93c5fd}
-.job-date{font-size:11px;color:var(--muted);font-family:'DM Mono',monospace}
+.job-date{font-size:11px;color:var(--muted);font-family:'DM Mono',Icons,monospace}
 .job-actions{display:flex;gap:6px;justify-content:flex-end}
 .action-btn{background:none;border:1px solid var(--border);color:var(--muted);border-radius:5px;padding:3px 8px;font-size:11px;cursor:pointer;font-family:var(--font);white-space:nowrap;transition:all .12s}
 .action-btn:hover{border-color:var(--blue);color:var(--blue)}
@@ -120,14 +126,14 @@ html[data-ontop=white] .topbar .shop-logo{background-image:url(/logo-cream.png)}
 .pricer.open{display:flex}
 .pricer-topbar{background:var(--dark);border-bottom:1px solid var(--border);height:56px;padding:0 24px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
 .pricer-topbar-left{display:flex;align-items:center;gap:16px}
-.pricer-proj{font-size:11px;font-family:'DM Mono',monospace;color:var(--blue)}
+.pricer-proj{font-size:11px;font-family:'DM Mono',Icons,monospace;color:var(--blue)}
 .pricer-client{font-size:13px;font-weight:700;color:var(--text)}
 .pricer-body{flex:1;display:grid;grid-template-columns:620px 1fr;overflow:hidden}
 .pricer-left{display:flex;background:var(--panel);border-right:1px solid var(--border);overflow:hidden}
 .pl-main{flex:1;min-width:0;overflow-y:auto;padding:18px 20px}
 .pl-done-col{width:180px;flex-shrink:0;overflow-y:auto;padding:18px 12px;background:var(--dark);border-left:1px solid var(--border)}
 .pl-done-title{font-size:9px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
-.pl-done-title #doneCount{color:var(--blue);font-family:'DM Mono',monospace}
+.pl-done-title #doneCount{color:var(--blue);font-family:'DM Mono',Icons,monospace}
 .pl-done-empty{font-size:10.5px;color:var(--muted);line-height:1.5;text-align:center;padding:16px 4px}
 .pricer-right{background:var(--panel2);overflow-y:auto;padding:18px 32px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0}
 
@@ -145,7 +151,7 @@ html[data-ontop=white] .topbar .shop-logo{background-image:url(/logo-cream.png)}
 .line-items{display:flex;flex-direction:column;gap:14px;margin-bottom:12px}
 .line-item{background:var(--raise);border:1px solid var(--border);border-radius:8px;padding:11px 13px;position:relative;box-shadow:0 1px 3px #0000001f}
 .line-item-header{display:flex;align-items:center;gap:8px;margin-bottom:9px}
-.line-num{white-space:nowrap;font-size:9px;font-weight:800;font-family:'DM Mono',monospace;color:var(--blue);background:var(--tint);border-radius:4px;padding:2px 6px}
+.line-num{white-space:nowrap;font-size:9px;font-weight:800;font-family:'DM Mono',Icons,monospace;color:var(--blue);background:var(--tint);border-radius:4px;padding:2px 6px}
 .line-desc{flex:1;min-width:0;background:var(--dark);border:1px solid var(--border);border-radius:6px;padding:5px 9px;color:var(--text);font-size:12px;font-family:var(--font);outline:none}
 .line-desc:focus{border-color:var(--blue)}
 .line-del{background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;padding:0;line-height:1;flex-shrink:0}
@@ -156,7 +162,7 @@ html[data-ontop=white] .topbar .shop-logo{background-image:url(/logo-cream.png)}
 .li-done-btn:hover{border-color:var(--green);color:var(--green)}
 .li-collapsed{display:none;align-items:center;gap:8px;cursor:pointer;padding:2px 0}
 .li-collapsed-desc{flex:1;font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.li-collapsed-val{font-size:11px;font-family:'DM Mono',monospace;color:var(--blue);flex-shrink:0}
+.li-collapsed-val{font-size:11px;font-family:'DM Mono',Icons,monospace;color:var(--blue);flex-shrink:0}
 .li-collapsed-edit{font-size:9px;color:var(--muted);flex-shrink:0;text-decoration:underline}
 .line-item.done{padding:9px 11px}
 .line-item.done .li-full-form{display:none}
@@ -204,7 +210,7 @@ html[data-ontop=white] .topbar .shop-logo{background-image:url(/logo-cream.png)}
 .li-unit-btn.active{background:var(--btn);color:var(--on-btn)}
 .unit-toggle{height:29px;background:var(--dark);border:1px solid var(--border);border-radius:6px;color:var(--muted);font-size:10px;font-weight:700;cursor:pointer;font-family:var(--font);padding:0}
 .unit-toggle.active{background:var(--btn);color:var(--on-btn);border-color:var(--btn)}
-.line-subtotal{font-size:11px;font-family:'DM Mono',monospace;color:var(--blue);text-align:right;margin-top:5px}
+.line-subtotal{font-size:11px;font-family:'DM Mono',Icons,monospace;color:var(--blue);text-align:right;margin-top:5px}
 .install-row{display:flex;align-items:center;gap:9px;padding:7px 0;border-top:1px solid var(--border);margin-top:7px}
 .design-row{display:flex;align-items:center;gap:9px;padding:7px 0;border-top:1px solid var(--border);margin-top:7px}
 .install-check{width:14px;height:14px;accent-color:var(--blue);cursor:pointer;flex-shrink:0}
@@ -216,12 +222,12 @@ html[data-ontop=white] .topbar .shop-logo{background-image:url(/logo-cream.png)}
 .li-printed-toggle input{width:13px;height:13px;accent-color:var(--blue);cursor:pointer;flex-shrink:0}
 .li-level-row{align-items:center;gap:9px;justify-content:space-between;padding:5px 0 2px}
 .li-level-label{font-size:10px;color:var(--muted);flex-shrink:0}
-.li-cost-badge{font-size:11px;font-weight:700;color:var(--blue);font-family:'DM Mono',monospace;flex-shrink:0}
+.li-cost-badge{font-size:11px;font-weight:700;color:var(--blue);font-family:'DM Mono',Icons,monospace;flex-shrink:0}
 .li-level-toggle{display:flex;border:1px solid var(--border);border-radius:6px;overflow:hidden}
 .li-lv-btn{background:var(--dark);border:none;border-right:1px solid var(--border);color:var(--muted);font-size:10px;font-weight:600;padding:3px 9px;cursor:pointer;font-family:var(--font)}
 .li-lv-btn:last-child{border-right:none}
 .li-lv-btn.active{background:var(--btn);color:var(--on-btn)}
-.install-time input{width:46px;background:var(--dark);border:1px solid var(--border);border-radius:6px;padding:4px 6px;color:var(--text);font-size:11px;font-family:'DM Mono',monospace;outline:none;text-align:center}
+.install-time input{width:46px;background:var(--dark);border:1px solid var(--border);border-radius:6px;padding:4px 6px;color:var(--text);font-size:11px;font-family:'DM Mono',Icons,monospace;outline:none;text-align:center}
 .install-time select{background:var(--dark);border:1px solid var(--border);border-radius:6px;padding:4px 6px;color:var(--text);font-size:11px;font-family:var(--font);outline:none}
 
 .add-line-btn{width:100%;padding:8px;background:none;border:1.5px dashed var(--line2);border-radius:7px;color:var(--muted);font-family:var(--font);font-size:12px;font-weight:600;cursor:pointer;transition:all .12s;margin-bottom:12px}
@@ -233,7 +239,7 @@ html[data-ontop=white] .topbar .shop-logo{background-image:url(/logo-cream.png)}
 .labor-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .labor-field label{font-size:9px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:3px}
 .labor-time{display:flex;gap:5px}
-.labor-time input{flex:1;background:var(--dark);border:1px solid var(--border);border-radius:6px;padding:5px 9px;color:var(--text);font-size:11px;font-family:'DM Mono',monospace;outline:none;text-align:center}
+.labor-time input{flex:1;background:var(--dark);border:1px solid var(--border);border-radius:6px;padding:5px 9px;color:var(--text);font-size:11px;font-family:'DM Mono',Icons,monospace;outline:none;text-align:center}
 .labor-time select{background:var(--dark);border:1px solid var(--border);border-radius:6px;padding:5px 9px;color:var(--text);font-size:11px;font-family:var(--font);outline:none}
 
 /* Discount section */
@@ -253,7 +259,7 @@ html[data-ontop=white] .topbar .shop-logo{background-image:url(/logo-cream.png)}
 .total-row:last-child{border-bottom:none}
 .total-row.grand{font-size:16px;font-weight:800;color:var(--strong);padding-top:8px}
 .total-label{color:var(--muted)}
-.total-val{font-family:'DM Mono',monospace;font-weight:700;color:var(--text)}
+.total-val{font-family:'DM Mono',Icons,monospace;font-weight:700;color:var(--text)}
 .total-val.blue{color:var(--blue)}
 
 /* Line items preview in right panel */
@@ -262,7 +268,7 @@ html[data-ontop=white] .topbar .shop-logo{background-image:url(/logo-cream.png)}
 .line-preview-row{display:flex;justify-content:space-between;align-items:flex-start;padding:4px 0;border-bottom:1px solid var(--border);font-size:11px;gap:8px}
 .line-preview-row:last-child{border-bottom:none}
 .line-preview-desc{color:var(--muted);flex:1;line-height:1.4}
-.line-preview-val{font-family:'DM Mono',monospace;color:var(--text);flex-shrink:0}
+.line-preview-val{font-family:'DM Mono',Icons,monospace;color:var(--text);flex-shrink:0}
 
 /* Job details section right panel */
 .job-details-section{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:13px;margin-bottom:12px}
@@ -280,7 +286,7 @@ html[data-ontop=white] .topbar .shop-logo{background-image:url(/logo-cream.png)}
 /* ── LIVE PREVIEW — white card mimicking the printed estimate, matches
      legacy Inkatool's pricingSummaryCard exactly (Poppins, same colors/sizes) ── */
 .live-preview-label{width:100%;max-width:640px;font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;align-self:center}
-.lp-card{width:100%;max-width:640px;background:#fff;color:#000;border-radius:10px;padding:18px 22px;box-shadow:0 20px 60px rgba(0,0,0,.5);font-family:'Poppins',sans-serif;margin-bottom:14px}
+.lp-card{width:100%;max-width:640px;background:#fff;color:#000;border-radius:10px;padding:18px 22px;box-shadow:0 20px 60px rgba(0,0,0,.5);font-family:'Poppins',Icons,sans-serif;margin-bottom:14px}
 .lp-header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px;border-bottom:2px solid #000;padding-bottom:10px}
 .lp-eyebrow{font-size:9px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:#888;margin-bottom:4px}
 .lp-jobname{font-size:16px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#000}
@@ -304,7 +310,7 @@ html[data-ontop=white] .topbar .shop-logo{background-image:url(/logo-cream.png)}
 .stat-strip{width:100%;max-width:640px;margin-bottom:10px;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:10px 14px;display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
 .stat-block{text-align:center}
 .stat-label{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-weight:600}
-.stat-val{font-size:17px;font-weight:700;margin-top:3px;font-family:'DM Mono',monospace;color:var(--text)}
+.stat-val{font-size:17px;font-weight:700;margin-top:3px;font-family:'DM Mono',Icons,monospace;color:var(--text)}
 .stat-val.discount{color:var(--red)}
 .stat-val.total{color:var(--blue)}
 
@@ -316,7 +322,7 @@ html[data-ontop=white] .topbar .shop-logo{background-image:url(/logo-cream.png)}
 .margin-panel{width:100%;max-width:640px;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:12px 14px;margin-bottom:10px;box-sizing:border-box}
 .margin-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 6px;align-items:center;text-align:center}
 .margin-grid .si .lb{font-size:8.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:600;white-space:nowrap}
-.margin-grid .si .vl{font-size:12.5px;font-weight:700;margin-top:3px;font-family:'DM Mono',monospace;color:var(--text)}
+.margin-grid .si .vl{font-size:12.5px;font-weight:700;margin-top:3px;font-family:'DM Mono',Icons,monospace;color:var(--text)}
 
 /* Job details — compact, bottom of left column */
 .job-details-compact{background:var(--raise);border:1px solid var(--border);border-radius:8px;padding:12px 13px;margin-top:12px;box-shadow:0 1px 3px #0000001f}
@@ -357,9 +363,9 @@ html[data-ontop=white] .topbar .shop-logo{background-image:url(/logo-cream.png)}
 
 /* ── STATS ROW ── */
 .stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:16px 28px;flex-shrink:0}
-.stat-card{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:14px 16px}
+.stat-card{background:var(--box,var(--panel));border:1px solid var(--border);border-radius:8px;padding:14px 16px}
 .stat-label{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
-.stat-val{font-size:24px;font-weight:800;color:var(--strong);font-family:'DM Mono',monospace;letter-spacing:-.02em}
+.stat-val{font-size:24px;font-weight:800;color:var(--strong);font-family:'DM Mono',Icons,monospace;letter-spacing:-.02em}
 .stat-sub{font-size:11px;color:var(--muted);margin-top:3px}
 
 /* ── SALES TAB ── */
@@ -376,18 +382,18 @@ html[data-ontop=white] .topbar .shop-logo{background-image:url(/logo-cream.png)}
 .pmt-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:4px 8px;align-items:center;padding:5px 0;border-bottom:1px solid var(--border);font-size:11.5px}
 .pmt-row-date{color:var(--muted);white-space:nowrap}
 .pmt-row-method{color:var(--text);overflow-wrap:anywhere}
-.pmt-row-amt{font-family:'DM Mono',monospace;font-weight:700;color:var(--green);white-space:nowrap}
+.pmt-row-amt{font-family:'DM Mono',Icons,monospace;font-weight:700;color:var(--green);white-space:nowrap}
 .pmt-row-del{background:none;border:none;color:var(--muted2);cursor:pointer;font-size:12px;padding:2px 4px}
 .pmt-row-del:hover{color:var(--red)}
 .refund-btn{border-color:var(--amber);color:var(--amber)}
 .danger-btn{background:#c62828;border-color:#c62828;color:#fff}
 .danger-btn:disabled,#refundGo:disabled{opacity:.45;cursor:default}
 .warn-box{border:1px solid var(--red);border-radius:8px;padding:10px 12px;font-size:12px;line-height:1.5;color:var(--text);margin-bottom:12px}
-.doc-badge{font-size:10px;font-weight:700;padding:3px 7px;border-radius:4px;font-family:'DM Mono',monospace}
+.doc-badge{font-size:10px;font-weight:700;padding:3px 7px;border-radius:4px;font-family:'DM Mono',Icons,monospace}
 .doc-est{background:color-mix(in srgb,var(--blue) 13%,transparent);color:var(--blue)}
 .doc-inv{background:color-mix(in srgb,var(--green) 13%,transparent);color:var(--green)}
 .doc-rec{background:color-mix(in srgb,var(--purple) 13%,transparent);color:var(--purple)}
-.amount{font-family:'DM Mono',monospace;font-weight:700;color:var(--text)}
+.amount{font-family:'DM Mono',Icons,monospace;font-weight:700;color:var(--text)}
 
 /* ── REPORTS TAB ── */
 .reports-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:20px 28px}
@@ -396,11 +402,11 @@ html[data-ontop=white] .topbar .shop-logo{background-image:url(/logo-cream.png)}
 .report-stat{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)}
 .report-stat:last-child{border-bottom:none}
 .report-stat-label{font-size:13px;color:var(--muted)}
-.report-stat-val{font-size:16px;font-weight:800;font-family:'DM Mono',monospace;color:var(--strong)}
+.report-stat-val{font-size:16px;font-weight:800;font-family:'DM Mono',Icons,monospace;color:var(--strong)}
 .report-stat-val.green{color:var(--green)}
 .report-stat-val.amber{color:var(--amber)}
 .report-stat-val.red{color:var(--red)}
-.report-delta{display:block;font-size:9.5px;font-family:'DM Mono',monospace;margin-top:2px}
+.report-delta{display:block;font-size:9.5px;font-family:'DM Mono',Icons,monospace;margin-top:2px}
 .report-delta.up{color:var(--green)}
 .report-delta.down{color:var(--red)}
 .report-delta.flat{color:var(--muted)}
@@ -413,8 +419,8 @@ html[data-ontop=white] .topbar .shop-logo{background-image:url(/logo-cream.png)}
 .cp-contact{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--muted)}
 .cp-contact a{color:var(--blue);text-decoration:none}
 .cp-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:22px}
-.cp-stat{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:12px 14px}
-.cp-stat b{display:block;font-size:18px;font-family:'DM Mono',monospace;color:var(--text)}
+.cp-stat{background:var(--box,var(--panel));border:1px solid var(--border);border-radius:8px;padding:12px 14px}
+.cp-stat b{display:block;font-size:18px;font-family:'DM Mono',Icons,monospace;color:var(--text)}
 .cp-stat span{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .cp-cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
 .cp-section{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:10px}
@@ -423,7 +429,7 @@ html[data-ontop=white] .topbar .shop-logo{background-image:url(/logo-cream.png)}
 .cp-job-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
 .cp-job-title{font-size:14px;font-weight:700;color:var(--text)}
 .cp-job-sub{font-size:12px;color:var(--muted);margin-top:3px;overflow-wrap:anywhere}
-.cp-money{display:flex;gap:16px;font-family:'DM Mono',monospace;font-size:12px;margin-top:8px;flex-wrap:wrap}
+.cp-money{display:flex;gap:16px;font-family:'DM Mono',Icons,monospace;font-size:12px;margin-top:8px;flex-wrap:wrap}
 .cp-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .cp-box{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:12px 14px;margin-bottom:18px}
 .cp-row{display:flex;justify-content:space-between;gap:10px;font-size:12px;padding:6px 0;border-bottom:1px solid var(--border)}
@@ -451,13 +457,13 @@ html[data-ontop=white] .topbar .shop-logo{background-image:url(/logo-cream.png)}
 .jp-layers th{text-align:left;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:4px 8px 4px 0;border-bottom:1px solid var(--border)}
 .jp-layers td{padding:6px 8px 6px 0;border-bottom:1px solid var(--border);color:var(--text);vertical-align:top}
 .jp-layers tr:last-child td{border-bottom:none}
-.jp-layers td:nth-child(n+2),.jp-layers th:nth-child(n+2){white-space:nowrap;font-family:'DM Mono',monospace}
+.jp-layers td:nth-child(n+2),.jp-layers th:nth-child(n+2){white-space:nowrap;font-family:'DM Mono',Icons,monospace}
 .client-card{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:14px 16px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;cursor:pointer;transition:border-color .12s}
 .client-card:hover{border-color:var(--blue)}
 .client-name{font-size:14px;font-weight:700;color:var(--strong)}
 .client-detail{font-size:12px;color:var(--muted);margin-top:2px}
 .client-notes{font-size:11px;color:var(--muted);font-style:italic;margin-top:2px}
-.client-jobs{font-size:11px;font-family:'DM Mono',monospace;color:var(--blue)}
+.client-jobs{font-size:11px;font-family:'DM Mono',Icons,monospace;color:var(--blue)}
 
 /* ── MODAL (job detail / status change) ── */
 .modal-overlay{position:fixed;inset:0;background:#000000cc;z-index:500;display:none;align-items:center;justify-content:center}
@@ -562,7 +568,7 @@ summary.nt-sub{padding:8px 0;cursor:pointer}
 .shop-row small{font-size:10px;color:var(--muted)}
 .pi{display:flex;align-items:center;gap:4px;background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:0 10px;min-width:90px}
 .pi span{font-size:11px;color:var(--muted);white-space:nowrap}
-.pi input{flex:1;width:100%;background:none;border:none;color:var(--text);font-size:12px;font-family:'DM Mono',monospace;outline:none;padding:7px 0;min-width:0}
+.pi input{flex:1;width:100%;background:none;border:none;color:var(--text);font-size:12px;font-family:'DM Mono',Icons,monospace;outline:none;padding:7px 0;min-width:0}
 .mat-grid{display:flex;flex-direction:column;gap:8px;margin-top:12px}
 .mat-row{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:10px 12px}
 .mat-row label{font-size:12px;font-weight:600;display:block;margin-bottom:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -737,7 +743,7 @@ summary.nt-sub{padding:8px 0;cursor:pointer}
   .pricer-mobile-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;position:fixed;left:0;right:0;bottom:0;z-index:320;
     background:var(--dark);border-top:1px solid var(--border);padding:8px 14px calc(8px + env(safe-area-inset-bottom))}
   .pmb-label{font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-  .pmb-total{font-size:20px;font-weight:800;color:var(--blue);font-family:'DM Mono',monospace}
+  .pmb-total{font-size:20px;font-weight:800;color:var(--blue);font-family:'DM Mono',Icons,monospace}
   .pricer-mobile-bar .btn{padding:11px 22px;font-size:14px}
 
   /* Settings */
@@ -755,12 +761,13 @@ summary.nt-sub{padding:8px 0;cursor:pointer}
 
 .labor-grid>*,.labor-time>*{min-width:0} /* the setup rate ran off the side on phones */
 /* ── THEMES ── what a theme's style adds to its colors (themes.js) */
-html[data-style=ink]{--font:'Hanken Grotesk',sans-serif}
-html[data-style=band]{--font:'Archivo',sans-serif}
+html[data-style=ink]{--font:'Hanken Grotesk',Icons,sans-serif}
+html[data-style=band]{--font:'Archivo',Icons,sans-serif}
 html[data-style=band] .page-title{font-stretch:118%;font-weight:850}
 html[data-style=ink] .stat-card{border-bottom:4px solid var(--strong);border-radius:0}
 html[data-style=ink] .job-row{border-radius:0}
 html[data-style=soft] :is(.stat-card,.job-row),html[data-style=band] :is(.stat-card,.job-row){border-color:transparent;border-radius:14px}
+html[data-style=band] .job-row{border-color:var(--border)}
 html:is([data-style=soft],[data-style=band]) .job-row:hover{border-color:var(--line2)}
 /* A top bar with a color of its own. Set on its parts: the notifications list opens inside it. */
 html[data-band="1"] .topbar{background:var(--top);border-bottom-color:var(--top)}
@@ -807,17 +814,17 @@ html[data-band="1"] :is(.topbar-brand,.topbar-right>.btn,#notifBellBtn){--text:v
   <div class="topbar-brand">
     <div class="topbar-logo shop-logo" role="img" aria-label="Inkable Studios"></div>
     <div class="topbar-version">Dashboard v2.39</div>
-    <div class="topbar-version" id="syncStatusIndicator" style="margin-left:8px">☁ …</div>
+    <div class="topbar-version" id="syncStatusIndicator" style="margin-left:8px">&#xF2601; …</div>
   </div>
   <div class="topbar-right">
 <div style="position:relative">
   <button class="btn btn-ghost" id="notifBellBtn" onclick="event.stopPropagation();toggleNotifDropdown()" title="Notifications" style="position:relative">
-    🔔
+    &#xFF514;
     <span id="notifBadge" style="display:none;position:absolute;top:-4px;right:-4px;background:#d32f2f;color:#fff;font-size:10px;font-weight:700;min-width:16px;height:16px;border-radius:8px;align-items:center;justify-content:center;padding:0 4px">0</span>
   </button>
   <div id="notifDropdown" style="display:none;position:absolute;right:0;top:100%;margin-top:6px;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:4px;z-index:100;width:320px;max-height:70vh;overflow-y:auto;box-shadow:0 4px 16px #00000088"></div>
 </div>
-<button class="btn btn-ghost" onclick="openSettings()" title="Settings"><span>⚙️<span class="btn-label"> Settings</span></span></button>
+<button class="btn btn-ghost" onclick="openSettings()" title="Settings"><span>&#xF2699;<span class="btn-label"> Settings</span></span></button>
 <button class="btn btn-primary" onclick="newEstimate()"><span>＋<span class="btn-label"> New Estimate</span><span class="btn-label-short"> New</span></span></button>
   </div>
 </div>
@@ -829,22 +836,22 @@ html[data-band="1"] :is(.topbar-brand,.topbar-right>.btn,#notifBellBtn){--text:v
   <nav class="sidenav">
     <div class="nav-section">Workspace</div>
     <div class="nav-item active" onclick="switchTab('projects')">
-      <span class="icon">📋</span> Projects
+      <span class="icon">&#xFF4CB;</span> Projects
       <span class="nav-badge active" id="badge-projects">0</span>
     </div>
     <div class="nav-item" onclick="switchTab('sales')">
-      <span class="icon">💰</span> Sales
+      <span class="icon">&#xFF4B0;</span> Sales
       <span class="nav-badge" id="badge-sales">0</span>
     </div>
     <div class="nav-item" onclick="switchTab('installs')">
-      <span class="icon">📅</span> Installs
+      <span class="icon">&#xFF4C5;</span> Installs
       <span class="nav-badge" id="badge-installs" style="display:none">0</span>
     </div>
     <div class="nav-item" onclick="switchTab('clients')">
-      <span class="icon">👥</span> Clients
+      <span class="icon">&#xFF465;</span> Clients
     </div>
     <div class="nav-item" onclick="switchTab('reports')">
-      <span class="icon">📊</span> Reports
+      <span class="icon">&#xFF4CA;</span> Reports
     </div>
   </nav>
 
@@ -856,7 +863,7 @@ html[data-band="1"] :is(.topbar-brand,.topbar-right>.btn,#notifBellBtn){--text:v
       <div class="page-header">
         <div class="page-title">Projects</div>
         <div class="page-actions">
-          <button class="btn btn-ghost" onclick="printProjectsList()">🖨 Print</button>
+          <button class="btn btn-ghost" onclick="printProjectsList()">&#xFF5A8; Print</button>
           <button class="btn btn-ghost" onclick="refreshAll()">↻ Refresh</button>
         </div>
       </div>
@@ -926,7 +933,7 @@ html[data-band="1"] :is(.topbar-brand,.topbar-right>.btn,#notifBellBtn){--text:v
     <div class="tab-content" id="tab-sales">
       <div class="page-header">
         <div class="page-title">Sales</div>
-        <button class="btn btn-ghost" onclick="printSalesList()">🖨 Print</button>
+        <button class="btn btn-ghost" onclick="printSalesList()">&#xFF5A8; Print</button>
       </div>
       <div class="filter-pills" id="sales-views" style="padding:0 28px;margin-top:16px">
         <button class="filter-pill" id="salesAllPill" onclick="setSalesView('all')">All jobs</button>
@@ -946,7 +953,7 @@ html[data-band="1"] :is(.topbar-brand,.topbar-right>.btn,#notifBellBtn){--text:v
         </div>
         <div id="sales-list"></div>
         <div id="sales-empty" class="empty-state" style="display:none">
-          <div class="icon">💰</div>
+          <div class="icon">&#xFF4B0;</div>
           <h3>No documents yet</h3>
           <p>Create an estimate to get started.</p>
         </div>
@@ -967,7 +974,7 @@ html[data-band="1"] :is(.topbar-brand,.topbar-right>.btn,#notifBellBtn){--text:v
             </div>
             <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:4px">
               <span style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:700">Balance Due</span>
-              <span id="pmtBalanceDue" style="font-size:20px;font-weight:800;color:var(--red);font-family:'DM Mono',monospace">$0.00</span>
+              <span id="pmtBalanceDue" style="font-size:20px;font-weight:800;color:var(--red);font-family:'DM Mono',Icons,monospace">$0.00</span>
             </div>
           </div>
           <div id="pmtList" style="display:none;margin-bottom:14px"></div>
@@ -976,7 +983,7 @@ html[data-band="1"] :is(.topbar-brand,.topbar-right>.btn,#notifBellBtn){--text:v
             <select id="pmtType" onchange="document.getElementById('pmtSaveBtn').textContent=this.value==='refund'?'Save Refund':'Save Payment';drawPaymentNotOwed()" style="width:100%;background:var(--dark);border:1px solid var(--border);border-radius:6px;padding:7px 9px;color:var(--text);font-size:12px;font-family:var(--font);outline:none">
               <option value="payment">Payment received</option><option value="refund">Refund (money given back)</option>
             </select>
-            <div style="font-size:10.5px;color:var(--muted);margin-top:5px;line-height:1.4">"Refund" here only writes it down (cash, check, Zelle). To send money back to a card, use the ↩ Refund button next to that payment.</div>
+            <div style="font-size:10.5px;color:var(--muted);margin-top:5px;line-height:1.4">"Refund" here only writes it down (cash, check, Zelle). To send money back to a card, use the &#xF21A9; Refund button next to that payment.</div>
           </div>
           <div class="jdc-field" style="margin-bottom:10px">
             <label>Amount <span style="font-weight:400;text-transform:none;color:var(--blue);cursor:pointer;text-decoration:underline" onclick="document.getElementById('pmtAmount').value=document.getElementById('pmtBalanceDue').dataset.balance||'';drawPaymentNotOwed()">use full balance</span></label>
@@ -1078,7 +1085,7 @@ html[data-band="1"] :is(.topbar-brand,.topbar-right>.btn,#notifBellBtn){--text:v
       </div>
       <div class="clients-grid" id="clients-list" style="margin-top:20px"></div>
       <div id="clients-empty" class="empty-state" style="display:none">
-        <div class="icon">👥</div>
+        <div class="icon">&#xFF465;</div>
         <h3>No clients yet</h3>
         <p>No clients yet. Add one with + New Client, or when you start a new estimate.</p>
       </div>
@@ -1175,10 +1182,10 @@ html[data-band="1"] :is(.topbar-brand,.topbar-right>.btn,#notifBellBtn){--text:v
           <div style="background:var(--dark);border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:14px">
             <div style="display:flex;gap:8px;margin-bottom:8px">
               <select id="clLogType" style="width:110px;background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:6px 8px;color:var(--text);font-size:11px;font-family:var(--font);outline:none">
-                <option value="call">📞 Call</option>
-                <option value="text">💬 Text</option>
-                <option value="email">✉️ Email</option>
-                <option value="inperson">🤝 In Person</option>
+                <option value="call">Call</option>
+                <option value="text">Text</option>
+                <option value="email">Email</option>
+                <option value="inperson">In Person</option>
               </select>
               <select id="clLogJob" style="flex:1;background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:6px 8px;color:var(--text);font-size:11px;font-family:var(--font);outline:none">
                 <option value="">No specific job</option>
@@ -1202,7 +1209,7 @@ html[data-band="1"] :is(.topbar-brand,.topbar-right>.btn,#notifBellBtn){--text:v
         <div class="modal-header" style="padding:14px 18px">
           <h2 id="docViewerTitle" style="font-size:14px">Document</h2>
           <div style="display:flex;gap:8px;align-items:center">
-            <button class="btn btn-ghost" style="padding:5px 12px;font-size:11px" onclick="openDocViewerInNewTab()">↗ Open in new tab</button>
+            <button class="btn btn-ghost" style="padding:5px 12px;font-size:11px" onclick="openDocViewerInNewTab()">&#xF2197; Open in new tab</button>
             <button class="modal-close" onclick="closeDocViewer()">✕</button>
           </div>
         </div>
@@ -1220,9 +1227,9 @@ html[data-band="1"] :is(.topbar-brand,.topbar-right>.btn,#notifBellBtn){--text:v
         <div class="modal-body">
           <div id="clientDetailBody"></div>
           <div style="display:flex;gap:8px;margin-top:16px">
-            <button class="btn btn-ghost" style="flex:1" onclick="openClientLogFromDetail()">💬 Log</button>
-            <button class="btn btn-ghost" style="flex:1" onclick="openClientFormFromDetail()">✏️ Edit</button>
-            <button class="btn btn-ghost" style="flex:1;border-color:var(--red);color:var(--red)" onclick="deleteClientFromDetail()">🗑 Delete</button>
+            <button class="btn btn-ghost" style="flex:1" onclick="openClientLogFromDetail()">&#xFF4AC; Log</button>
+            <button class="btn btn-ghost" style="flex:1" onclick="openClientFormFromDetail()">&#xF270F; Edit</button>
+            <button class="btn btn-ghost" style="flex:1;border-color:var(--red);color:var(--red)" onclick="deleteClientFromDetail()">&#xFF5D1; Delete</button>
           </div>
         </div>
       </div>
@@ -1233,9 +1240,9 @@ html[data-band="1"] :is(.topbar-brand,.topbar-right>.btn,#notifBellBtn){--text:v
       <div class="page-header">
         <div class="page-title">Reports</div>
         <div style="display:flex;gap:8px;position:relative">
-          <button class="btn btn-ghost" onclick="printTaxReport()" title="Sales tax summary for the period shown below (use ◀ ▶ to pick it)">🧾 Tax Report</button>
-          <button class="btn btn-ghost" onclick="downloadPaymentList()" title="Every payment and refund in the period shown below, with its sales tax. Opens in Excel, Google Sheets or Numbers.">⬇ Payment List</button>
-          <button class="btn btn-ghost" onclick="printReportsSummary()">🖨 Print</button>
+          <button class="btn btn-ghost" onclick="printTaxReport()" title="Sales tax summary for the period shown below (use the arrows to pick it)">&#xFF9FE; Tax Report</button>
+          <button class="btn btn-ghost" onclick="downloadPaymentList()" title="Every payment and refund in the period shown below, with its sales tax. Opens in Excel, Google Sheets or Numbers.">&#xF2B07; Payment List</button>
+          <button class="btn btn-ghost" onclick="printReportsSummary()">&#xFF5A8; Print</button>
         </div>
       </div>
       <div style="padding:4px 28px 0;font-size:11px;color:var(--muted)" id="tax-due-reminder"></div>
@@ -1247,9 +1254,9 @@ html[data-band="1"] :is(.topbar-brand,.topbar-right>.btn,#notifBellBtn){--text:v
         <button class="filter-pill" data-period="all" onclick="setReportsPeriod('all',this)">All Time</button>
       </div>
       <div style="padding:0 28px;margin-top:10px;display:flex;align-items:center;gap:10px" id="reports-history-row">
-        <button class="btn btn-ghost" style="padding:3px 10px;font-size:11px" onclick="navigateReportsPeriod(1)" id="reports-history-back">◀</button>
+        <button class="btn btn-ghost" style="padding:3px 10px;font-size:11px" onclick="navigateReportsPeriod(1)" id="reports-history-back">&#xF25C0;</button>
         <span style="font-size:12px;color:var(--muted);font-weight:600;min-width:140px;text-align:center" id="reports-history-label">This Week</span>
-        <button class="btn btn-ghost" style="padding:3px 10px;font-size:11px" onclick="navigateReportsPeriod(-1)" id="reports-history-forward" disabled>▶</button>
+        <button class="btn btn-ghost" style="padding:3px 10px;font-size:11px" onclick="navigateReportsPeriod(-1)" id="reports-history-forward" disabled>&#xF25B6;</button>
         <button class="btn btn-ghost" style="padding:3px 10px;font-size:10px;margin-left:4px;display:none" onclick="resetReportsHistory()" id="reports-history-reset">Back to current</button>
       </div>
       <div class="reports-grid" id="reports-content" style="margin-top:16px">
@@ -1541,14 +1548,14 @@ html[data-band="1"] :is(.topbar-brand,.topbar-right>.btn,#notifBellBtn){--text:v
       <div class="modal-field">
         <label>Tags</label>
         <div class="modal-tags">
-          <button class="modal-tag-btn" id="tag-rush" onclick="toggleTag('rush')">🔥 Rush</button>
-          <button class="modal-tag-btn" id="tag-hold" onclick="toggleTag('hold')">⏸ On Hold</button>
+          <button class="modal-tag-btn" id="tag-rush" onclick="toggleTag('rush')">&#xFF525; Rush</button>
+          <button class="modal-tag-btn" id="tag-hold" onclick="toggleTag('hold')">&#xF23F8; On Hold</button>
         </div>
       </div>
       <div class="modal-field">
         <label>Proof</label>
         <div class="proof-area" id="proof-area-content">
-          <div class="proof-icon">📎</div>
+          <div class="proof-icon">&#xFF4CE;</div>
           <p>Connect Google Drive in Settings to enable uploads.</p>
         </div>
       </div>
@@ -1560,10 +1567,10 @@ html[data-band="1"] :is(.topbar-brand,.topbar-right>.btn,#notifBellBtn){--text:v
         <label>Communication Log <span style="color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0">(this job)</span></label>
         <div style="display:flex;gap:6px;margin-bottom:8px">
           <select id="modal-log-type" style="width:100px;background:var(--dark);border:1px solid var(--border);border-radius:6px;padding:7px 6px;color:var(--text);font-size:11px;font-family:var(--font);outline:none">
-            <option value="call">📞 Call</option>
-            <option value="text">💬 Text</option>
-            <option value="email">✉️ Email</option>
-            <option value="inperson">🤝 In Person</option>
+            <option value="call">Call</option>
+            <option value="text">Text</option>
+            <option value="email">Email</option>
+            <option value="inperson">In Person</option>
           </select>
           <input type="text" id="modal-log-note" placeholder="Quick note about this job…" style="flex:1;background:var(--dark);border:1px solid var(--border);border-radius:6px;padding:7px 10px;color:var(--text);font-size:12px;font-family:var(--font);outline:none"/>
           <button onclick="submitJobLogEntry()" class="btn btn-ghost" style="padding:6px 12px;font-size:11px">+ Add</button>
@@ -1597,11 +1604,11 @@ html[data-band="1"] :is(.topbar-brand,.topbar-right>.btn,#notifBellBtn){--text:v
         <div style="font-size:12px;color:var(--muted);margin-bottom:16px">Who's this job for?</div>
         <div style="display:flex;gap:10px">
           <button onclick="cpShowExisting()" class="btn btn-ghost" style="flex:1;flex-direction:column;height:64px;justify-content:center;gap:2px">
-            <span style="font-size:18px">👥</span>
+            <span style="font-size:18px">&#xFF465;</span>
             <span>Existing Customer</span>
           </button>
           <button onclick="cpShowNew()" class="btn btn-ghost" style="flex:1;flex-direction:column;height:64px;justify-content:center;gap:2px">
-            <span style="font-size:18px">➕</span>
+            <span style="font-size:18px">&#xF2795;</span>
             <span>New Customer</span>
           </button>
         </div>
@@ -2313,7 +2320,7 @@ function renderProjects(){
   // text here: it's inside, on the client's own page.
   const looseHtml=currentFilter==='needs'?looseNeedRows():'';
   if(!filtered.length){
-    el.innerHTML=looseHtml||`<div class="empty-state"><div class="icon">📋</div><h3>No jobs found</h3><p>${(document.getElementById('search-input')?.value||'').trim()||currentFilter!=='all'?'Try adjusting your filters.':'Create a new estimate to get started.'}</p></div>`;
+    el.innerHTML=looseHtml||`<div class="empty-state"><div class="icon">\u{FF4CB}</div><h3>No jobs found</h3><p>${(document.getElementById('search-input')?.value||'').trim()||currentFilter!=='all'?'Try adjusting your filters.':'Create a new estimate to get started.'}</p></div>`;
     updateStats(projects);
     if(jobPageVisible())renderJobPage();
     return;
@@ -2330,7 +2337,7 @@ function renderProjects(){
 
     return `<div class="job-row" onclick="openJobPage('${p.id}',${currentFilter==='needs'?"{show:'notifs'}":'{}'})">
       <div class="job-client" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escapeAttr(clientName)}">${escapeHtml(clientName)}${projectNotifDot(p.id)}${jobDescOf(p)?`<div style="font-size:11px;font-weight:400;color:var(--muted);overflow:hidden;text-overflow:ellipsis">${escapeHtml(jobDescOf(p))}</div>`:''}</div>
-      <div class="job-number" style="font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis">${escapeHtml(p.estNo||'—')}</div>
+      <div class="job-number" style="font-family:'DM Mono',Icons,monospace;font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis">${escapeHtml(p.estNo||'—')}</div>
       <div onclick="event.stopPropagation()">
         <select class="status-badge ${STATUS_CLASS[meta.status]||'s-send'}" onchange="quickStatusChange('${p.id}',this)" style="width:100%">
           ${Object.entries(STATUS_LABELS).map(([k,v])=>`<option value="${k}" ${meta.status===k?'selected':''}>${v}</option>`).join('')}
@@ -2345,20 +2352,20 @@ function renderProjects(){
       <div class="job-date">${p.savedAt||'—'}</div>
       <div class="job-date" style="color:${meta.installDate?'var(--text)':'var(--muted2)'}">${meta.installDate?new Date(meta.installDate+'T00:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'}):'—'}</div>
       <div onclick="event.stopPropagation()">
-        <button class="action-btn proof-btn${meta.proofLink?' has-proof':''}" id="proofbtn-${p.id}" onclick="${meta.proofLink?`openJobPageProof('${p.id}')`:`triggerRowProofUpload('${p.id}')`}" title="${meta.proofLink?'View proof':'Upload proof'}">📎</button>
+        <button class="action-btn proof-btn${meta.proofLink?' has-proof':''}" id="proofbtn-${p.id}" onclick="${meta.proofLink?`openJobPageProof('${p.id}')`:`triggerRowProofUpload('${p.id}')`}" title="${meta.proofLink?'View proof':'Upload proof'}">\u{FF4CE}</button>
       </div>
       <div onclick="event.stopPropagation()" style="position:relative">
         <button class="action-btn" onclick="toggleActionMenu('${p.id}',event)" style="font-weight:700;letter-spacing:.05em">⋯</button>
         <div id="menu-${p.id}" style="display:none;position:absolute;right:0;top:100%;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:4px;z-index:100;min-width:160px;box-shadow:0 4px 16px #00000088">
-          <div onclick="viewDoc('${p.id}','estimate')" class="menu-item">📄 View Estimate</div>
-          <div onclick="viewDoc('${p.id}','invoice')" class="menu-item">🧾 View Invoice</div>
-          ${meta.proofLink?`<div onclick="openJobPageProof('${p.id}')" class="menu-item">📎 View Proof</div>`:''}
+          <div onclick="viewDoc('${p.id}','estimate')" class="menu-item">\u{FF4C4} View Estimate</div>
+          <div onclick="viewDoc('${p.id}','invoice')" class="menu-item">\u{FF9FE} View Invoice</div>
+          ${meta.proofLink?`<div onclick="openJobPageProof('${p.id}')" class="menu-item">\u{FF4CE} View Proof</div>`:''}
           <div style="height:1px;background:var(--border);margin:4px 0"></div>
-          <div onclick="editInPricer('${p.id}')" class="menu-item">✏️ Edit</div>
-          <div onclick="copyJobToNewEstimate('${p.id}')" class="menu-item">📄 Copy as New Estimate</div>
-          <div onclick="generateWorkOrderPDF('${p.id}')" class="menu-item">🛠 Work Order</div>
+          <div onclick="editInPricer('${p.id}')" class="menu-item">\u{F270F} Edit</div>
+          <div onclick="copyJobToNewEstimate('${p.id}')" class="menu-item">\u{FF4C4} Copy as New Estimate</div>
+          <div onclick="generateWorkOrderPDF('${p.id}')" class="menu-item">\u{FF6E0} Work Order</div>
           <div style="height:1px;background:var(--border);margin:4px 0"></div>
-          <div onclick="deleteProjectConfirm('${p.id}')" class="menu-item" style="color:var(--red)">🗑 Delete</div>
+          <div onclick="deleteProjectConfirm('${p.id}')" class="menu-item" style="color:var(--red)">\u{FF5D1} Delete</div>
         </div>
       </div>
     </div>`;
@@ -2379,7 +2386,7 @@ function openCancelJob(id,why){
   document.getElementById('cancelJobLine').textContent=(cl?cl.name:(p.state?.form?.billingName||'—'))+' — '+(p.estNo||'');
   const note=document.getElementById('cancelJobPaid');
   note.style.display=why||paid>0.005?'block':'none';
-  note.textContent=why||`${fmt(paid)} was paid on this job. It stays in your Reports. Cancelling doesn't refund it: for a card payment use ↩ Refund next to it, for anything else record a refund.`;
+  note.textContent=why||`${fmt(paid)} was paid on this job. It stays in your Reports. Cancelling doesn't refund it: for a card payment use \u{F21A9} Refund next to it, for anything else record a refund.`;
   document.getElementById('cancelJobText').value='';
   drawCancelReasons();
   document.getElementById('cancelJobModal').classList.add('open');
@@ -2575,7 +2582,7 @@ function renderSales(){
     return `<div class="sales-row" style="${excluded?'opacity:0.5':''}">
       <div>
         <div style="font-weight:700;font-size:13px;color:var(--text)">${escapeHtml(clientName)}${excluded?' <span style="background:var(--muted2);color:var(--dark);font-size:9px;font-weight:700;padding:1px 6px;border-radius:3px;letter-spacing:0.03em;vertical-align:middle">EXCLUDED</span>':''}</div>
-        <div style="font-size:11px;font-family:'DM Mono',monospace"><a href="#" onclick="event.preventDefault();openJobPage('${escAttr(p.id)}')" title="Open this job" style="color:var(--blue);text-decoration:none">${escapeHtml(p.estNo||'—')}</a></div>
+        <div style="font-size:11px;font-family:'DM Mono',Icons,monospace"><a href="#" onclick="event.preventDefault();openJobPage('${escAttr(p.id)}')" title="Open this job" style="color:var(--blue);text-decoration:none">${escapeHtml(p.estNo||'—')}</a></div>
         <div style="font-size:11px;color:var(--muted);margin-top:2px">${escapeHtml(jobDescOf(p)||jobItemsSummary(p))}</div>
         ${owe?`<div style="font-size:11px;margin-top:3px;color:${owe.due?'var(--amber)':'var(--muted)'}">${escapeHtml(owe.why)}${cl?.phone?` · <a href="tel:${escapeHtml(cl.phone.replace(/[^0-9+]/g,''))}" style="color:var(--blue);text-decoration:none">${escapeHtml(cl.phone)}</a>`:''}</div>`:''}
       </div>
@@ -2588,9 +2595,9 @@ function renderSales(){
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
         <button class="pay-record-btn" onclick="openPaymentModal('${p.id}')">+ Payment</button>
         <button class="pay-record-btn" onclick="openExpenseModal('${p.id}')" style="border-color:var(--amber);color:var(--amber)">+ Expense</button>
-        ${paid>0?`<button class="pay-record-btn" onclick="generateReceiptPDF('${p.id}')">🧾 Receipt</button>`:''}
-        <button class="pay-record-btn" onclick="toggleJobExclusion('${p.id}')" style="border-color:var(--muted2);color:var(--muted)" title="${excluded?'Include this job in Reports totals again':'Exclude this job from Reports totals (comped job, personal project, etc.) without deleting it'}">${excluded?'✓ Include':'🚫 Exclude'}</button>
-        <button onclick="deleteProjectConfirm('${p.id}')" title="Delete" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:13px;padding:2px 4px">🗑</button>
+        ${paid>0?`<button class="pay-record-btn" onclick="generateReceiptPDF('${p.id}')">\u{FF9FE} Receipt</button>`:''}
+        <button class="pay-record-btn" onclick="toggleJobExclusion('${p.id}')" style="border-color:var(--muted2);color:var(--muted)" title="${excluded?'Include this job in Reports totals again':'Exclude this job from Reports totals (comped job, personal project, etc.) without deleting it'}">${excluded?'✓ Include':'\u{FF6AB} Exclude'}</button>
+        <button onclick="deleteProjectConfirm('${p.id}')" title="Delete" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:13px;padding:2px 4px">\u{FF5D1}</button>
       </div>
     </div>`;
   }).join('');
@@ -2642,7 +2649,7 @@ function showPaymentBalance(projectId){
       <span class="pmt-row-date">${escapeHtml(pm.date||'—')}</span>
       <span class="pmt-row-method">${escapeHtml(pm.method||'')}</span>
       <span class="pmt-row-amt"${pm.amount<0?' style="color:var(--amber)"':''}>${fmt(pm.amount)}</span>
-      ${pm.id?`<button class="pmt-row-del" data-pid="${escapeHtml(pm.id).replace(/"/g,'&quot;')}" onclick="deletePaymentFromModal(this.dataset.pid)" title="Delete this payment">🗑</button>`:'<span></span>'}
+      ${pm.id?`<button class="pmt-row-del" data-pid="${escapeHtml(pm.id).replace(/"/g,'&quot;')}" onclick="deletePaymentFromModal(this.dataset.pid)" title="Delete this payment">\u{FF5D1}</button>`:'<span></span>'}
       ${refundControl(projectId,pm,'grid-column:2 / -1;justify-self:start')}
     </div>`).join(''):'';
 }
@@ -2657,7 +2664,7 @@ function deletePaymentFromModal(paymentId){
     appAlert(`This ${fmt(-pm.amount)} was really sent back to the client's card, so it stays on the job.`); return;
   }
   if(pm.stripeSessionId&&!isTestCardPayment(pm)){
-    appAlert(`This is a real card payment, so it can't just be deleted: you would still have the client's money.\n\nTo give the money back, use the ↩ Refund button next to it. If the job is off, set its status to "Cancelled".`); return;
+    appAlert(`This is a real card payment, so it can't just be deleted: you would still have the client's money.\n\nTo give the money back, use the \u{F21A9} Refund button next to it. If the job is off, set its status to "Cancelled".`); return;
   }
   if(!askFirst(ask+(pm.stripeSessionId?'\n\nIt was made in Stripe\'s test mode, so no real money moved. Its Stripe fee and any refund of it are removed too.':''),()=>deletePaymentFromModal(paymentId),{yes:'Delete',danger:true}))return;
   if(pm.stripeSessionId){
@@ -2683,7 +2690,7 @@ function refundableOn(id,pm){
 function refundControl(id,pm,style){
   if(!pm.stripeSessionId||!pm.id)return '';
   if(refundableOn(id,pm)<=0.004)return `<span style="font-size:10.5px;color:var(--muted);${style||''}">Refunded in full</span>`;
-  return `<button class="pay-record-btn refund-btn" style="${style||''}" data-job="${escAttr(id)}" data-pid="${escAttr(pm.id)}" onclick="openRefund(this.dataset.job,this.dataset.pid)">↩ Refund</button>`;
+  return `<button class="pay-record-btn refund-btn" style="${style||''}" data-job="${escAttr(id)}" data-pid="${escAttr(pm.id)}" onclick="openRefund(this.dataset.job,this.dataset.pid)">\u{F21A9} Refund</button>`;
 }
 // The part of a refund the client would otherwise owe again. Not money they had paid
 // over the price, and nothing on a cancelled job (it owes nothing).
@@ -2765,7 +2772,7 @@ async function sendRefund(){
   if(paymentModalProjectId===r.jobId)closePaymentModal();
   renderProjects(); renderSales(); renderReports(); refreshReminders();
   if(clientProfileVisible())renderClientProfile();
-  showToast('↩️',`${fmt(out.refunded)} refunded`,out.status==='pending'?'Stripe has the refund and will send it to the client\'s card shortly.':'It is on its way back to the client\'s card and shows on the job and in Sales.',{duration:8000});
+  showToast('\u{F21A9}',`${fmt(out.refunded)} refunded`,out.status==='pending'?'Stripe has the refund and will send it to the client\'s card shortly.':'It is on its way back to the client\'s card and shows on the job and in Sales.',{duration:8000});
   // Nothing left of what they paid: most likely the job is off too.
   if(getAmountPaid(r.jobId)<=0.005&&!['cancelled','done'].includes(getJobMeta(r.jobId).status))openCancelJob(r.jobId,`${fmt(out.refunded)} was refunded. If the job is off, cancel it here so it stops asking the client to pay. Otherwise press "Keep the job".`);
 }
@@ -2825,7 +2832,7 @@ function submitPayment(){
     const clients=getClients();
     const cl=proj?clients.find(c=>c.id===proj.clientId):null;
     const who=cl?cl.name:(proj?.estNo||'This job');
-    showToast('💰','Deposit paid',`${who} (${proj?.estNo||''}) has paid the ${depPct}% deposit.${toArt?` The job is now at "${STATUS_LABELS.art}".`:''}`,{color:'var(--amber)',duration:9000});
+    showToast('\u{FF4B0}','Deposit paid',`${who} (${proj?.estNo||''}) has paid the ${depPct}% deposit.${toArt?` The job is now at "${STATUS_LABELS.art}".`:''}`,{color:'var(--amber)',duration:9000});
   }
 
   closePaymentModal();
@@ -2900,7 +2907,7 @@ function updatePricerCosts(id,costs,prevCosts){
     changed=true;
   });
   if(changed)setJobMeta(id,{...cur,expenses:exps,...(removed.length?{removedExpenseIds:[...new Set([...(cur.removedExpenseIds||[]),...removed])]}:{})});
-  if(kept.length)showToast('ℹ️','Some costs were left as they were',`${kept.join(', ')}: changed by hand, so not updated to the new price. Check this job's Expenses.`,{color:'var(--amber)',duration:9000});
+  if(kept.length)showToast('\u{F2139}','Some costs were left as they were',`${kept.join(', ')}: changed by hand, so not updated to the new price. Check this job's Expenses.`,{color:'var(--amber)',duration:9000});
   renderSales();
 }
 function getTotalExpenses(id){
@@ -3068,8 +3075,8 @@ function renderInstalls(){
     return `<div class="job-row inst-row" onclick="openJobModal('${p.id}')">
       <div style="font-weight:700;font-size:12px;color:var(--text)">${when}</div>
       <div style="min-width:0">
-        <div style="font-weight:700;font-size:13px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(who)} <span style="font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);font-weight:400">${escapeHtml(p.estNo||'')}</span></div>
-        <div style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(jobDescOf(p)||jobItemsSummary(p))}${addr?` · <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:var(--blue);text-decoration:none">📍 ${escapeHtml(addr)}</a>`:''}${cl&&cl.phone?` · <a href="tel:${escapeHtml(cl.phone.replace(/[^0-9+]/g,''))}" onclick="event.stopPropagation()" style="color:var(--blue);text-decoration:none">📞 ${escapeHtml(cl.phone)}</a>`:''}</div>
+        <div style="font-weight:700;font-size:13px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(who)} <span style="font-family:'DM Mono',Icons,monospace;font-size:11px;color:var(--muted);font-weight:400">${escapeHtml(p.estNo||'')}</span></div>
+        <div style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(jobDescOf(p)||jobItemsSummary(p))}${addr?` · <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:var(--blue);text-decoration:none">\u{FF4CD} ${escapeHtml(addr)}</a>`:''}${cl&&cl.phone?` · <a href="tel:${escapeHtml(cl.phone.replace(/[^0-9+]/g,''))}" onclick="event.stopPropagation()" style="color:var(--blue);text-decoration:none">\u{FF4DE} ${escapeHtml(cl.phone)}</a>`:''}</div>
       </div>
       <div><span class="status-badge ${STATUS_CLASS[meta.status]||'s-send'}" style="display:inline-flex">${STATUS_LABELS[meta.status]||meta.status}</span></div>
       <div style="text-align:right;font-size:12px;font-weight:700;color:${bal>0.005?'var(--red)':'var(--green)'}">${bal>0.005?'Collect '+fmt(bal):'Paid ✓'}</div>
@@ -3078,7 +3085,7 @@ function renderInstalls(){
   const html=sections.filter(([k])=>g[k].length).map(([k,title,color])=>`
     <div style="font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:${color};margin:18px 0 8px">${title} (${g[k].length})</div>
     <div style="display:flex;flex-direction:column;gap:6px">${g[k].map(row).join('')}</div>`).join('');
-  el.innerHTML=html||`<div class="empty-state"><div class="icon">📅</div><h3>No installs scheduled</h3><p>Set an install date in a job's window and it shows up here.</p></div>`;
+  el.innerHTML=html||`<div class="empty-state"><div class="icon">\u{FF4C5}</div><h3>No installs scheduled</h3><p>Set an install date in a job's window and it shows up here.</p></div>`;
 }
 function updateInstallsBadge(g){
   const b=document.getElementById('badge-installs');
@@ -3120,9 +3127,9 @@ function renderClients(){
       </div>
       <div style="display:flex;align-items:center;gap:10px" onclick="event.stopPropagation()">
         <div class="client-jobs">${jobCount} job${jobCount!==1?'s':''}</div>
-        <button onclick="openClientLog('${cl.id}')" title="Communication log" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;padding:4px">💬</button>
-        <button onclick="openClientForm('${cl.id}')" title="Edit client" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;padding:4px">✏️</button>
-        <button onclick="deleteClientConfirm('${cl.id}')" title="Delete client" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;padding:4px">🗑</button>
+        <button onclick="openClientLog('${cl.id}')" title="Communication log" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;padding:4px">\u{FF4AC}</button>
+        <button onclick="openClientForm('${cl.id}')" title="Edit client" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;padding:4px">\u{F270F}</button>
+        <button onclick="deleteClientConfirm('${cl.id}')" title="Delete client" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;padding:4px">\u{FF5D1}</button>
       </div>
     </div>`;
   }).join('');
@@ -3170,7 +3177,7 @@ function confirmWipeJob(){
   const estNo=getProjects().find(x=>x.id===id)?.estNo||'The job';
   closeWipeJob();
   deleteProjectNow(id);
-  showToast('🗑',estNo+' was deleted','The job and everything in it are gone.',{duration:6000});
+  showToast('\u{FF5D1}',estNo+' was deleted','The job and everything in it are gone.',{duration:6000});
 }
 function deleteProjectNow(id){
   const projects=getProjects();
@@ -3266,7 +3273,7 @@ function applyClientDefaults(cl){
   if(p.payTerms)applied.push('invoices '+(INVOICE_TERMS[p.payTerms]||p.payTerms).toLowerCase());
   pricerState.clientApplied=now;
   const box=$('pricerClientNotice');
-  if(box){ box.textContent=applied.length?'👤 Client settings applied: '+applied.join(', ')+'.':''; box.style.display=applied.length?'block':'none'; }
+  if(box){ box.textContent=applied.length?'\u{FF464} Client settings applied: '+applied.join(', ')+'.':''; box.style.display=applied.length?'block':'none'; }
 }
 const INVOICE_TERMS={receipt:'Due on receipt',net7:'Net 7',net15:'Net 15',net30:'Net 30',net45:'Net 45',net60:'Net 60'};
 function saveClientForm(){
@@ -3378,8 +3385,8 @@ function renderClientProfile(){
         ${meta.excluded?'<span style="color:var(--muted2)">excluded from Reports</span>':''}
       </div>
       <div class="cp-actions" onclick="event.stopPropagation()">
-        <button class="pay-record-btn" onclick="generateSavedPDF('${pid}','estimate')">📄 Estimate</button>
-        <button class="pay-record-btn" onclick="generateSavedPDF('${pid}','invoice')">🧾 Invoice</button>
+        <button class="pay-record-btn" onclick="generateSavedPDF('${pid}','estimate')">\u{FF4C4} Estimate</button>
+        <button class="pay-record-btn" onclick="generateSavedPDF('${pid}','invoice')">\u{FF9FE} Invoice</button>
         ${paid>0.005?`<button class="pay-record-btn" onclick="generateReceiptPDF('${pid}')">✓ Receipt</button>`:''}
         <button class="pay-record-btn" onclick="openPaymentModal('${pid}')">+ Payment</button>
         <button class="pay-record-btn" onclick="copyJobToNewEstimate('${pid}')">⧉ Copy as new</button>
@@ -3388,7 +3395,7 @@ function renderClientProfile(){
   }).join(''):`<div class="empty-state" style="padding:30px 10px"><p>${jobs.length?'No jobs match this filter.':'No jobs yet — start one with “+ New Estimate”.'}</p></div>`;
   const payments=rows.flatMap(r=>getPayments(r.p.id).map(pm=>({...pm,estNo:r.p.estNo})))
     .sort((a,b)=>(new Date(b.date).getTime()||0)-(new Date(a.date).getTime()||0));
-  const payHtml=payments.length?payments.map(pm=>`<div class="cp-row"><span style="color:var(--muted)">${escapeHtml(pm.date||'—')} · ${escapeHtml(pm.estNo||'')}<br><span style="color:var(--text)">${escapeHtml(pm.method||'')}</span></span><b style="color:${pm.amount<0?'var(--amber)':'var(--green)'};font-family:'DM Mono',monospace;white-space:nowrap">${fmt(pm.amount)}</b></div>`).join('')
+  const payHtml=payments.length?payments.map(pm=>`<div class="cp-row"><span style="color:var(--muted)">${escapeHtml(pm.date||'—')} · ${escapeHtml(pm.estNo||'')}<br><span style="color:var(--text)">${escapeHtml(pm.method||'')}</span></span><b style="color:${pm.amount<0?'var(--amber)':'var(--green)'};font-family:'DM Mono',Icons,monospace;white-space:nowrap">${fmt(pm.amount)}</b></div>`).join('')
     :'<div style="font-size:12px;color:var(--muted2)">No payments yet.</div>';
   const log=getClientLog(id);
   const logHtml=log.length?log.slice(0,15).map(e=>`<div class="cp-row" style="display:block"><div style="color:var(--muted);font-size:11px">${escapeHtml(e.date||'')} · ${escapeHtml(e.type||'')}</div><div style="color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(e.note||'')}</div></div>`).join('')
@@ -3400,9 +3407,9 @@ function renderClientProfile(){
         <button class="btn btn-ghost" style="padding:5px 10px;font-size:11px" onclick="clientProfileId=null;switchTab('clients')">← Clients</button>
         <div class="cp-name">${escapeHtml(client.name)}</div>
         <div class="cp-contact">
-          ${client.phone?`<a href="tel:${escapeHtml(client.phone.replace(/[^0-9+]/g,''))}">📞 ${escapeHtml(client.phone)}</a>`:''}
-          ${client.email?`<a ${mailToAttrs(client.email)}>✉ ${escapeHtml(client.email)}</a>`:''}
-          ${addr?`<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr)}" target="_blank" rel="noopener">📍 ${escapeHtml(addr)}</a>`:''}
+          ${client.phone?`<a href="tel:${escapeHtml(client.phone.replace(/[^0-9+]/g,''))}">\u{FF4DE} ${escapeHtml(client.phone)}</a>`:''}
+          ${client.email?`<a ${mailToAttrs(client.email)}>\u{F2709} ${escapeHtml(client.email)}</a>`:''}
+          ${addr?`<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr)}" target="_blank" rel="noopener">\u{FF4CD} ${escapeHtml(addr)}</a>`:''}
           ${client.leadSource?`<span>Found you via: ${escapeHtml(LEAD_SOURCE_LABELS[client.leadSource]||client.leadSource)}</span>`:''}
           <span style="color:${daysAgo!==null&&daysAgo>21?'var(--amber)':'var(--muted)'}">${lastContact?'Last contact: '+escapeHtml(lastContact)+(daysAgo!==null?' ('+(daysAgo===0?'today':daysAgo+'d ago')+')':''):'No contact logged yet'}</span>
         </div>
@@ -3418,7 +3425,7 @@ function renderClientProfile(){
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn btn-primary" onclick="newEstimate(null,'${escapeHtml(id)}')">＋ New Estimate</button>
-        <button class="btn btn-ghost" onclick="openClientForm('${escapeHtml(id)}')">✏️ Edit</button>
+        <button class="btn btn-ghost" onclick="openClientForm('${escapeHtml(id)}')">\u{F270F} Edit</button>
       </div>
     </div>
     <div class="cp-stats">
@@ -3525,7 +3532,7 @@ function drawJobPage(){
       <div class="cp-job-top">
         <div style="min-width:0"><div class="cp-job-title">${i+1}. ${escapeHtml((l.desc||'').trim()||'Item')}</div>
           ${l.vehicleInfo?`<div class="cp-job-sub">${escapeHtml(l.vehicleInfo)}</div>`:''}</div>
-        <b style="font-family:'DM Mono',monospace;white-space:nowrap">${isNaN(price)?'':fmt(price)}</b>
+        <b style="font-family:'DM Mono',Icons,monospace;white-space:nowrap">${isNaN(price)?'':fmt(price)}</b>
       </div>
       <table class="jp-layers"><thead><tr><th>Layer</th><th>Size (W × H)</th><th>Qty</th><th>Sq ft</th></tr></thead><tbody>
         ${rows.map(r=>`<tr><td data-l="Layer">${escapeHtml(r[0])}</td><td data-l="Size">${escapeHtml(r[1])}</td><td data-l="Qty">${escapeHtml(r[2])}</td><td data-l="Sq ft">${escapeHtml(String(r[3]))}</td></tr>`).join('')}
@@ -3534,7 +3541,7 @@ function drawJobPage(){
     </div>`;
   }).join(''):'<div class="cp-box" style="font-size:12px;color:var(--muted2)">No items on this job.</div>';
 
-  const sumRow=(k,v,style)=>`<div class="cp-row"${style?` style="${style}"`:''}><span style="color:var(--muted)">${k}</span><b style="font-family:'DM Mono',monospace">${v}</b></div>`;
+  const sumRow=(k,v,style)=>`<div class="cp-row"${style?` style="${style}"`:''}><span style="color:var(--muted)">${k}</span><b style="font-family:'DM Mono',Icons,monospace">${v}</b></div>`;
   const feeRow=s?.processingFee>0.005?sumRow('Card processing fee',fmt(s.processingFee)):'';
   const totalsHtml=s?[
     sumRow('Items',fmt(frozenLines.reduce((a,l)=>a+(parseFloat(l.matTotal)||0),0))),
@@ -3555,7 +3562,7 @@ function drawJobPage(){
   const addRevision=meta.status!=='cancelled'&&total>0&&Number(setting('revisionFee'))>0?`<button class="pay-record-btn" style="margin-top:10px" onclick="addRevisionByHand('${pid}')">＋ Extra revision (${feeText()})</button>`:'';
 
   const payments=getPayments(id);
-  const payHtml=payments.length?payments.map(pm=>`<div class="cp-row"><span style="color:var(--muted)">${escapeHtml(pm.date||'—')}<br><span style="color:var(--text)">${escapeHtml(pm.method||'')}${pm.cardFee?` <span style="color:var(--muted)">(+ ${fmt(Math.abs(pm.cardFee))} card fee)</span>`:''}${pm.notOwed>0?' <span style="color:var(--muted)">(not owed again)</span>':''}</span>${pm.stripeSessionId?`<br>${refundControl(id,pm,'margin-top:5px;display:inline-block')}`:''}</span><b style="color:${pm.amount<0?'var(--amber)':'var(--green)'};font-family:'DM Mono',monospace;white-space:nowrap">${fmt(pm.amount)}</b></div>`).join('')
+  const payHtml=payments.length?payments.map(pm=>`<div class="cp-row"><span style="color:var(--muted)">${escapeHtml(pm.date||'—')}<br><span style="color:var(--text)">${escapeHtml(pm.method||'')}${pm.cardFee?` <span style="color:var(--muted)">(+ ${fmt(Math.abs(pm.cardFee))} card fee)</span>`:''}${pm.notOwed>0?' <span style="color:var(--muted)">(not owed again)</span>':''}</span>${pm.stripeSessionId?`<br>${refundControl(id,pm,'margin-top:5px;display:inline-block')}`:''}</span><b style="color:${pm.amount<0?'var(--amber)':'var(--green)'};font-family:'DM Mono',Icons,monospace;white-space:nowrap">${fmt(pm.amount)}</b></div>`).join('')
     :'<div style="font-size:12px;color:var(--muted2)">No payments yet.</div>';
   const res=getJobResult(p,fin), keep=res.kept, off=meta.status==='cancelled';
   const profitHtml=[sumRow(off?'Money kept (before tax)':notOwed>0.005?'Price after refund (before tax)':'Price (before tax)',fmt(keep)),sumRow(off?'Costs (its share)':'Costs (expenses)',fmt(res.cost)),
@@ -3571,30 +3578,30 @@ function drawJobPage(){
         <button class="btn btn-ghost" style="padding:5px 10px;font-size:11px" onclick="closeJobPage()">← ${({sales:'Sales',installs:'Installs',clients:'Clients','client-profile':'Client',reports:'Reports'})[jobPageReturn]||'Projects'}</button>
         <div class="cp-name">${escapeHtml(p.estNo||'Job')}${desc?' · '+escapeHtml(desc):''}</div>
         <div class="cp-contact">
-          ${cl?`<a href="#" onclick="event.preventDefault();openClientProfile('${escapeHtml(cl.id)}')">👤 ${escapeHtml(clientName)}</a>`:`<span>👤 ${escapeHtml(clientName)}</span>`}
+          ${cl?`<a href="#" onclick="event.preventDefault();openClientProfile('${escapeHtml(cl.id)}')">\u{FF464} ${escapeHtml(clientName)}</a>`:`<span>\u{FF464} ${escapeHtml(clientName)}</span>`}
           <span>Created ${escapeHtml(fmtStoredDate(p.savedAt)||'—')}</span>
           ${tags.includes('rush')?'<span class="tag tag-rush">RUSH</span>':''}
           ${tags.includes('hold')?'<span class="tag tag-hold">HOLD</span>':''}
           ${tags.includes('vended')?'<span class="tag tag-vended">VENDED</span>':''}
-          ${acc?`<span style="color:var(--green)">✍️ Accepted by ${escapeHtml(acc.name||'client')}</span>`:''}
+          ${acc?`<span style="color:var(--green)">\u{F270D} Accepted by ${escapeHtml(acc.name||'client')}</span>`:''}
         </div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
         <select class="status-badge ${STATUS_CLASS[meta.status]||'s-send'}" onchange="quickStatusChange('${pid}',this)" style="padding:8px 10px">
           ${Object.entries(STATUS_LABELS).map(([k,v])=>`<option value="${k}" ${meta.status===k?'selected':''}>${v}</option>`).join('')}
         </select>
-        <button class="btn btn-primary" onclick="editInPricer('${pid}')">✏️ Edit items</button>
+        <button class="btn btn-primary" onclick="editInPricer('${pid}')">\u{F270F} Edit items</button>
       </div>
     </div>
     <div class="cp-actions" style="margin:-6px 0 18px">
-      <button class="pay-record-btn" onclick="viewDoc('${pid}','estimate')">📄 Estimate</button>
-      <button class="pay-record-btn" onclick="viewDoc('${pid}','invoice')">🧾 Invoice</button>
+      <button class="pay-record-btn" onclick="viewDoc('${pid}','estimate')">\u{FF4C4} Estimate</button>
+      <button class="pay-record-btn" onclick="viewDoc('${pid}','invoice')">\u{FF9FE} Invoice</button>
       ${paid>0.005?`<button class="pay-record-btn" onclick="generateReceiptPDF('${pid}')">✓ Receipt</button>`:''}
-      <button class="pay-record-btn" onclick="generateWorkOrderPDF('${pid}')">🛠 Work Order</button>
+      <button class="pay-record-btn" onclick="generateWorkOrderPDF('${pid}')">\u{FF6E0} Work Order</button>
       <button class="pay-record-btn" onclick="openPaymentModal('${pid}')">＋ Payment</button>
-      <button class="pay-record-btn" onclick="openExpenseListModal('${pid}')">💸 Expenses</button>
+      <button class="pay-record-btn" onclick="openExpenseListModal('${pid}')">\u{FF4B8} Expenses</button>
       <button class="pay-record-btn" onclick="copyJobToNewEstimate('${pid}')">⧉ Copy as new</button>
-      <button class="pay-record-btn" style="color:var(--red)" onclick="deleteProjectConfirm('${pid}')">🗑 Delete job</button>
+      <button class="pay-record-btn" style="color:var(--red)" onclick="deleteProjectConfirm('${pid}')">\u{FF5D1} Delete job</button>
     </div>
     ${jobPageNotifs(id)}
     <div class="cp-stats">
@@ -3620,23 +3627,23 @@ function drawJobPage(){
         <div class="cp-section"><span>Client</span></div>
         <div class="cp-box" style="font-size:12px;line-height:1.7">
           <div style="font-weight:700;color:var(--text);font-size:13px">${escapeHtml(clientName)}</div>
-          ${cl?.phone?`<div><a style="color:var(--blue);text-decoration:none" href="tel:${escapeHtml(cl.phone.replace(/[^0-9+]/g,''))}">📞 ${escapeHtml(cl.phone)}</a></div>`:''}
-          ${cl?.email?`<div><a style="color:var(--blue);text-decoration:none" ${mailToAttrs(cl.email)}>✉ ${escapeHtml(cl.email)}</a></div>`:''}
-          ${addr?`<div><a style="color:var(--blue);text-decoration:none" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr)}" target="_blank" rel="noopener">📍 ${escapeHtml(addr)}</a></div>`:''}
+          ${cl?.phone?`<div><a style="color:var(--blue);text-decoration:none" href="tel:${escapeHtml(cl.phone.replace(/[^0-9+]/g,''))}">\u{FF4DE} ${escapeHtml(cl.phone)}</a></div>`:''}
+          ${cl?.email?`<div><a style="color:var(--blue);text-decoration:none" ${mailToAttrs(cl.email)}>\u{F2709} ${escapeHtml(cl.email)}</a></div>`:''}
+          ${addr?`<div><a style="color:var(--blue);text-decoration:none" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr)}" target="_blank" rel="noopener">\u{FF4CD} ${escapeHtml(addr)}</a></div>`:''}
         </div>
         <div class="cp-section"><span>Proof</span></div>
         <div class="cp-box" style="font-size:12px">
           <div style="margin-bottom:8px;color:${meta.proofLink?'var(--green)':'var(--muted2)'}">${meta.proofLink?'✓ Proof uploaded':'No proof uploaded yet.'} <span id="jp-proof-status"></span></div>
           <div class="cp-actions" style="margin-top:0">
-            ${meta.proofLink?`<button class="pay-record-btn" onclick="openJobPageProof('${pid}')">👁 View proof</button>`:''}
-            <button class="pay-record-btn" onclick="triggerRowProofUpload('${pid}')">⬆ ${meta.proofLink?'Replace proof':'Upload proof'}</button>
+            ${meta.proofLink?`<button class="pay-record-btn" onclick="openJobPageProof('${pid}')">\u{FF441} View proof</button>`:''}
+            <button class="pay-record-btn" onclick="triggerRowProofUpload('${pid}')">\u{F2B06} ${meta.proofLink?'Replace proof':'Upload proof'}</button>
           </div>
           <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border)">
             <div style="font-size:11px;color:var(--muted);margin-bottom:6px">Estimate visual <span style="color:var(--muted2)">(shown with the estimate — one file; use a PDF for several images)</span></div>
             <input type="file" id="visualFileInput" style="display:none" onchange="handleEstimateVisualSelected('${pid}',this)"/>
             <div class="cp-actions" style="margin-top:0">
-              ${meta.estimateVisualLink?`<span style="color:var(--green);align-self:center">✓ Uploaded</span><button class="pay-record-btn" onclick="openJobVisual('${pid}')">👁 View</button>`:''}
-              <button class="pay-record-btn" onclick="pickDriveFile('visualFileInput')">⬆ ${meta.estimateVisualLink?'Replace':'Upload'}</button>
+              ${meta.estimateVisualLink?`<span style="color:var(--green);align-self:center">✓ Uploaded</span><button class="pay-record-btn" onclick="openJobVisual('${pid}')">\u{FF441} View</button>`:''}
+              <button class="pay-record-btn" onclick="pickDriveFile('visualFileInput')">\u{F2B06} ${meta.estimateVisualLink?'Replace':'Upload'}</button>
             </div>
             <div id="visualUploadStatus" style="font-size:10.5px;margin-top:6px"></div>
           </div>
@@ -3648,11 +3655,11 @@ function drawJobPage(){
             <input type="time" id="jp-install-time" value="${escapeHtml(meta.installTime||'')}" onchange="jpSaveInstall('${pid}')"/>
             ${meta.installDate?`<button class="pay-record-btn" onclick="document.getElementById('jp-install-date').value='';document.getElementById('jp-install-time').value='';jpSaveInstall('${pid}')">Clear</button>`:''}
           </div>
-          ${meta.calendarEventId?'<div style="font-size:10.5px;color:var(--muted);margin-top:6px">📅 Synced to Google Calendar</div>':''}
+          ${meta.calendarEventId?'<div style="font-size:10.5px;color:var(--muted);margin-top:6px">\u{FF4C5} Synced to Google Calendar</div>':''}
           <div class="cp-actions" style="margin-top:10px">
-            <button class="modal-tag-btn${tags.includes('rush')?' active-rush':''}" onclick="jpToggleTag('${pid}','rush')">🔥 Rush</button>
-            <button class="modal-tag-btn${tags.includes('hold')?' active-hold':''}" onclick="jpToggleTag('${pid}','hold')">⏸ On Hold</button>
-            <button class="modal-tag-btn${tags.includes('vended')?' active-vended':''}" onclick="jpToggleTag('${pid}','vended')" title="Another shop is making it">🚚 Vended</button>
+            <button class="modal-tag-btn${tags.includes('rush')?' active-rush':''}" onclick="jpToggleTag('${pid}','rush')">\u{FF525} Rush</button>
+            <button class="modal-tag-btn${tags.includes('hold')?' active-hold':''}" onclick="jpToggleTag('${pid}','hold')">\u{F23F8} On Hold</button>
+            <button class="modal-tag-btn${tags.includes('vended')?' active-vended':''}" onclick="jpToggleTag('${pid}','vended')" title="Another shop is making it">\u{FF69A} Vended</button>
           </div>
         </div>
         <div class="cp-section"><span>Payments (${payments.length})</span><button class="pay-record-btn" onclick="openPaymentModal('${pid}')">＋ Add</button></div>
@@ -3669,11 +3676,11 @@ function drawJobPage(){
         <div class="cp-section"><span>Calls &amp; emails (this job)</span></div>
         <div class="cp-box">
           ${cl?`<div class="jp-log-add">
-            <select id="jp-log-type">${Object.entries(LOG_TYPE_LABELS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
+            <select id="jp-log-type">${Object.entries(LOG_TYPE_LABELS).map(([k,v])=>`<option value="${k}">${v.replace(/^\S+ /,'')}</option>`).join('')}</select>
             <input type="text" id="jp-log-note" placeholder="What was discussed…" onkeydown="if(event.key==='Enter')jpAddLog('${pid}')"/>
             <button class="pay-record-btn" onclick="jpAddLog('${pid}')">＋ Add</button>
           </div>`:'<div style="font-size:12px;color:var(--muted2)">Attach a client to this job to log calls and emails.</div>'}
-          ${log.slice(0,15).map(e=>`<div class="cp-row" style="display:flex;justify-content:space-between;gap:8px"><div style="min-width:0"><div style="color:var(--muted);font-size:11px">${escapeHtml(e.date||'')} · ${escapeHtml(LOG_TYPE_LABELS[e.type]||e.type||'')}</div><div style="color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(e.note||'')}</div></div><button onclick="jpRemoveLog('${pid}','${escapeHtml(e.id)}')" title="Delete entry" style="background:none;border:none;color:var(--muted2);cursor:pointer;font-size:11px;padding:2px;flex-shrink:0">🗑</button></div>`).join('')}
+          ${log.slice(0,15).map(e=>`<div class="cp-row" style="display:flex;justify-content:space-between;gap:8px"><div style="min-width:0"><div style="color:var(--muted);font-size:11px">${escapeHtml(e.date||'')} · ${escapeHtml(LOG_TYPE_LABELS[e.type]||e.type||'')}</div><div style="color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(e.note||'')}</div></div><button onclick="jpRemoveLog('${pid}','${escapeHtml(e.id)}')" title="Delete entry" style="background:none;border:none;color:var(--muted2);cursor:pointer;font-size:11px;padding:2px;flex-shrink:0">\u{FF5D1}</button></div>`).join('')}
           ${cl&&!log.length?'<div style="font-size:12px;color:var(--muted2);margin-top:6px">Nothing logged for this job yet.</div>':''}
         </div>
       </div>
@@ -3700,7 +3707,7 @@ function jpToggleTag(id,tag){
 }
 // Extra revisions on the job page's Price box, each with a way to take it off.
 function chargeRowsHtml(id,exempt){
-  return getCharges(id).map(c=>`<div class="cp-row"><span style="color:var(--muted)">Extra revision${c.date?` <span style="color:var(--muted2)">· ${escapeHtml(c.date)}${exempt?'':', tax included'}</span>`:''}<br><button class="pay-record-btn" style="margin-top:5px" onclick="removeCharge('${escAttr(id)}','${escAttr(c.id)}')">Take off</button></span><b style="font-family:'DM Mono',monospace">${fmt(c.amount)}</b></div>`).join('');
+  return getCharges(id).map(c=>`<div class="cp-row"><span style="color:var(--muted)">Extra revision${c.date?` <span style="color:var(--muted2)">· ${escapeHtml(c.date)}${exempt?'':', tax included'}</span>`:''}<br><button class="pay-record-btn" style="margin-top:5px" onclick="removeCharge('${escAttr(id)}','${escAttr(c.id)}')">Take off</button></span><b style="font-family:'DM Mono',Icons,monospace">${fmt(c.amount)}</b></div>`).join('');
 }
 // When the final invoice went out, and the reminders after it (job page, Payments).
 function finalInvoiceHtml(p){
@@ -3731,7 +3738,7 @@ function setDepositWaived(id,on){
   setJobMeta(id,{...meta,tags,status});
   refreshReminders(); renderProjects(); renderSales(); renderReports();
   const now=status!==before?` The job is now at "${STATUS_LABELS[status]}".`:'';
-  showToast(on?'▶️':'↩️',on?'Started without a deposit':'The deposit is needed again',(on?'No payment was recorded; the full balance is still due before install or pickup.':'')+now,{duration:7000});
+  showToast(on?'\u{F25B6}':'\u{F21A9}',on?'Started without a deposit':'The deposit is needed again',(on?'No payment was recorded; the full balance is still due before install or pickup.':'')+now,{duration:7000});
 }
 function jpSaveNotes(id){
   const box=document.getElementById('jp-notes'), meta=getJobMeta(id), notes=box.value.trim();
@@ -3838,7 +3845,7 @@ function deleteClientFromDetail(){
 }
 
 let clientLogClientId=null;
-const LOG_TYPE_LABELS={call:'📞 Call',text:'💬 Text',email:'✉️ Email',inperson:'🤝 In Person'};
+const LOG_TYPE_LABELS={call:'\u{FF4DE} Call',text:'\u{FF4AC} Text',email:'\u{F2709} Email',inperson:'\u{FF91D} In Person'};
 const LEAD_SOURCE_LABELS={referral:'Referral',instagram:'Instagram',facebook:'Facebook',google:'Google',walkin:'Walk-in',repeat:'Repeat Customer',salespitch:'Sales Pitch',other:'Other'};
 
 function openClientLog(clientId){
@@ -3908,7 +3915,7 @@ function renderJobLogList(jobId){
       <div style="font-size:10px;color:var(--muted)">${LOG_TYPE_LABELS[entry.type]||entry.type} · ${entry.date}</div>
       <div style="font-size:11.5px;color:var(--text)">${escapeHtml(entry.note)}</div>
     </div>
-    <button onclick="removeJobLogEntry('${p.clientId}','${entry.id}')" title="Delete entry" style="background:none;border:none;color:var(--muted2);cursor:pointer;font-size:11px;padding:2px;flex-shrink:0">🗑</button>
+    <button onclick="removeJobLogEntry('${p.clientId}','${entry.id}')" title="Delete entry" style="background:none;border:none;color:var(--muted2);cursor:pointer;font-size:11px;padding:2px;flex-shrink:0">\u{FF5D1}</button>
   </div>`).join('');
 }
 function renderExpensesList(jobId,targetId){
@@ -3929,8 +3936,8 @@ function renderExpensesList(jobId,targetId){
     </div>
     <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
       <span style="font-size:12px;color:${isCredit?'var(--green)':'var(--amber)'};font-weight:700">${isCredit?'-':''}${fmt(Math.abs(entry.amount))}</span>
-      <button onclick="openExpenseModal('${jobId}','${entry.id}')" title="Edit expense" style="background:none;border:none;color:var(--muted2);cursor:pointer;font-size:11px;padding:2px">✏️</button>
-      <button onclick="removeExpense('${jobId}','${entry.id}');refreshExpenseViews('${jobId}');renderSales();renderReports()" title="Delete expense" style="background:none;border:none;color:var(--muted2);cursor:pointer;font-size:11px;padding:2px">🗑</button>
+      <button onclick="openExpenseModal('${jobId}','${entry.id}')" title="Edit expense" style="background:none;border:none;color:var(--muted2);cursor:pointer;font-size:11px;padding:2px">\u{F270F}</button>
+      <button onclick="removeExpense('${jobId}','${entry.id}');refreshExpenseViews('${jobId}');renderSales();renderReports()" title="Delete expense" style="background:none;border:none;color:var(--muted2);cursor:pointer;font-size:11px;padding:2px">\u{FF5D1}</button>
     </div>
   </div>`;}).join('');
 }
@@ -3969,7 +3976,7 @@ function renderClientLogList(clientId){
         </div>
         <div style="font-size:12.5px;color:var(--text)">${escapeHtml(entry.note)}</div>
       </div>
-      <button onclick="removeClientLogEntry('${entry.id}')" title="Delete entry" style="background:none;border:none;color:var(--muted2);cursor:pointer;font-size:12px;padding:2px;flex-shrink:0">🗑</button>
+      <button onclick="removeClientLogEntry('${entry.id}')" title="Delete entry" style="background:none;border:none;color:var(--muted2);cursor:pointer;font-size:12px;padding:2px;flex-shrink:0">\u{FF5D1}</button>
     </div>`;
   }).join('');
 }
@@ -4591,7 +4598,7 @@ function openJobModalLegacy(id){
   document.getElementById('modal-install-time').value=meta.installTime||'';
   const calStatusEl=document.getElementById('modal-calendar-status');
   if(calStatusEl){
-    calStatusEl.textContent=meta.calendarEventId?'📅 Synced to Google Calendar':'';
+    calStatusEl.textContent=meta.calendarEventId?'\u{FF4C5} Synced to Google Calendar':'';
   }
   document.getElementById('modal-notes').value=meta.notes||'';
 
@@ -4786,7 +4793,7 @@ function copyJobToNewEstimate(id){
   syncChargeFields();
   pricerCleanState=null; // not saved anywhere yet: closing asks first
   setTimeout(recalc,0);
-  showToast('📄','Copied as a new estimate',`From ${p.estNo||'the old job'}. Nothing is saved until you press Save.`,{color:'var(--blue)',duration:6000});
+  showToast('\u{FF4C4}','Copied as a new estimate',`From ${p.estNo||'the old job'}. Nothing is saved until you press Save.`,{color:'var(--blue)',duration:6000});
 }
 
 // Work order / job ticket — a one-page production sheet with NO prices:
@@ -5002,8 +5009,8 @@ function updateSyncIndicator(ok,isFullSync){
   const showOk=ok&&!hasSyncFailure;
   const el=document.getElementById('syncStatusIndicator');
   if(!el)return;
-  if(showOk){ el.textContent='☁ Synced'; el.style.color='var(--green)'; el.title='Cloud sync is working — this device\'s changes are saved to the server.'; }
-  else{ el.textContent='☁ Offline'; el.style.color='var(--amber)'; el.title='Could not reach the server — changes are saved on THIS DEVICE ONLY until sync recovers. Do not assume other devices see this yet.'; }
+  if(showOk){ el.textContent='\u{F2601} Synced'; el.style.color='var(--green)'; el.title='Cloud sync is working — this device\'s changes are saved to the server.'; }
+  else{ el.textContent='\u{F2601} Offline'; el.style.color='var(--amber)'; el.title='Could not reach the server — changes are saved on THIS DEVICE ONLY until sync recovers. Do not assume other devices see this yet.'; }
 }
 
 // Outbox — a save that fails to reach the server (offline, server trouble)
@@ -5156,7 +5163,7 @@ async function flushOutbox(){
     if(box[key].rejected>=5){
       console.error('Dropping a change the server keeps rejecting:',box[key]);
       delete box[key];
-      showToast('⚠️','A change could not be saved to the cloud',`The server kept rejecting an update (${e.path.split('?')[0].replace('/','')}). Check that job and re-enter the change if it's missing.`,{color:'var(--red)',duration:15000});
+      showToast('\u{F26A0}','A change could not be saved to the cloud',`The server kept rejecting an update (${e.path.split('?')[0].replace('/','')}). Check that job and re-enter the change if it's missing.`,{color:'var(--red)',duration:15000});
     }
     writeOutbox(box);
   }
@@ -5305,7 +5312,7 @@ async function pullFromServerOnLoad(){
     buildNotifs();
     if(failed.length&&!storageFullWarned){
       storageFullWarned=true;
-      showToast('⚠️','This device\'s storage is full','Some of the latest data couldn\'t be saved on this device, so parts of the Dashboard may be out of date here. Your changes still go to the server. Clearing old site data in this browser fixes it.',{color:'var(--red)',duration:20000});
+      showToast('\u{F26A0}','This device\'s storage is full','Some of the latest data couldn\'t be saved on this device, so parts of the Dashboard may be out of date here. Your changes still go to the server. Clearing old site data in this browser fixes it.',{color:'var(--red)',duration:20000});
     }
     updateSyncIndicator(Object.keys(readOutbox()).length===0&&!failed.length,true);
     renderProjects();
@@ -5437,7 +5444,7 @@ function computeReminders(){
   return reminders;
 }
 
-const NOTIF_LOOK={question:['❓',0],changes:['✎',1],todo:['📌',2],overdue:['💵',3],install:['🛠️',4],proof:['🖼️',5],stale:['⏳',6],art:['🎨',7],hold:['⏸',8],backup:['💾',9]};
+const NOTIF_LOOK={question:['\u{F2753}',0],changes:['✎',1],todo:['\u{FF4CC}',2],overdue:['\u{FF4B5}',3],install:['\u{FF6E0}',4],proof:['\u{FF5BC}',5],stale:['\u{F23F3}',6],art:['\u{FF3A8}',7],hold:['\u{F23F8}',8],backup:['\u{FF4BE}',9]};
 function buildNotifs(){
   const {proofs,agent,states}=getNotifData();
   const projects=getProjects(), byId=new Map(projects.map(p=>[p.id,p])), clients=new Map(getClients().map(c=>[c.id,c])), meta=getMeta();
@@ -5459,7 +5466,7 @@ function buildNotifs(){
     const email=a.emailId||a.link;
     n.home=n.home||LOOSE+(a.client||email||a.id).trim().toLowerCase();
     if(email)n.group='email|'+email+'|'+n.home;
-    if(a.kind==='news'){ n.icon='📥'; addNews(n); }
+    if(a.kind==='news'){ n.icon='\u{FF4E5}'; addNews(n); }
     else if(answer||states[key]?.doneAt){ if(now-n.at<=NEWS_HISTORY_DAYS*864e5)history.push(n); }
     else addNeed(n);
   });
@@ -5467,13 +5474,13 @@ function buildNotifs(){
   Object.entries(proofs).forEach(([pid,r])=>{
     const p=byId.get(pid); if(!p||!r.responseAt)return;
     const at=new Date(r.responseAt).getTime();
-    if(r.response==='approved')addNews(item('proof|'+pid+'|'+r.responseAt,'approved',p,at,'Approved the proof',{icon:'✅'}));
+    if(r.response==='approved')addNews(item('proof|'+pid+'|'+r.responseAt,'approved',p,at,'Approved the proof',{icon:'\u{F2705}'}));
     else if(['revision','awaiting'].includes(meta[pid]?.status))addNeed(item('proof|'+pid+'|'+r.responseAt,'changes',p,at,'Asked for changes'+(r.responseNote?`: "${r.responseNote}"`:' on the proof'),{label:'Asked for changes on the proof'}));
   });
   let accepted=readJSONKey(ACCEPT_KEY,{})||{};
   Object.entries(accepted).forEach(([pid,a])=>{
     const p=byId.get(pid); if(!p)return;
-    addNews(item('accept|'+pid+'|'+a.at,'accept',p,new Date(a.at).getTime(),`Accepted the estimate (${fmt(Number(a.total))})`,{icon:'✍️'}));
+    addNews(item('accept|'+pid+'|'+a.at,'accept',p,new Date(a.at).getTime(),`Accepted the estimate (${fmt(Number(a.total))})`,{icon:'\u{F270D}'}));
   });
   projects.forEach(p=>{
     let sum=0;
@@ -5485,7 +5492,7 @@ function buildNotifs(){
       if(!(now-t<=NEWS_HISTORY_DAYS*864e5))return;
       const total=getProjectAmount(p), dep=getEstimateAmount(p)*getJobDepositPct(p)/100;
       const what=total>0&&sum>=total-0.005?' (paid in full)':dep>0&&before<dep-0.005&&sum>=dep-0.005?' (deposit is in)':'';
-      addNews(item('pay|'+pm.stripeSessionId,'pay',p,t,`Paid ${fmt(pm.amount)} by card${what}`,{icon:'💳'}));
+      addNews(item('pay|'+pm.stripeSessionId,'pay',p,t,`Paid ${fmt(pm.amount)} by card${what}`,{icon:'\u{FF4B3}'}));
     });
   });
   computeReminders().forEach(r=>{
@@ -5535,7 +5542,7 @@ function announceNotifs(){
   if(!fresh.size)return;
   const list=[...fresh.values()], one=list[0], color=list.some(g=>g[0].rank!=null)?'var(--amber)':'var(--green)';
   if(list.length===1)showToast(one[0].icon,notifWho(one[0]),notifLabel(one),{color,duration:10000,onClick:()=>openNotif(one[0])});
-  else showToast('🔔',list.length+' new notifications','Open the bell to see them.',{color,duration:10000,onClick:()=>{ const dd=document.getElementById('notifDropdown'); if(dd&&dd.style.display!=='block')setTimeout(toggleNotifDropdown,0); }});
+  else showToast('\u{FF514}',list.length+' new notifications','Open the bell to see them.',{color,duration:10000,onClick:()=>{ const dd=document.getElementById('notifDropdown'); if(dd&&dd.style.display!=='block')setTimeout(toggleNotifDropdown,0); }});
 }
 
 // ── Drawing them ──
@@ -5578,7 +5585,7 @@ function notifLabel(list){
   return one.agent?(needs.length?[count('question','question'),count('todo','to-do')]:[count('news','update')]).filter(Boolean).join(' and '):one.label||one.text;
 }
 function notifLinks(link){
-  const web=(label)=>`<a class="nt-link" href="${escAttr(link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${label} ↗</a>`, app=link?gmailAppLink(link):'';
+  const web=(label)=>`<a class="nt-link" href="${escAttr(link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${label} \u{F2197}</a>`, app=link?gmailAppLink(link):'';
   return app?`<a class="nt-link" href="${escAttr(app)}" onclick="event.stopPropagation()">Open in Gmail</a>${web('Website')}`:link?web('Open email'):'';
 }
 // The full item, with its buttons: only ever drawn inside its project.
@@ -5587,12 +5594,12 @@ function notifCard(n,inGroup){
   const btn=(act,label,extra)=>`<button class="pay-record-btn" onclick="event.stopPropagation();notifAct(this,'${act}')"${extra||''}>${label}</button>`;
   let acts='';
   if(need&&n.type==='question')acts=(n.options||[]).map((o,i)=>btn('option',escapeHtml(o),` data-i="${i}"`)).join('')
-    +`<span class="nt-type"><input class="nt-input" maxlength="2000" placeholder="${(n.options||[]).length?'Or type an answer':'Type your answer'}" value="${escAttr(notifDrafts[n.key]||'')}" oninput="notifDrafts[this.closest('[data-nkey]').dataset.nkey]=this.value" onkeydown="if(event.key==='Enter'){event.preventDefault();notifAct(this,'send')}"/>${btn('send','Send')}</span>${btn('myself','✉ '+REPLY_MYSELF,` title="Closes the question${n.link?' and opens the email':''}. The agent won't write a draft for it."`)}`;
+    +`<span class="nt-type"><input class="nt-input" maxlength="2000" placeholder="${(n.options||[]).length?'Or type an answer':'Type your answer'}" value="${escAttr(notifDrafts[n.key]||'')}" oninput="notifDrafts[this.closest('[data-nkey]').dataset.nkey]=this.value" onkeydown="if(event.key==='Enter'){event.preventDefault();notifAct(this,'send')}"/>${btn('send','Send')}</span>${btn('myself','\u{F2709} '+REPLY_MYSELF,` title="Closes the question${n.link?' and opens the email':''}. The agent won't write a draft for it."`)}`;
   if(need&&n.type==='todo')acts=btn('done','✓ Done');
-  if(need&&n.type==='proof')acts=btn('followup','✉ Follow up',' title="Opens the email with the follow-up written"');
+  if(need&&n.type==='proof')acts=btn('followup','\u{F2709} Follow up',' title="Opens the email with the follow-up written"');
   if(need&&n.type==='overdue'){
     const m=getJobMeta(n.projectId), mails=payMailState(m), over=mails.reminders.length>=PAY_REMINDERS;
-    acts=mails.invoiceAt||m.status==='done'?btn('payreminder',over?'✉ Send another reminder':'✉ Send reminder',' title="Opens the email with the reminder written"'):btn('payinvoice','✉ Send final invoice',' title="Opens the email with the email written"');
+    acts=mails.invoiceAt||m.status==='done'?btn('payreminder',over?'\u{F2709} Send another reminder':'\u{F2709} Send reminder',' title="Opens the email with the reminder written"'):btn('payinvoice','\u{F2709} Send final invoice',' title="Opens the email with the email written"');
     if(over&&m.status!=='done')acts+=btn('canceljob','Close the job');
   }
   if(need&&n.type==='hold')acts=btn('canceljob','Cancel the job');
@@ -5626,9 +5633,9 @@ function notifAct(el,act){
     saveNotifStates({[key]:{answer}});
     if(act==='myself'){
       if(n.link)openEmail(n.link);
-      showToast('✉','This one is yours','The agent won\'t write a draft for it. To change that, see History on this page.',{duration:5000});
+      showToast('\u{F2709}','This one is yours','The agent won\'t write a draft for it. To change that, see History on this page.',{duration:5000});
     }
-    else showToast('✅','Answer saved','The agent reads it on its next run. To change it, see History on this page.',{duration:5000});
+    else showToast('\u{F2705}','Answer saved','The agent reads it on its next run. To change it, see History on this page.',{duration:5000});
   }
   else if(act==='snooze')saveNotifStates({[key]:{snoozeUntil:now+SNOOZE_DAYS*864e5}});
   else if(act==='done')saveNotifStates({[key]:{doneAt:now}});
@@ -5744,7 +5751,7 @@ function bellHistory(){ return notifs.history.filter(n=>n.type!=='question'||!n.
 // One row per project, latest first.
 function bellHistoryHtml(){
   const homes=new Map();
-  bellHistory().forEach(n=>{ const h=homes.get(n.home); if(h)h.count++;else homes.set(n.home,{n:n.type==='question'?{...n,icon:'👤'}:n,count:1}); });
+  bellHistory().forEach(n=>{ const h=homes.get(n.home); if(h)h.count++;else homes.set(n.home,{n:n.type==='question'?{...n,icon:'\u{FF464}'}:n,count:1}); });
   return `<div class="nt-head"><span>History</span><button onclick="event.stopPropagation();notifView='short';renderNotificationBell()">← Back</button></div>`+([...homes.values()].slice(0,30).map(h=>bellRow(h.n,`${h.count} older · last ${notifTime(h.n.at)}`,'history')).join('')||'<div class="nt-sub" style="padding:12px">Nothing yet.</div>');
 }
 function closeNotifDropdown(){ const dd=document.getElementById('notifDropdown'); if(dd)dd.style.display='none'; }
@@ -6239,7 +6246,7 @@ function renderExtraSettings(){
       if(e.kind==='mail'){ html+=`<label for="${id}" style="font-size:12px;font-weight:600;display:block;margin-top:12px">${escapeHtml(e.label)}</label><textarea id="${id}" class="xs-mail" rows="17">${escapeHtml(v)}</textarea>`; return; }
       let input;
       if(e.kind==='select')input=`<select id="${id}" class="xs-input">${e.options.map(([o,l])=>`<option value="${escapeAttr(String(o))}"${String(o)===String(v)?' selected':''}>${escapeHtml(l)}</option>`).join('')}</select>`;
-      else if(e.kind==='hwlist')input=`<textarea id="${id}" class="xs-input" rows="4" style="min-width:230px;font-family:'DM Mono',monospace;font-size:11px" placeholder="H-stake | 3.50 | 1.20">${escapeHtml(hwListText(v))}</textarea>`;
+      else if(e.kind==='hwlist')input=`<textarea id="${id}" class="xs-input" rows="4" style="min-width:230px;font-family:'DM Mono',Icons,monospace;font-size:11px" placeholder="H-stake | 3.50 | 1.20">${escapeHtml(hwListText(v))}</textarea>`;
       else if(e.kind==='bool')input=`<input id="${id}" type="checkbox"${v?' checked':''} style="width:18px;height:18px"/>`;
       else if(e.kind==='logo')input=`<div id="xs-logo-cell">${logoCellHtml(v)}</div>`;
       else{
@@ -6706,7 +6713,7 @@ async function pickDriveFile(inputId){
   }
   // The Google window used up the click, and browsers only open a file picker
   // from a fresh one.
-  showToast('✅','Google Drive connected',(driveAccountEmail?'as '+driveAccountEmail+'. ':'')+'Tap here to choose the file.',{color:'var(--green)',duration:20000,onClick:e=>{ e.currentTarget.remove(); open(); }});
+  showToast('\u{F2705}','Google Drive connected',(driveAccountEmail?'as '+driveAccountEmail+'. ':'')+'Tap here to choose the file.',{color:'var(--green)',duration:20000,onClick:e=>{ e.currentTarget.remove(); open(); }});
 }
 // Status line and buttons for whatever is connected right now.
 function refreshDriveStatus(){
@@ -6786,7 +6793,7 @@ async function deleteCalendarEvent(eventId){
 const calendarWaiting=new Set(); // jobs whose install date waits for Google to reconnect
 // Nothing to keep on the calendar: no install date, or the job is cancelled.
 const noInstallEvent=meta=>!meta.installDate||meta.status==='cancelled';
-const eventLeftToast=()=>showToast('📅','The install is still on your Google Calendar','It couldn\'t be taken off from here. Delete it in Google Calendar.',{color:'var(--red)',duration:9000});
+const eventLeftToast=()=>showToast('\u{FF4C5}','The install is still on your Google Calendar','It couldn\'t be taken off from here. Delete it in Google Calendar.',{color:'var(--red)',duration:9000});
 // The job is already gone, so only the event is left to take off.
 async function removeDeletedJobEvent(eventId){
   try{
@@ -6808,7 +6815,7 @@ async function syncInstallToCalendar(jobId,meta){
   }
   if(!isDriveConnected()){
     if(noInstallEvent(meta))eventLeftToast();
-    else showToast('📅','Install date not synced to your calendar','Connect Google in Settings to enable calendar sync.',{color:'var(--muted2)',duration:6000});
+    else showToast('\u{FF4C5}','Install date not synced to your calendar','Connect Google in Settings to enable calendar sync.',{color:'var(--muted2)',duration:6000});
     return;
   }
 
@@ -6819,7 +6826,7 @@ async function syncInstallToCalendar(jobId,meta){
     try{
       await deleteCalendarEvent(meta.calendarEventId);
       setJobMeta(jobId,{...getJobMeta(jobId),calendarEventId:''});
-      if(meta.status==='cancelled')showToast('📅','Install taken off your Google Calendar','',{color:'var(--blue)',duration:5000});
+      if(meta.status==='cancelled')showToast('\u{FF4C5}','Install taken off your Google Calendar','',{color:'var(--blue)',duration:5000});
     }catch(err){
       console.warn('Could not remove the calendar event for this job:',err);
       eventLeftToast();
@@ -6850,10 +6857,10 @@ async function syncInstallToCalendar(jobId,meta){
     const whenStr=meta.installTime
       ?new Date(meta.installDate+'T'+meta.installTime+':00').toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})
       :new Date(meta.installDate+'T00:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
-    showToast('📅','Synced to Google Calendar',summary+' — '+whenStr,{color:'var(--blue)',duration:5000});
+    showToast('\u{FF4C5}','Synced to Google Calendar',summary+' — '+whenStr,{color:'var(--blue)',duration:5000});
   }catch(err){
     console.error('Calendar sync failed:',err);
-    showToast('⚠️','Could not sync to Calendar','Check your Google connection in Settings and try again.',{color:'var(--red)',duration:7000});
+    showToast('\u{F26A0}','Could not sync to Calendar','Check your Google connection in Settings and try again.',{color:'var(--red)',duration:7000});
   }
 }
 
@@ -6951,13 +6958,13 @@ async function putProofOnJob(jobId,file){
     setJobMeta(jobId,{...meta,proofLink:link,status:meta.status==='cancelled'?meta.status:'awaiting'});
     renderProjects(); renderSales();
     if(hasLink&&document.getElementById('clientLinkSection-'+jobId))loadClientLinkStatus(jobId);
-    showToast('✅','New proof is up','It needs the client\'s approval again. '+(hasLink?'Send them the proof email from the job.':'Get the client link from the job and send it to them.'),{duration:9000});
+    showToast('\u{F2705}','New proof is up','It needs the client\'s approval again. '+(hasLink?'Send them the proof email from the job.':'Get the client link from the job and send it to them.'),{duration:9000});
   }else{
     setJobMeta(jobId,{...getJobMeta(jobId),proofLink:link});
     renderProjects();
     // A new version goes back to "waiting on them", with fresh Approve / Request
     // Changes buttons, and adds the extra revision if it is one. Not when it stays approved.
-    if(choice==='keep')showToast('✅','New proof is up','The job stays approved. The client wasn\'t asked again.',{duration:7000});
+    if(choice==='keep')showToast('\u{F2705}','New proof is up','The job stays approved. The client wasn\'t asked again.',{duration:7000});
     else await resetClientResponseAndMarkAwaiting(jobId,true);
   }
   return true;
@@ -7006,7 +7013,7 @@ function handleRowProofFileSelected(inputEl){
   const jpStatus=document.getElementById('jp-proof-status'); // job page
   const file=inputEl.files?.[0];
   if(!file)return;
-  if(btn){ btn.textContent='⏳'; btn.disabled=true; }
+  if(btn){ btn.textContent='\u{F23F3}'; btn.disabled=true; }
   if(jpStatus){ jpStatus.textContent='Uploading…'; jpStatus.style.color='var(--muted)'; }
   putProofOnJob(jobId,file).then(done=>{
     renderProjects();
@@ -7014,7 +7021,7 @@ function handleRowProofFileSelected(inputEl){
   }).catch(err=>{
     console.error('Proof upload error:',err);
     appAlert('Proof upload failed: '+err.message);
-    if(btn){ btn.textContent='📎'; btn.disabled=false; }
+    if(btn){ btn.textContent='\u{FF4CE}'; btn.disabled=false; }
     const st=document.getElementById('jp-proof-status'); if(st){ st.textContent='Upload failed: '+err.message; st.style.color='var(--red)'; }
   });
   inputEl.value='';
@@ -7048,7 +7055,7 @@ function renderProofSection(jobId){
   if(meta.proofLink){
     proofHtml=`
       <div style="font-size:12px;color:var(--green);margin-bottom:6px">✓ Proof uploaded</div>
-      <button class="btn btn-ghost" style="font-size:11px;padding:4px 10px" onclick="openJobPageProof('${jobId}')">👁 View Proof</button>
+      <button class="btn btn-ghost" style="font-size:11px;padding:4px 10px" onclick="openJobPageProof('${jobId}')">\u{FF441} View Proof</button>
       <div style="margin-top:8px">
         <input type="file" id="proofFileInput" style="display:none" onchange="handleProofFileSelected('${jobId}',this)"/>
         <button class="btn btn-ghost" style="font-size:10.5px;padding:4px 10px" onclick="pickDriveFile('proofFileInput')">Replace file</button>
@@ -7064,7 +7071,7 @@ function renderProofSection(jobId){
   if(meta.estimateVisualLink){
     visualHtml=`
       <div style="font-size:11.5px;color:var(--green);margin-bottom:6px">✓ Estimate visual uploaded</div>
-      <button class="btn btn-ghost" style="font-size:11px;padding:4px 10px" onclick="openJobVisual('${jobId}')">👁 View</button>
+      <button class="btn btn-ghost" style="font-size:11px;padding:4px 10px" onclick="openJobVisual('${jobId}')">\u{FF441} View</button>
       <button class="btn btn-ghost" style="font-size:10.5px;padding:4px 10px" onclick="pickDriveFile('visualFileInput')">Replace file</button>`;
   }else{
     visualHtml=`<button class="btn btn-ghost" style="font-size:11px;padding:6px 12px" onclick="pickDriveFile('visualFileInput')">Upload Estimate Visual</button>`;
@@ -7167,7 +7174,7 @@ async function loadClientLinkStatus(jobId){
     }
   }catch(err){
     console.warn('Could not check client link status:',err);
-    container.innerHTML=`<button class="btn btn-primary" style="font-size:11px;padding:6px 12px" onclick="getOrCreateClientLink('${jobId}')">🔗 Get Client Link</button>`;
+    container.innerHTML=`<button class="btn btn-primary" style="font-size:11px;padding:6px 12px" onclick="getOrCreateClientLink('${jobId}')">\u{FF517} Get Client Link</button>`;
   }
 }
 const clientLinkCache={}, clientLinkFetchedAt={};
@@ -7176,7 +7183,7 @@ function renderClientLinkSection(jobId,data){
   const container=document.getElementById('clientLinkSection-'+jobId);
   if(!container)return;
   if(!data){
-    container.innerHTML=`<button class="btn btn-primary" style="font-size:11px;padding:6px 12px" onclick="getOrCreateClientLink('${jobId}')">🔗 Get Client Link</button>`;
+    container.innerHTML=`<button class="btn btn-primary" style="font-size:11px;padding:6px 12px" onclick="getOrCreateClientLink('${jobId}')">\u{FF517} Get Client Link</button>`;
     return;
   }
   const shareUrl=clientLinkUrl(data);
@@ -7188,7 +7195,7 @@ function renderClientLinkSection(jobId,data){
   }
   statusHtml+=revisionCountHtml(jobId,data)+linkOpensHtml(jobId,data);
   const acc=getEstimateAcceptance(jobId);
-  if(acc)statusHtml=`<div style="font-size:11px;color:var(--green);margin-top:6px">✍️ Estimate accepted by ${escapeHtml(acc.name)} on ${fmtShareDate(acc.at)}</div>${data.acceptedTerms?`<details style="font-size:11px;color:var(--muted);margin-top:4px"><summary style="cursor:pointer">Terms they accepted</summary><div style="white-space:pre-wrap;line-height:1.5;margin-top:4px">${escapeHtml(data.acceptedTerms)}</div></details>`:''}`+statusHtml;
+  if(acc)statusHtml=`<div style="font-size:11px;color:var(--green);margin-top:6px">\u{F270D} Estimate accepted by ${escapeHtml(acc.name)} on ${fmtShareDate(acc.at)}</div>${data.acceptedTerms?`<details style="font-size:11px;color:var(--muted);margin-top:4px"><summary style="cursor:pointer">Terms they accepted</summary><div style="white-space:pre-wrap;line-height:1.5;margin-top:4px">${escapeHtml(data.acceptedTerms)}</div></details>`:''}`+statusHtml;
   container.innerHTML=`
     <div style="font-size:10.5px;color:var(--muted);margin-bottom:4px">Client review link</div>
     <div style="display:flex;gap:6px">
@@ -7204,7 +7211,7 @@ function clientLinkUrl(data){ return window.location.origin+'/proof.html?token='
 // who it was, so the wording doesn't either. With a proof up, only opens of
 // that proof count: the same link also shows the estimate and the payment.
 function linkOpensHtml(jobId,data){
-  const line=(text,color,sub)=>`<div class="link-opens" style="font-size:11px;color:${color};margin-top:6px">👁 ${text}${sub?`<div style="font-size:10.5px;color:var(--muted2);margin-top:2px">${sub}</div>`:''}</div>`;
+  const line=(text,color,sub)=>`<div class="link-opens" style="font-size:11px;color:${color};margin-top:6px">\u{FF441} ${text}${sub?`<div style="font-size:10.5px;color:var(--muted2);margin-top:2px">${sub}</div>`:''}</div>`;
   const who='Most likely your client. The app can\'t tell who opened it, and leaves out devices logged in to this Dashboard.';
   const times=(first,last,n)=>n>1?`${fmtShareDate(first)} · ${n} visits, last ${fmtShareDate(last)}`:fmtShareDate(first);
   if(!getJobMeta(jobId).proofLink)return data.viewCount>0?line(`Link opened ${times(data.firstViewedAt,data.lastViewedAt,data.viewCount)}`,'var(--text)',who):line('Link not opened yet, as far as the app can tell','var(--muted)');
@@ -7311,7 +7318,7 @@ function payEmailOpened(jobId,type){
   if(type==='reminder')setPayMail(jobId,{id:'rem_'+dayValue(now),at:now});
   else if(!had)setPayMail(jobId,{id:'invoice',at:now});
   logJobEmail(p,PAY_MAILS[type].log);
-  showToast('✉',mailOpenedTitle(),type==='invoice'?'Attach the photo of the finished job and the invoice PDF, then press Send.':'Press Send there.',{duration:8000});
+  showToast('\u{F2709}',mailOpenedTitle(),type==='invoice'?'Attach the photo of the finished job and the invoice PDF, then press Send.':'Press Send there.',{duration:8000});
   refreshReminders(); renderJobPage();
 }
 function logJobEmail(p,name){
@@ -7344,7 +7351,7 @@ function proofEmailOpened(jobId,type){
     if(wait>0&&meta.status==='awaiting')saveNotifStates({['proofwait|'+jobId+'|'+meta.statusAt]:{snoozeUntil:Date.now()+wait*864e5}});
   }
   logJobEmail(p,mail.log);
-  showToast('✉',mailOpenedTitle(),'Press Send there.'+(type!=='revision'&&wait>0?` If there's no answer in ${wait} day${wait===1?'':'s'}, the app reminds you.`:''),{duration:7000});
+  showToast('\u{F2709}',mailOpenedTitle(),'Press Send there.'+(type!=='revision'&&wait>0?` If there's no answer in ${wait} day${wait===1?'':'s'}, the app reminds you.`:''),{duration:7000});
   renderJobPage();
 }
 // The email with the client link, on a job still at "Send Estimate": the days without an answer count from it.
@@ -7367,13 +7374,13 @@ function emailLinkButtonHtml(jobId,shareUrl){
   const quiet=t=>t==='revision'?!revisionsUsedUp(jobId):t==='reminder'?!notifs.needs.some(n=>n.projectId===jobId&&n.type==='overdue'):false;
   // The page is redrawn only after the browser has taken the link.
   const buttons=types.length
-    ?types.map((t,i)=>`<a class="btn ${i||quiet(t)?'btn-ghost':'btn-primary'}" style="font-size:10.5px;padding:5px 12px;text-decoration:none" ${mailAttrs(buildJobEmail(jobId,t,shareUrl))} onclick="setTimeout(()=>jobEmailOpened('${escAttr(jobId)}','${t}'),0)">✉ ${(PROOF_MAILS[t]||PAY_MAILS[t]).button}${t==='revision'?` (${feeText()})`:''}</a>`).join('')
-    :`<a class="btn btn-primary" style="font-size:10.5px;padding:5px 12px;text-decoration:none" ${mailAttrs(e)} onclick="setTimeout(()=>quoteEmailOpened('${escAttr(jobId)}'),0)">✉ Email link</a>`;
+    ?types.map((t,i)=>`<a class="btn ${i||quiet(t)?'btn-ghost':'btn-primary'}" style="font-size:10.5px;padding:5px 12px;text-decoration:none" ${mailAttrs(buildJobEmail(jobId,t,shareUrl))} onclick="setTimeout(()=>jobEmailOpened('${escAttr(jobId)}','${t}'),0)">\u{F2709} ${(PROOF_MAILS[t]||PAY_MAILS[t]).button}${t==='revision'?` (${feeText()})`:''}</a>`).join('')
+    :`<a class="btn btn-primary" style="font-size:10.5px;padding:5px 12px;text-decoration:none" ${mailAttrs(e)} onclick="setTimeout(()=>quoteEmailOpened('${escAttr(jobId)}'),0)">\u{F2709} Email link</a>`;
   const tip=[types[0]==='revision'?'To send a new version, upload it first.':'',last?`Last: ${last.note.replace(' opened from the app','')}, ${last.date}`:''].filter(Boolean).join(' ');
   return `<div style="margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
       ${buttons}
       ${tip?`<span style="font-size:10.5px;color:var(--muted)">${escapeHtml(tip)}</span>`:''}
-      ${e.to&&writesInGmail()?`<a style="font-size:10.5px;color:var(--blue);text-decoration:none" href="${escAttr(gmailClientHref(e.to))}" target="_blank" rel="noopener">📥 Open my Gmail ↗</a>`:''}
+      ${e.to&&writesInGmail()?`<a style="font-size:10.5px;color:var(--blue);text-decoration:none" href="${escAttr(gmailClientHref(e.to))}" target="_blank" rel="noopener">\u{FF4E5} Open my Gmail \u{F2197}</a>`:''}
       <span style="font-size:10px;color:var(--muted2)">${e.to?'To '+escapeHtml(e.to):'No email on file for this client — add one in Clients, or type it in the email'}</span>
     </div>`;
 }
@@ -7493,7 +7500,7 @@ async function showDbMoveBox(){
   const list=c=>Object.entries(c||{}).map(([k,n])=>`${n} ${DB_TABLE_NAMES[k]||k}`).join(' · ');
   box.style.display='block';
   box.innerHTML=st.moved
-    ?`<div style="font-weight:700;font-size:13px;margin-bottom:4px">✅ Using the new database</div>
+    ?`<div style="font-weight:700;font-size:13px;margin-bottom:4px">\u{F2705} Using the new database</div>
       <div style="font-size:11px;color:var(--muted);line-height:1.5">Moved ${escapeHtml(new Date(st.movedAt).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}))}. Now holds: ${escapeHtml(list(st.newCounts))}.</div>`
     :`<div style="font-weight:700;font-size:13px;margin-bottom:4px">Move to the new database</div>
       <div style="font-size:11px;color:var(--muted);line-height:1.5;margin-bottom:10px">Copies everything to the new database in one step: ${escapeHtml(list(st.oldCounts))}. The old database is only read, so it stays as a safety copy. Download a backup first, and don't use the Dashboard on other devices while it runs (it takes a few seconds).</div>
@@ -7530,7 +7537,7 @@ async function showAgentBox(newKey){
   box.innerHTML=`<div style="font-weight:700;font-size:13px;margin-bottom:4px">AI agent access: ${st.on?'<span style="color:var(--green)">on</span>':'off'}</div>
     <div style="font-size:11px;color:var(--muted);line-height:1.5;margin-bottom:10px">Lets your AI agent price jobs and save new estimates at your Settings prices, without opening the Dashboard. It can't set prices, change or delete jobs, record payments, or send anything to a client.${st.on?` Key made ${escapeHtml(when(st.createdAt))}, last used ${escapeHtml(when(st.lastUsedAt))}.`:''}</div>
     ${newKey?`<div style="font-size:11px;color:var(--amber);margin-bottom:6px">Copy this key now. It won't be shown again. Treat it like a password: don't paste it in a chat or an email.</div>
-      <input id="agentKeyOut" readonly value="${escapeAttr(newKey)}" onclick="this.select()" style="width:100%;box-sizing:border-box;background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:8px 10px;color:var(--text);font-size:11px;font-family:'DM Mono',monospace;margin-bottom:10px"/>`:''}
+      <input id="agentKeyOut" readonly value="${escapeAttr(newKey)}" onclick="this.select()" style="width:100%;box-sizing:border-box;background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:8px 10px;color:var(--text);font-size:11px;font-family:'DM Mono',Icons,monospace;margin-bottom:10px"/>`:''}
     <button class="btn btn-ghost" onclick="makeAgentKey(${st.on})">${st.on?'Replace key':'Create key'}</button>
     ${st.on?`<button class="btn btn-ghost" style="border-color:var(--red);color:var(--red);margin-left:6px" onclick="turnOffAgent()">Turn off</button>`:''}`;
 }
@@ -7572,7 +7579,7 @@ function toggleVehicleInfo(lineId){
   if(!field)return;
   const isOpen=field.style.display!=='none';
   field.style.display=isOpen?'none':'block';
-  if(btn)btn.textContent=isOpen?'🚗 Add Vehicle Info':'🚗 Remove Vehicle Info';
+  if(btn)btn.textContent=isOpen?'\u{FF697} Add Vehicle Info':'\u{FF697} Remove Vehicle Info';
   if(isOpen)el.querySelector('.li-vehicle-info').value='';
   recalc();
 }
@@ -7645,7 +7652,7 @@ function renderMatCostRows(containerId,category){
         <div class="pi mat-extra" title="Markup for this material (blank = shop markup)"><span>×</span><input class="mat-mk" type="number" step="0.1" min="1" placeholder="${escapeAttr(String(settingsDraft.markup))}" value="${settingsDraft.matMarkup?.[category]?.[name]??''}"/></div>
         ${category!=='laminate'?`<div class="pi mat-extra" title="Waste / overage added to this material's area"><input class="mat-waste" type="number" step="1" min="0" max="100" placeholder="0" value="${settingsDraft.matWaste?.[category]?.[name]??''}"/><span>%</span></div>`:''}
         <button
-          style="background:none;border:1px solid var(--border);color:var(--muted);border-radius:5px;padding:5px 9px;cursor:pointer;font-size:12px;flex-shrink:0">🗑</button>
+          style="background:none;border:1px solid var(--border);color:var(--muted);border-radius:5px;padding:5px 9px;cursor:pointer;font-size:12px;flex-shrink:0">\u{FF5D1}</button>
       </div>
     </div>`).join('');
   el.innerHTML=rows+`
@@ -7766,8 +7773,8 @@ function saveSettings(){
   refreshOpenPricerAfterSettingsSave();
 
   const btn=document.querySelector('.settings-topbar .btn-primary');
-  if(btn){const orig=btn.textContent;btn.textContent='✅ Saved';setTimeout(()=>{btn.textContent=orig;},2500);}
-  showToast('✅','Settings saved','New estimates use them now. Saved jobs keep the rates they were quoted with.',{color:'var(--green)',duration:5000});
+  if(btn){const orig=btn.textContent;btn.textContent='\u{F2705} Saved';setTimeout(()=>{btn.textContent=orig;},2500);}
+  showToast('\u{F2705}','Settings saved','New estimates use them now. Saved jobs keep the rates they were quoted with.',{color:'var(--green)',duration:5000});
 }
 
 // Opens each eligible job in the pricer, switches it to today's rates and
@@ -7798,7 +7805,7 @@ function repriceOpenEstimates(apply){
   const changed=rows.filter(r=>Math.abs(r.after-r.before)>=0.005);
   if(!out)return rows;
   if(!changed.length){ out.innerHTML=`<div style="color:var(--muted)">${jobs.length?`All ${jobs.length} open estimate${jobs.length===1?' is':'s are'} already at today's rates.`:'No open estimates to re-price.'}</div>`; return rows; }
-  out.innerHTML=`<div style="margin-bottom:6px;color:var(--text)">${apply?'Re-priced':'Would change'}:</div>`+changed.map(r=>`<div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px solid var(--border)"><span>${escapeHtml(r.p.estNo||'')} · ${escapeHtml(getClients().find(c=>c.id===r.p.clientId)?.name||r.p.name||'')}</span><span style="font-family:'DM Mono',monospace;white-space:nowrap">${fmt(r.before)} → ${fmt(r.after)}${apply&&!r.ok?` <span style="color:var(--amber)" title="${escapeAttr(r.why)}">skipped</span>`:''}</span></div>`).join('')
+  out.innerHTML=`<div style="margin-bottom:6px;color:var(--text)">${apply?'Re-priced':'Would change'}:</div>`+changed.map(r=>`<div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px solid var(--border)"><span>${escapeHtml(r.p.estNo||'')} · ${escapeHtml(getClients().find(c=>c.id===r.p.clientId)?.name||r.p.name||'')}</span><span style="font-family:'DM Mono',Icons,monospace;white-space:nowrap">${fmt(r.before)} → ${fmt(r.after)}${apply&&!r.ok?` <span style="color:var(--amber)" title="${escapeAttr(r.why)}">skipped</span>`:''}</span></div>`).join('')
     +(apply?(changed.some(r=>!r.ok)?`<div style="color:var(--amber);margin-top:6px">Skipped jobs need a look in the pricer (hover for why).</div>`:'')
       :`<button class="btn btn-primary" style="margin-top:10px" onclick="repriceOpenEstimates(true)">Re-price ${changed.length} job${changed.length===1?'':'s'}</button>`);
   if(apply)renderProjects();
@@ -8054,7 +8061,7 @@ function applyServerRenumber(id,r){
     syncJobIdentity();
     if(wasClean)pricerCleanState=pricerSnapshot();
   }
-  showToast('⚠️','Estimate number changed',`${r.from} was already used by a job saved on another device, so this estimate ${r.kept?'keeps':'is now'} ${r.estNo}. If you already sent its PDF, send the new one.`,{color:'var(--amber)',duration:15000});
+  showToast('\u{F26A0}','Estimate number changed',`${r.from} was already used by a job saved on another device, so this estimate ${r.kept?'keeps':'is now'} ${r.estNo}. If you already sent its PDF, send the new one.`,{color:'var(--amber)',duration:15000});
   renderProjects();
 }
 
@@ -8074,7 +8081,7 @@ function setMaterialSelect(sel,obj,name,keptPrice){
     sel.value=name; sel.dataset.missing=''; sel.style.borderColor='';
     return;
   }
-  sel.innerHTML=(missing?`<option value="" disabled selected>⚠ ${name?escapeHtml(name)+' was removed from Settings':'Nothing picked'} — pick one</option>`:'')+
+  sel.innerHTML=(missing?`<option value="" disabled selected>${name?escapeHtml(name)+' was removed from Settings':'Nothing picked'} — pick one</option>`:'')+
     Object.keys(obj).map(k=>`<option value="${escapeAttr(k)}"${!missing&&k===name?' selected':''}>${escapeHtml(k)}</option>`).join('');
   if(missing)sel.selectedIndex=0;
   sel.dataset.missing=missing?(name||''):'';
@@ -8451,7 +8458,7 @@ function addLineItem(){
       <span class="line-num">Item ${lineCounter}</span>
       <input class="line-desc" type="text" placeholder="Description (e.g. Driver door vinyl)" oninput="recalc()"/>
       <button class="li-done-btn" onclick="markItemDone('${id}')" title="Mark done">✓</button>
-      <button class="line-del" onclick="removeLineItem('${id}')">🗑</button>
+      <button class="line-del" onclick="removeLineItem('${id}')">\u{FF5D1}</button>
     </div>
     <div class="li-collapsed" onclick="markItemActive('${id}')">
       <span class="li-collapsed-desc"></span>
@@ -8478,7 +8485,7 @@ function addLineItem(){
       </label>
     </div>
     <div class="li-vehicle-wrap">
-      <button type="button" class="li-vehicle-toggle-btn" onclick="toggleVehicleInfo('${id}')">🚗 Add Vehicle Info</button>
+      <button type="button" class="li-vehicle-toggle-btn" onclick="toggleVehicleInfo('${id}')">\u{FF697} Add Vehicle Info</button>
       <div class="line-field li-vehicle-field" style="display:none;margin-top:6px">
         <label>Vehicle <span style="font-weight:400;text-transform:none;color:var(--muted)">(year, make, model, VIN — optional)</span></label>
         <input type="text" class="li-vehicle-info" placeholder='e.g. 2019 Ford Transit — VIN 1FTBW3XM...' oninput="recalc()"/>
@@ -8715,11 +8722,11 @@ function updateRatesNotice(d){
   const kept=pricerState.rates||document.querySelector('.line-item[data-vcost],.line-item[data-lcost],.line-item[data-scost]');
   if(pricerState.editingId&&kept){
     const today=totalAtTodaysRates();
-    if(Math.abs(today-d.total)>=0.005)html=`🔒 This job keeps the rates it was quoted with (${fmt(d.total)}). With today's Settings it would be ${fmt(today)}. <button type="button" class="rates-notice-btn" onclick="useTodaysRates()">Use today's rates</button>`;
+    if(Math.abs(today-d.total)>=0.005)html=`\u{FF512} This job keeps the rates it was quoted with (${fmt(d.total)}). With today's Settings it would be ${fmt(today)}. <button type="button" class="rates-notice-btn" onclick="useTodaysRates()">Use today's rates</button>`;
   }else if(pricerState.editingId&&pricerState.switchedToToday&&pricerState.quotedTotal>0&&Math.abs(pricerState.quotedTotal-d.total)>=0.005){
-    html=`🔄 Using today's rates: ${fmt(d.total)} (it was quoted at ${fmt(pricerState.quotedTotal)}). Press Save to re-price the job, or close without saving to keep it as it was.`;
+    html=`\u{FF504} Using today's rates: ${fmt(d.total)} (it was quoted at ${fmt(pricerState.quotedTotal)}). Press Save to re-price the job, or close without saving to keep it as it was.`;
   }else if(pricerState.editingId&&pricerState.quotedTotal>0&&Math.abs(pricerState.quotedTotal-d.total)>=0.005){
-    html=`ℹ️ Quoted at ${fmt(pricerState.quotedTotal)}. This job was saved before rates were kept with each job, so the pricer shows today's rates (${fmt(d.total)}). Saving will use today's rates.`;
+    html=`\u{F2139} Quoted at ${fmt(pricerState.quotedTotal)}. This job was saved before rates were kept with each job, so the pricer shows today's rates (${fmt(d.total)}). Saving will use today's rates.`;
   }
   box.innerHTML=html; box.style.display=html?'block':'none';
 }
@@ -8734,7 +8741,7 @@ function useTodaysRates(silent){
   });
   syncChargeFields();
   recalc();
-  if(!silent)showToast('🔄','Using today\'s rates','The pricer now shows this job at today\'s Settings. Nothing changes until you press Save.',{color:'var(--blue)',duration:7000});
+  if(!silent)showToast('\u{FF504}','Using today\'s rates','The pricer now shows this job at today\'s Settings. Nothing changes until you press Save.',{color:'var(--blue)',duration:7000});
 }
 // Rush %: the one typed on this job, or the job's own rate (Settings on a new one).
 function pricerRushPct(){ return pricerState.rushPct??pricerRates().rushPct; }
@@ -9573,7 +9580,7 @@ function savePricerProject(again=()=>savePricerProject()){
     localStorage.setItem(SAVED_KEY,JSON.stringify(rawList));
   }catch(err){
     console.error('Local save failed (browser storage full?):',err);
-    showToast('⚠️','Saved to the cloud, but not on this device','This browser\'s storage is full. Reload the page to refresh the local copy from the cloud.',{color:'var(--red)',duration:12000});
+    showToast('\u{F26A0}','Saved to the cloud, but not on this device','This browser\'s storage is full. Reload the page to refresh the local copy from the cloud.',{color:'var(--red)',duration:12000});
   }
 
   // The pricer's cost breakdown is kept as real, editable expense entries
@@ -9595,7 +9602,7 @@ function savePricerProject(again=()=>savePricerProject()){
   // Flash save button
   ['pricerSaveBtn','pricerSaveBtnMobile'].forEach(bid=>{
     const btn=document.getElementById(bid);
-    if(btn){btn.textContent='✅ Saved!';setTimeout(()=>{btn.textContent='💾 Save';},1500);}
+    if(btn){btn.textContent='\u{F2705} Saved!';setTimeout(()=>{btn.textContent='\u{FF4BE} Save';},1500);}
   });
   renderProjects();
   return true;
@@ -9765,7 +9772,7 @@ function printProjectsList(){
     const cl=clients.find(c=>c.id===p.clientId);
     const clientName=cl?cl.name:(p.state?.form?.billingName||'—');
     const statusLabel=STATUS_LABELS[meta.status]||meta.status;
-    const tags=(meta.tags||[]).map(t=>t==='rush'?'🔥 Rush':t==='hold'?'⏸ Hold':t==='vended'?'🚚 Vended':t==='nodeposit'?'No deposit':t).join(', ');
+    const tags=(meta.tags||[]).map(t=>t==='rush'?'Rush':t==='hold'?'Hold':t==='vended'?'Vended':t==='nodeposit'?'No deposit':t).join(', ');
     const installDate=meta.installDate?new Date(meta.installDate+'T00:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'—';
     return `<tr>
       <td>${escapeHtml(clientName)}</td>
@@ -9876,10 +9883,10 @@ function paymentListCsv(rows,covers){
 }
 function downloadPaymentList(){
   const range=getPeriodRange(currentReportsPeriod,reportsPeriodOffset), all=currentReportsPeriod==='all', rows=paymentListRows(range);
-  if(!rows.length){ appAlert('No payments in this period. Pick another one with the buttons or ◀ ▶.'); return; }
+  if(!rows.length){ appAlert('No payments in this period. Pick another one with the buttons or the arrows.'); return; }
   const covers=all?'All time':fmtLongDate(range.start)+' to '+fmtLongDate(range.end);
   downloadBlob(new Blob([paymentListCsv(rows,covers)],{type:'text/csv;charset=utf-8'}),'inkable-payments-'+(all?'all-time':dayValue(range.start)+'-to-'+dayValue(range.end))+'.csv');
-  showToast('⬇','Payment list downloaded',`${rows.length} payment${rows.length===1?'':'s'}, ${covers}. It opens in Excel, Google Sheets or Numbers.`,{duration:7000});
+  showToast('\u{F2B07}','Payment list downloaded',`${rows.length} payment${rows.length===1?'':'s'}, ${covers}. It opens in Excel, Google Sheets or Numbers.`,{duration:7000});
 }
 
 function printReportsSummary(){
@@ -9965,7 +9972,7 @@ function renderTaxDueReminder(){
   const today=new Date(); today.setHours(0,0,0,0);
   const daysLeft=Math.round((due-today)/(1000*60*60*24)); // whole days; 0 on the due date
   const urgent=daysLeft<=14;
-  el.innerHTML=`📅 Next Texas sales tax filing due: <span style="color:${urgent?'var(--red)':'var(--text)'};font-weight:600">${dueStr}</span> <span style="color:var(--muted2)">(${daysLeft===0?'today':daysLeft+' day'+(daysLeft===1?'':'s')} — ${freq} filing, set in Settings → Reminders)</span>`;
+  el.innerHTML=`\u{FF4C5} Next Texas sales tax filing due: <span style="color:${urgent?'var(--red)':'var(--text)'};font-weight:600">${dueStr}</span> <span style="color:var(--muted2)">(${daysLeft===0?'today':daysLeft+' day'+(daysLeft===1?'':'s')} — ${freq} filing, set in Settings → Reminders)</span>`;
 }
 
 // Prints the sales tax summary for whichever period is on screen in
@@ -9973,7 +9980,7 @@ function renderTaxDueReminder(){
 function printTaxReport(){
   const period=currentReportsPeriod, offset=reportsPeriodOffset;
   if(!['month','quarter','year'].includes(period)){
-    showToast('🧾','Pick a filing period first','Choose Month, Quarter or Year, then use ◀ ▶ to the one you need.',{color:'var(--amber)',duration:7000});
+    showToast('\u{FF9FE}','Pick a filing period first','Choose Month, Quarter or Year, then use the arrows to get to the one you need.',{color:'var(--amber)',duration:7000});
     return;
   }
   const label=getReportsPeriodLabel(period,offset);
@@ -10817,10 +10824,10 @@ function drawTotalsBlock(doc,W,M,y,d,onNewPage){
     </div>
     <div style="display:flex;gap:8px;position:relative">
       <button onclick="event.stopPropagation();togglePricerOtherMenu()" class="btn btn-ghost">Other ▾</button>
-      <button onclick="savePricerProject()" class="btn btn-primary" id="pricerSaveBtn">💾 Save</button>
+      <button onclick="savePricerProject()" class="btn btn-primary" id="pricerSaveBtn">&#xFF4BE; Save</button>
       <div id="menu-pricer-other" style="display:none;position:absolute;left:0;top:100%;margin-top:4px;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:4px;z-index:100;min-width:170px;box-shadow:0 4px 16px #00000088">
-        <div onclick="generatePricerPDF('estimate')" class="menu-item">📄 Download Estimate</div>
-        <div onclick="generatePricerPDF('invoice')" class="menu-item">🧾 Download PDF</div>
+        <div onclick="generatePricerPDF('estimate')" class="menu-item">&#xFF4C4; Download Estimate</div>
+        <div onclick="generatePricerPDF('invoice')" class="menu-item">&#xFF9FE; Download PDF</div>
       </div>
     </div>
   </div>
@@ -10828,7 +10835,7 @@ function drawTotalsBlock(doc,W,M,y,d,onNewPage){
   <!-- Phone only: total + Save always in reach at the bottom -->
   <div class="pricer-mobile-bar">
     <div><div class="pmb-label">Total</div><div class="pmb-total" id="pricerMobileTotal">$0.00</div></div>
-    <button onclick="savePricerProject()" class="btn btn-primary" id="pricerSaveBtnMobile">💾 Save</button>
+    <button onclick="savePricerProject()" class="btn btn-primary" id="pricerSaveBtnMobile">&#xFF4BE; Save</button>
   </div>
 
   <!-- Body -->
@@ -10846,7 +10853,7 @@ function drawTotalsBlock(doc,W,M,y,d,onNewPage){
       <div class="jd-field" style="margin-bottom:16px">
         <label style="font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:4px">Client</label>
         <input type="text" id="pricerJobName" readonly style="width:100%;background:var(--dark);border:1px solid var(--border);border-radius:6px;padding:7px 10px;color:var(--text);font-size:13px;font-family:var(--font);outline:none;cursor:default"/>
-        <div style="font-size:10px;color:var(--muted);margin-top:4px;font-family:'DM Mono',monospace" id="jobNumDisplay">Job #—</div>
+        <div style="font-size:10px;color:var(--muted);margin-top:4px;font-family:'DM Mono',Icons,monospace" id="jobNumDisplay">Job #—</div>
       </div>
       <div class="jd-field" style="margin-bottom:16px">
         <label style="font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:4px">Job description <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional — shows in lists, PDFs and the client page)</span></label>
@@ -10884,7 +10891,7 @@ function drawTotalsBlock(doc,W,M,y,d,onNewPage){
             </div>
             <div>
               <label style="font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:4px">Rate</label>
-              <div style="background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:7px 10px;font-size:12px;font-family:'DM Mono',monospace;color:var(--muted)" id="setupRateDisplay">$40/hr</div>
+              <div style="background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:7px 10px;font-size:12px;font-family:'DM Mono',Icons,monospace;color:var(--muted)" id="setupRateDisplay">$40/hr</div>
             </div>
           </div>
         </div>
@@ -10898,7 +10905,7 @@ function drawTotalsBlock(doc,W,M,y,d,onNewPage){
               <option value="pct">%</option>
               <option value="flat">$</option>
             </select>
-            <input type="number" id="discVal" min="0" step="0.01" value="0" oninput="recalc()" style="flex:1;background:var(--dark);border:1px solid var(--border);border-radius:6px;padding:7px 10px;color:var(--text);font-size:12px;font-family:'DM Mono',monospace;outline:none"/>
+            <input type="number" id="discVal" min="0" step="0.01" value="0" oninput="recalc()" style="flex:1;background:var(--dark);border:1px solid var(--border);border-radius:6px;padding:7px 10px;color:var(--text);font-size:12px;font-family:'DM Mono',Icons,monospace;outline:none"/>
           </div>
         </div>
 
@@ -10936,12 +10943,12 @@ function drawTotalsBlock(doc,W,M,y,d,onNewPage){
           </div>
           <div style="display:flex;align-items:center;gap:8px;margin-top:10px">
             <span style="font-size:11px;color:var(--muted)">Deposit to start</span>
-            <div class="pi" style="width:90px"><input type="number" id="depositPctInput" min="0" max="100" step="5" style="flex:1;background:none;border:none;color:var(--text);font-size:12px;font-family:'DM Mono',monospace;outline:none;padding:7px 0"/><span>%</span></div>
+            <div class="pi" style="width:90px"><input type="number" id="depositPctInput" min="0" max="100" step="5" style="flex:1;background:none;border:none;color:var(--text);font-size:12px;font-family:'DM Mono',Icons,monospace;outline:none;padding:7px 0"/><span>%</span></div>
             <span style="font-size:10px;color:var(--muted2)">this job only</span>
           </div>
           <div id="minChargeField" style="display:none;align-items:center;gap:8px;margin-top:10px">
             <label for="minChargeVal" style="font-size:11px;color:var(--muted)">Minimum charge</label>
-            <div class="pi" style="width:90px"><span>$</span><input type="number" id="minChargeVal" min="0" step="0.01" value="25" oninput="this.dataset.manual='1';recalc()" style="flex:1;min-width:0;background:none;border:none;color:var(--text);font-size:12px;font-family:'DM Mono',monospace;outline:none;padding:7px 0"/></div>
+            <div class="pi" style="width:90px"><span>$</span><input type="number" id="minChargeVal" min="0" step="0.01" value="25" oninput="this.dataset.manual='1';recalc()" style="flex:1;min-width:0;background:none;border:none;color:var(--text);font-size:12px;font-family:'DM Mono',Icons,monospace;outline:none;padding:7px 0"/></div>
             <span style="font-size:10px;color:var(--muted2)">least, before rush and tax</span>
           </div>
         </div>
@@ -10957,28 +10964,28 @@ function drawTotalsBlock(doc,W,M,y,d,onNewPage){
               <label style="font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:4px">Hardware / Misc <span style="font-weight:400;text-transform:none;color:var(--muted)">(charged)</span></label>
               <div class="pi" style="display:flex;align-items:center;gap:4px;background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:0 10px">
                 <span style="font-size:12px;color:var(--muted)">$</span>
-                <input type="number" id="pricerHardware" min="0" step="0.01" value="0" oninput="recalc()" style="flex:1;background:none;border:none;color:var(--text);font-size:12px;font-family:'DM Mono',monospace;outline:none;padding:7px 0"/>
+                <input type="number" id="pricerHardware" min="0" step="0.01" value="0" oninput="recalc()" style="flex:1;background:none;border:none;color:var(--text);font-size:12px;font-family:'DM Mono',Icons,monospace;outline:none;padding:7px 0"/>
               </div>
             </div>
             <div>
               <label style="font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:4px">My Cost <span style="font-weight:400;text-transform:none;color:var(--muted)">(optional)</span></label>
               <div class="pi" style="display:flex;align-items:center;gap:4px;background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:0 10px">
                 <span style="font-size:12px;color:var(--muted)">$</span>
-                <input type="number" id="pricerHardwareCost" min="0" step="0.01" value="0" oninput="recalc()" style="flex:1;background:none;border:none;color:var(--text);font-size:12px;font-family:'DM Mono',monospace;outline:none;padding:7px 0"/>
+                <input type="number" id="pricerHardwareCost" min="0" step="0.01" value="0" oninput="recalc()" style="flex:1;background:none;border:none;color:var(--text);font-size:12px;font-family:'DM Mono',Icons,monospace;outline:none;padding:7px 0"/>
               </div>
             </div>
             <div>
               <label style="font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:4px">Subcontractors <span style="font-weight:400;text-transform:none;color:var(--muted)">(charged)</span></label>
               <div class="pi" style="display:flex;align-items:center;gap:4px;background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:0 10px">
                 <span style="font-size:12px;color:var(--muted)">$</span>
-                <input type="number" id="pricerSubs" min="0" step="0.01" value="0" oninput="recalc()" style="flex:1;background:none;border:none;color:var(--text);font-size:12px;font-family:'DM Mono',monospace;outline:none;padding:7px 0"/>
+                <input type="number" id="pricerSubs" min="0" step="0.01" value="0" oninput="recalc()" style="flex:1;background:none;border:none;color:var(--text);font-size:12px;font-family:'DM Mono',Icons,monospace;outline:none;padding:7px 0"/>
               </div>
             </div>
             <div>
               <label style="font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:4px">My Cost <span style="font-weight:400;text-transform:none;color:var(--muted)">(optional)</span></label>
               <div class="pi" style="display:flex;align-items:center;gap:4px;background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:0 10px">
                 <span style="font-size:12px;color:var(--muted)">$</span>
-                <input type="number" id="pricerSubsCost" min="0" step="0.01" value="0" oninput="recalc()" style="flex:1;background:none;border:none;color:var(--text);font-size:12px;font-family:'DM Mono',monospace;outline:none;padding:7px 0"/>
+                <input type="number" id="pricerSubsCost" min="0" step="0.01" value="0" oninput="recalc()" style="flex:1;background:none;border:none;color:var(--text);font-size:12px;font-family:'DM Mono',Icons,monospace;outline:none;padding:7px 0"/>
               </div>
             </div>
           </div>
@@ -11046,7 +11053,7 @@ function drawTotalsBlock(doc,W,M,y,d,onNewPage){
            "Your Costs" pattern exactly. Internal only, never on any PDF. -->
       <div class="margin-toggle-row">
         <span class="margin-label">Margin</span>
-        <button class="margin-eye-btn" onclick="toggleMarginPanel()" id="marginEyeBtn" title="Show/hide margin">👁</button>
+        <button class="margin-eye-btn" onclick="toggleMarginPanel()" id="marginEyeBtn" title="Show/hide margin">&#xFF441;</button>
       </div>
       <div class="margin-panel" id="marginPanel" style="display:none">
         <div class="margin-grid">
@@ -11060,7 +11067,7 @@ function drawTotalsBlock(doc,W,M,y,d,onNewPage){
           <div class="si" style="border-left:1px solid var(--border);padding-left:8px">
             <div class="lb">Margin</div>
             <div class="vl" id="t-margin-dollar" style="font-weight:800">—</div>
-            <div id="t-margin-pct" style="font-size:9px;color:var(--muted);font-family:'DM Mono',monospace;margin-top:1px">—</div>
+            <div id="t-margin-pct" style="font-size:9px;color:var(--muted);font-family:'DM Mono',Icons,monospace;margin-top:1px">—</div>
           </div>
         </div>
       </div>
@@ -11075,7 +11082,7 @@ function drawTotalsBlock(doc,W,M,y,d,onNewPage){
     <span class="settings-title">Pricing Settings</span>
     <div style="display:flex;gap:8px">
       <button class="btn btn-ghost" onclick="closeSettings()">Close</button>
-      <button class="btn btn-primary" onclick="saveSettings()"><span>💾 Save<span class="btn-label"> Settings</span></span></button>
+      <button class="btn btn-primary" onclick="saveSettings()"><span>&#xFF4BE; Save<span class="btn-label"> Settings</span></span></button>
     </div>
   </div>
   <div class="settings-tabs">
@@ -11217,8 +11224,8 @@ function drawTotalsBlock(doc,W,M,y,d,onNewPage){
       <div style="background:var(--dark);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:14px">
         <div style="font-weight:700;font-size:13px;margin-bottom:4px">Export a backup</div>
         <div style="font-size:11px;color:var(--muted);margin-bottom:12px;line-height:1.5">Saves every project, client, payment record, and rate setting to one file. Keep it somewhere safe — email it to yourself, save it to cloud storage, whatever's easiest.</div>
-        <div id="backupSummary" style="font-size:11px;color:var(--muted);margin-bottom:12px;font-family:'DM Mono',monospace"></div>
-        <button class="btn btn-primary" onclick="exportAllData()">⬇ Download Backup</button>
+        <div id="backupSummary" style="font-size:11px;color:var(--muted);margin-bottom:12px;font-family:'DM Mono',Icons,monospace"></div>
+        <button class="btn btn-primary" onclick="exportAllData()">&#xF2B07; Download Backup</button>
       </div>
 
       <div style="background:var(--dark);border:1px solid var(--border);border-radius:10px;padding:16px">
@@ -11243,7 +11250,7 @@ function drawTotalsBlock(doc,W,M,y,d,onNewPage){
         <div style="font-weight:700;font-size:13px;margin-bottom:8px">Job in production, balance still owed</div>
         <div style="font-size:11px;color:var(--muted);margin-bottom:10px">Remind me when a job in production still has money owed this many days after its estimate, until the final invoice is sent.</div>
         <div style="display:flex;align-items:center;gap:8px">
-          <input type="number" id="settingOverdueBalanceDays" min="1" step="1" style="width:80px;background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:8px 10px;color:var(--text);font-size:12px;font-family:'DM Mono',monospace;outline:none"/>
+          <input type="number" id="settingOverdueBalanceDays" min="1" step="1" style="width:80px;background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:8px 10px;color:var(--text);font-size:12px;font-family:'DM Mono',Icons,monospace;outline:none"/>
           <span style="font-size:12px;color:var(--muted)">days</span>
         </div>
       </div>
@@ -11286,7 +11293,7 @@ function drawTotalsBlock(doc,W,M,y,d,onNewPage){
 
       <div style="background:var(--dark);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:14px">
         <div style="font-weight:700;font-size:13px;margin-bottom:8px">Google Client ID</div>
-        <input type="text" id="driveClientId" placeholder="xxxxxxxxxx-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.apps.googleusercontent.com" style="width:100%;background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:8px 10px;color:var(--text);font-size:11px;font-family:'DM Mono',monospace;outline:none;box-sizing:border-box;margin-bottom:10px"/>
+        <input type="text" id="driveClientId" placeholder="xxxxxxxxxx-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.apps.googleusercontent.com" style="width:100%;background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:8px 10px;color:var(--text);font-size:11px;font-family:'DM Mono',Icons,monospace;outline:none;box-sizing:border-box;margin-bottom:10px"/>
         <button class="btn btn-ghost" onclick="saveDriveClientId()">Save Client ID</button>
       </div>
 

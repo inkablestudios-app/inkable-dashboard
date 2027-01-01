@@ -14,7 +14,10 @@ Add new, not yet live changes under a "Not live yet" heading here.
   drawing in the shop's cream, #fff1da) on dark, picked by the theme; also in the Dashboard's top bar and login. The PDFs already had the right one.
   A logo uploaded in Settings → Branding still replaces it on the client page.
   `logo.png` has ABLE filled with white (Nick, Jan 1) so it stands out on colored bars.
-- **Shop Blue** (Nick, Jan 1): white page with cream boxes, and the client page's estimate on cream. It prints on white.
+- **Shop Blue** (Nick, Jan 1): white page and rows; cream only on the number boxes, and on the client page's boxes and estimate (it prints on white).
+  That color is the theme's `box` in `themes.js`.
+- **One-color icons instead of emoji** in the Dashboard (Nick, Jan 1): a small icon font, `fonts/icons.woff2` (Phosphor, free license). How it works is
+  in the comment next to `font-family:Icons` in `index.html`. Menus, hover hints and printed lists are words only. `themes.cjs` checks that they show.
 - The setup rate in the pricer no longer runs off the side on small phones.
 
 ## Live

@@ -24,7 +24,7 @@ await page({act:true}); await reload(); check((await row()).view_count===1&&/Lin
 check((await post({response:'approved',checks:ALL})).status===400,'nothing to approve yet: refused');
 
 startScenario('K2','The proof email');
-await upload('P1'); check(meta().status==='awaiting'&&mails().map(a=>a.textContent).join()==='✉ Send proof,✉ Follow up','proof up: send it, or follow up',mails().map(a=>a.textContent).join());
+await upload('P1'); check(meta().status==='awaiting'&&mails().map(a=>a.textContent).join()==='\u{F2709} Send proof,\u{F2709} Follow up','proof up: send it, or follow up',mails().map(a=>a.textContent).join());
 check(/Proof not opened yet/.test(txt())&&/last opened/.test(txt()),'the earlier visit does not count for the proof',txt());
 let m=read(mails()[0]); check(m.to==='office@gcd.example'&&m.subject===`Your proof is ready (${est})`&&/^Hi Rachel,/.test(m.body)&&m.body.includes('proof for Lobby sign & door is ready')&&m.body.includes('https://x.netlify.app/proof.html?token='+tok)&&/2 revisions are included/.test(m.body)&&/revision is \$20\./.test(m.body)&&!/[{}]/.test(m.body),'filled in',JSON.stringify(m));
 put({status:'proof'}); E('renderJobPage()'); mails()[0].click(); await sleep(80);

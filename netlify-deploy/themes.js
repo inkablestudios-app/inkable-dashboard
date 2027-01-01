@@ -7,13 +7,14 @@
 //          'soft' rounded cards
 //          'band' rounded cards, wide headings
 //   page, card, text, main (buttons), top (the bar at the top): colors like #00aeef
+//   box    optional: a color of its own for the number boxes, and for the client page's boxes and estimate
 // The rest (lines, grey text, links, what reads on a button, job status colors) is worked out
 // from those, so that text stays readable on any palette.
 (function(root){
   const THEMES = [
     {id:'bw',    name:'Black & White', style:'ink',  page:'#ffffff', card:'#ffffff', text:'#111111', main:'#111111', top:'#0a0a0a'},
     {id:'night', name:'Night',         style:'soft', page:'#0b0b0c', card:'#19191b', text:'#f5f5f5', main:'#00aeef', top:'#0b0b0c'},
-    {id:'blue',  name:'Shop Blue',     style:'band', page:'#ffffff', card:'#fff1da', text:'#101010', main:'#00aeef', top:'#00aeef'},
+    {id:'blue',  name:'Shop Blue',     style:'band', page:'#ffffff', card:'#ffffff', text:'#101010', main:'#00aeef', top:'#00aeef', box:'#fff1da'},
   ];
 
   const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
@@ -31,11 +32,11 @@
   function themeVars(t){
     const dark = light(t.page) < 0.2, end = dark ? '#ffffff' : '#000000';
     const field = dark ? mix(t.page, t.card, 0.5) : t.page, raise = mix(t.card, t.text, dark ? 0.06 : 0.02);
-    const grounds = [t.page, t.card, field, raise, mix(t.card, t.main, 0.14)];
+    const grounds = [t.page, t.card, t.box || t.card, field, raise, mix(t.card, t.main, 0.14)];
     // also on a light wash of itself, like the status tags
-    const fit = c => { for(let x = c, p = 0; ; p += 0.05){ if([...grounds, mix(t.card, x, 0.14), mix(t.page, x, 0.14)].every(g => contrast(x, g) >= 4.5) || p > 1) return x; x = mix(c, end, p); } };
+    const fit = c => { for(let x = c, p = 0; ; p += 0.05){ if([...grounds, mix(t.card, x, 0.14), mix(t.box || t.card, x, 0.14), mix(t.page, x, 0.14)].every(g => contrast(x, g) >= 4.5) || p > 1) return x; x = mix(c, end, p); } };
     const onTop = light(t.top) < 0.02 ? CREAM : inkOn(t.top), v = {
-      '--black':t.page, '--dark':field, '--panel':t.card, '--panel2':mix(t.card, t.text, dark ? 0.06 : 0.03), '--raise':raise,
+      '--black':t.page, '--dark':field, '--panel':t.card, '--box':t.box || t.card, '--panel2':mix(t.card, t.text, dark ? 0.06 : 0.03), '--raise':raise,
       '--border':mix(t.page, t.text, dark ? 0.16 : 0.17), '--line2':mix(t.page, t.text, dark ? 0.35 : 0.27), '--strong':t.text,
       '--text':t.text, '--muted':readable(mix(t.text, t.page, 0.36), t.text, grounds), '--muted2':readable(mix(t.text, t.page, 0.42), t.text, grounds),
       '--btn':t.main, '--on-btn':inkOn(t.main), '--btn-dark':mix(t.main, inkOn(t.main), 0.14),
