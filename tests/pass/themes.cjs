@@ -3,7 +3,7 @@
 // Needs only Playwright: node themes.cjs [folder for screenshots]
 const { chromium }=require('playwright'),fs=require('fs'),path=require('path'),OUT=process.argv[2];
 const m={R:path.join(__dirname,'../../netlify-deploy/')};
-m.stat=r=>{const p=new URL(r.request().url()).pathname;if(p==='/themes.js'||p.startsWith('/fonts/')){r.fulfill({path:m.R+p.slice(1),contentType:p.endsWith('.js')?'text/javascript':'font/woff2'});return true}};
+m.stat=r=>{const p=new URL(r.request().url()).pathname;if(p==='/themes.js'||/^\/(fonts\/|logo)/.test(p)){r.fulfill({path:m.R+p.slice(1)});return true}};
 require(m.R+'themes.js'); const themes=globalThis.InkableThemes.THEMES.map(t=>t.id);
 const PNG=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==','base64');
 const terms="1. Deposit. We start once the 50% deposit is paid.\n2. Balance. The balance is due before installation or pickup.";

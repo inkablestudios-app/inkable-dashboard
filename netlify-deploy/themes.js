@@ -3,7 +3,7 @@
 // To add a palette, add one line to THEMES. Only these are needed:
 //   id     short name without spaces (it's what gets saved, so don't change it later)
 //   name   what Settings shows
-//   style  'ink'  square corners and the corner line from the logo
+//   style  'ink'  square corners and heavy black lines
 //          'soft' rounded cards
 //          'band' rounded cards, wide headings
 //   page, card, text, main (buttons), top (the bar at the top): colors like #00aeef
@@ -24,6 +24,7 @@
   // The color itself, moved toward `to` only as far as it takes to read on every one of `grounds`.
   const readable = (c, to, grounds, need = 4.5) => { for(let p = 0; p <= 1; p += 0.05){ const x = mix(c, to, p); if(grounds.every(g => contrast(x, g) >= need)) return x; } return to; };
 
+  const CREAM = '#fff1da'; // the shop's own cream, used on black (like the cream logo)
   const STATUS = {send:'#3b82f6', art:'#f59e0b', prep:'#8b5cf6', proof:'#06b6d4', approved:'#10b981', prod:'#f97316', done:'#6b7280', revision:'#ec4899', awaiting:'#eab308', cancelled:'#ef4444'};
 
   // Every color the pages use, from a theme's few.
@@ -33,7 +34,7 @@
     const grounds = [t.page, t.card, field, raise, mix(t.card, t.main, 0.14)];
     // also on a light wash of itself, like the status tags
     const fit = c => { for(let x = c, p = 0; ; p += 0.05){ if([...grounds, mix(t.card, x, 0.14), mix(t.page, x, 0.14)].every(g => contrast(x, g) >= 4.5) || p > 1) return x; x = mix(c, end, p); } };
-    const onTop = inkOn(t.top), v = {
+    const onTop = light(t.top) < 0.02 ? CREAM : inkOn(t.top), v = {
       '--black':t.page, '--dark':field, '--panel':t.card, '--panel2':mix(t.card, t.text, dark ? 0.06 : 0.03), '--raise':raise,
       '--border':mix(t.page, t.text, dark ? 0.16 : 0.17), '--line2':mix(t.page, t.text, dark ? 0.35 : 0.27), '--strong':t.text,
       '--text':t.text, '--muted':readable(mix(t.text, t.page, 0.36), t.text, grounds), '--muted2':readable(mix(t.text, t.page, 0.42), t.text, grounds),
@@ -57,7 +58,8 @@
     el.style.colorScheme = light(t.page) < 0.2 ? 'dark' : 'light';
     el.dataset.style = t.style;
     el.dataset.band = contrast(t.top, t.page) > 1.15 ? '1' : '0'; // the top bar has a color of its own
-    el.dataset.ontop = v['--on-top'] === '#ffffff' ? 'white' : 'black';
+    el.dataset.ontop = v['--on-top'] === '#101010' ? 'black' : 'white';   // which logo the top bar takes
+    el.dataset.onpage = light(t.page) < 0.2 ? 'white' : 'black'; // and the rest of the page
     // Ask for the theme's letters right away, so the text doesn't jump when they arrive.
     const font = '/fonts/' + {ink:'hanken-grotesk', soft:'dm-sans', band:'archivo'}[t.style] + '.woff2';
     if(!document.querySelector(`link[href="${font}"]`)) document.head.append(Object.assign(document.createElement('link'), {rel:'preload', as:'font', type:'font/woff2', crossOrigin:'anonymous', href:font}));

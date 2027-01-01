@@ -10,6 +10,9 @@ Add new, not yet live changes under a "Not live yet" heading here.
   one line there. The fonts are in `fonts/`, no longer from Google (except DM Mono and the pricer's Poppins). No migration. Tests: `themes.cjs`.
 - **Client page, looks only:** bigger text, full-width buttons on phones, clearer second button ("Pay in Full" looked switched off), no emoji. The
   printed estimate is unchanged. Settings → Branding → "Client page color" still wins over the theme's button color.
+- **The real logo** (Nick's file, Jan 1): the client page had a damaged copy (no fox, a stray line at the edge). `logo.png` on light, `logo-cream.png` (same
+  drawing in the shop's cream, #fff1da) on dark, picked by the theme; also in the Dashboard's top bar and login. The PDFs already had the right one.
+  A logo uploaded in Settings → Branding still replaces it on the client page.
 - The setup rate in the pricer no longer runs off the side on small phones.
 
 ## Live
