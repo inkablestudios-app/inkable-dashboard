@@ -5,6 +5,12 @@ Stripe's live keys are set up since Dec 31 (GO_LIVE_CHECKLIST.md). Before this, 
 Add new, not yet live changes under a "Not live yet" heading here.
 
 ## Not live yet
+
+(nothing)
+
+## Live
+
+Live since Jan 1, 2027 (b969f64, owner's OK), looks only:
 - **Themes** (Jan 1): Black & White, Night and Shop Blue, picked in Settings → Themes, one for the Dashboard and one for the
   client page (both Black & White until you choose). Tapping one tries it on; Save Settings keeps it on every device. The palettes are in `themes.js`: a new one is
   one line there. The fonts are in `fonts/`, no longer from Google (except DM Mono and the pricer's Poppins). No migration. Tests: `themes.cjs`.
@@ -21,8 +27,7 @@ Add new, not yet live changes under a "Not live yet" heading here.
   in the comment next to `font-family:Icons` in `index.html`. Menus, hover hints and printed lists are words only. `themes.cjs` checks that they show.
 - The setup rate in the pricer no longer runs off the side on small phones.
 
-## Live
-
+Before that:
 - Card checkout is cards only: Link is hidden, which brought bank payments, Klarna and a ticked "Save my information". Every call to Stripe uses one
   fixed Stripe version (`_shared/stripe.js`). Tests: `new-z.mjs`. Live since Dec 31 (f09ec7c); the live checkout page opens, cards only. A real $5.60 payment and its refund worked (Dec 31).
 - v2.37: six bug fixes (proof page buttons, status race, Sales greying, sync indicator, modals/Escape/tablet drag, contact email).
