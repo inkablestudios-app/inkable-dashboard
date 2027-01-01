@@ -10,7 +10,7 @@ Add new, not yet live changes under a "Not live yet" heading here.
 ## Live
 
 - Card checkout is cards only: Link is hidden, which brought bank payments, Klarna and a ticked "Save my information". Every call to Stripe uses one
-  fixed Stripe version (`_shared/stripe.js`). Tests: `new-z.mjs`. Live since Dec 31 (f09ec7c); the live checkout page opens, cards only. Still to do: one real payment and refund (EST-1005, Stripe Test).
+  fixed Stripe version (`_shared/stripe.js`). Tests: `new-z.mjs`. Live since Dec 31 (f09ec7c); the live checkout page opens, cards only. A real $5.60 payment and its refund worked (Dec 31).
 - v2.37: six bug fixes (proof page buttons, status race, Sales greying, sync indicator, modals/Escape/tablet drag, contact email).
 - v2.38: Processing Fee checkbox + Settings rate.
 - Stripe Checkout payments (create-checkout-session, stripe-webhook, proof page pay buttons).

@@ -1,23 +1,24 @@
 # Before switching Stripe to the real (live) account
 
-The app itself went live on Dec 29, 2026; Stripe is what's left.
+The app went live on Dec 29, 2026, and card payments on Dec 31 (real $5.60 payment and refund checked on EST-1005).
+The live key is a restricted one (`rk_live_`). Unticked items below are still open.
 
 Do NOT skip these. Tick each one off before taking real payments.
 
-- [ ] In Stripe, switch to Live mode and copy the live secret key (`sk_live_...`).
-- [ ] In Netlify (Project configuration > Environment variables), edit `STRIPE_SECRET_KEY`:
+- [x] In Stripe, switch to Live mode and copy the live secret key (`sk_live_...`).
+- [x] In Netlify (Project configuration > Environment variables), edit `STRIPE_SECRET_KEY`:
       choose a different value for each deploy context, paste the key in **Production** only (Branch deploys keeps the
       test key, for the test address), and tick
       **"Contains secret values"** so it is hidden. (The test key had to be stored
       as a normal, visible value because Netlify's tools would not save it as secret.)
-- [ ] Create a NEW webhook in Stripe Live mode pointing at
+- [x] Create a NEW webhook in Stripe Live mode pointing at
       `https://inkable-dashboard.netlify.app/api/stripe-webhook` (events: `checkout.session.completed` and `checkout.session.async_payment_succeeded`;
       payload format **Snapshot**, not Thin),
       and put its own `whsec_...` signing secret in `STRIPE_WEBHOOK_SECRET`, Production only, also marked secret.
-- [ ] Done in the code Dec 30 (`_shared/stripe.js`: fixed Stripe version; Link hidden, so cards only). Try it with the test key on the test
+- [x] Done in the code Dec 30 (`_shared/stripe.js`: fixed Stripe version; Link hidden, so cards only). Try it with the test key on the test
       address BEFORE it goes live: one checkout, one payment, one refund.
-- [ ] Redeploy so Netlify picks up the new values.
-- [ ] One real small payment (e.g. $1), check it lands in the Dashboard, then refund it with the ↩ Refund button and check it in Stripe.
+- [x] Redeploy so Netlify picks up the new values.
+- [x] One real small payment (e.g. $1), check it lands in the Dashboard, then refund it with the ↩ Refund button and check it in Stripe.
 - [ ] Everything under "Before going live" in the handoff is done (payment overwrite fix: done;
       localStorage storage error; owner notification; cash/check "remove fee" option decided).
 - [x] (Dec 29, live) Database migrations 008 to 019 (estimate visual, checkout, status time, client email, estimate acceptance, client settings columns, agent key, notifications, on-hold date, notification emails, proof opens, acceptance by paying, final payment) applied: on the test address, saving a
