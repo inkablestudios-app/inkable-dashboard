@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-style="soft" data-band="0" data-ontop="cream" data-onpage="white">
+<html lang="en" data-style="band" data-band="1" data-ontop="white" data-onpage="black">
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
@@ -10,7 +10,7 @@
 <script src="/themes.js"></script>
 <script>
 // Before anything is drawn, so the page never flashes another theme. (Settings → Themes)
-try{ InkableThemes.applyTheme((JSON.parse(localStorage.getItem('inkable_pricing')||'null')||{}).dashTheme,'night'); }catch(e){}
+try{ InkableThemes.applyTheme((JSON.parse(localStorage.getItem('inkable_pricing')||'null')||{}).dashTheme,'bw'); }catch(e){}
 </script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Poppins:wght@300;400;500;600;700;800&display=swap');
@@ -42,10 +42,10 @@ button,.action-btn,.menu-item,.filter-pill,.pay-record-btn,.jt-btn,.li-lv-btn,.l
 *::-webkit-scrollbar-thumb:hover{background:var(--muted2)}
 *::-webkit-scrollbar-corner{background:transparent}
 
-/* Night, in case themes.js can't load. The themes themselves are in themes.js. */
+/* Black & White, in case themes.js can't load. The themes themselves are in themes.js. */
 :root{
-  color-scheme:dark;--font:'DM Sans',Icons,sans-serif;
-  --black:#0b0b0c;--dark:#121214;--panel:#19191b;--panel2:#262628;--raise:#262628;--border:#303031;--line2:#5d5d5e;--strong:#f5f5f5;--text:#f5f5f5;--muted:#a1a1a1;--muted2:#939393;--btn:#00aeef;--on-btn:#101010;--btn-dark:#0298d0;--blue:#00aeef;--ok:#35c46a;--hover:#242426;--tint:#172830;--green:#22c55e;--amber:#f59e0b;--red:#f26969;--purple:#b977f9;--top:#0b0b0c;--on-top:#fff1da;--on-top-soft:#c2b8a7;--top-line:#605c54;--top-good:#22c55e;--top-bad:#ef4444;--top-warn:#f59e0b;--on-ok:#101010;--status-send:#5895f7;--status-art:#f59e0b;--status-prep:#a27df8;--status-proof:#06b6d4;--status-approved:#10b981;--status-prod:#f97316;--status-done:#9095a0;--status-revision:#ef63a8;--status-awaiting:#eab308;--status-cancelled:#f26969;
+  color-scheme:light;--font:'Archivo',Icons,sans-serif;
+  --black:#ffffff;--dark:#ffffff;--panel:#ffffff;--box:#fff1da;--panel2:#f8f8f8;--raise:#fafafa;--border:#d6d6d6;--line2:#bebebe;--strong:#101010;--text:#101010;--muted:#666666;--muted2:#6a6a6a;--btn:#00aeef;--on-btn:#101010;--btn-dark:#0298d0;--blue:#00688f;--ok:#00aeef;--hover:#f3f3f3;--tint:#e6f7fd;--green:#136c34;--amber:#875706;--red:#a73030;--purple:#7e40b9;--top:#0a0a0a;--on-top:#ffffff;--on-top-soft:#c2c2c2;--top-line:#606060;--top-good:#22c55e;--top-bad:#ef4444;--top-warn:#f59e0b;--on-ok:#101010;--status-send:#295bac;--status-art:#875706;--status-prep:#6845b9;--status-proof:#036475;--status-approved:#0a6f4d;--status-prod:#95450d;--status-done:#5b616d;--status-revision:#a5326b;--status-awaiting:#755a04;--status-cancelled:#a73030;
 }
 body{font-family:var(--font);background:var(--black);color:var(--text);height:100vh;overflow:hidden;display:flex;flex-direction:column}
 #appShell{flex-direction:column;flex:1;min-height:0}
@@ -6163,7 +6163,7 @@ const EXTRA_SETTINGS=[
   {key:'accentColor',def:'',kind:'color',tab:'business',group:'Branding',label:'Client page color',help:'Your own color for the buttons and links on the client page, e.g. #00a8e8. Blank = the color of the theme (Themes tab).'},
   {key:'bizLogo',def:'',kind:'logo',tab:'business',group:'Branding',label:'Logo',help:'PNG or JPG, on the estimate PDF and the client page. Blank = built-in logo.'},
   // Themes tab
-  {key:'dashTheme',def:'night',kind:'theme',tab:'themes',group:'Dashboard',help:'Only what you see. Tap one to try it, then Save Settings to keep it on all your devices.'},
+  {key:'dashTheme',def:'bw',kind:'theme',tab:'themes',group:'Dashboard',help:'Only what you see. Tap one to try it, then Save Settings to keep it on all your devices.'},
   {key:'clientTheme',def:'bw',kind:'theme',tab:'themes',group:'Client page',help:'What clients see when they open their link. It changes for every client once you save.'},
   // Emails tab
   {key:'mailWith',def:'gmail',kind:'select',tab:'emails',group:'On a computer',label:'Write emails in',help:'Phones always use their own email app.',options:[['gmail','Gmail, in a small window'],['app','The computer\'s email app']]},
@@ -6272,9 +6272,9 @@ function pickTheme(key,id){
   if(!settingsDraft)return;
   settingsDraft[key]=id;
   document.querySelectorAll('#xs-'+key+' .theme-pick').forEach(b=>b.setAttribute('aria-checked',b.dataset.theme===id));
-  if(key==='dashTheme')window.InkableThemes?.applyTheme(id,'night'); // try it on; closing without saving puts the saved one back
+  if(key==='dashTheme')window.InkableThemes?.applyTheme(id,'bw'); // try it on; closing without saving puts the saved one back
 }
-function showSavedTheme(){ window.InkableThemes?.applyTheme(setting('dashTheme'),'night'); }
+function showSavedTheme(){ window.InkableThemes?.applyTheme(setting('dashTheme'),'bw'); }
 function logoCellHtml(v){
   return `<div style="display:flex;gap:6px;align-items:center">${v?`<img src="${escapeAttr(v)}" alt="logo" style="height:28px;max-width:90px;background:#fff;border-radius:4px;padding:2px"/>`:''}<input id="xs-bizLogo" type="file" accept="image/png,image/jpeg" onchange="readLogoFile(this)" style="font-size:11px;max-width:150px;color:var(--muted)"/>${v?`<button type="button" class="btn btn-ghost" style="padding:4px 8px;font-size:11px" onclick="setLogo('')">Remove</button>`:''}</div>`;
 }
