@@ -13,7 +13,8 @@ Add new, not yet live changes under a "Not live yet" heading here.
 - **The real logo** (Nick's file, Jan 1): the client page had a damaged copy (no fox, a stray line at the edge). `logo.png` on light, `logo-cream.png` (same
   drawing in the shop's cream, #fff1da) on dark, picked by the theme; also in the Dashboard's top bar and login. The PDFs already had the right one.
   A logo uploaded in Settings → Branding still replaces it on the client page.
-  `logo.png` has ABLE filled with white (Nick, Jan 1) so it stands out on colored bars; Shop Blue fills it with cream (`logo-cream-able.png`) and has a cream page background (Nick, Jan 1).
+  `logo.png` has ABLE filled with white (Nick, Jan 1) so it stands out on colored bars.
+- **Shop Blue** (Nick, Jan 1): white page with cream boxes, and the client page's estimate on cream. It prints on white.
 - The setup rate in the pricer no longer runs off the side on small phones.
 
 ## Live

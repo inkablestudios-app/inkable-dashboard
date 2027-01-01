@@ -45,7 +45,7 @@
   html[data-style=band] .jobhead :is(.client,.jobdesc,.estno,.lbl,.val,.val.late){color:var(--on-top)}
   html[data-style=band] .jobhead-meta{border-top:2px solid var(--on-top)}
   html[data-style=band] .jobhead-top h1{font-size:50px; font-weight:850; font-stretch:118%; letter-spacing:-0.03em}
-  html[data-style=band] .statuspill{background:#fff; color:#101010}
+  html[data-style=band] .statuspill{background:var(--panel); color:var(--text)}
 
   section{margin-top:32px}
   .sectiontitle{font-size:22px; font-weight:800; letter-spacing:-0.01em; line-height:1.2; margin-bottom:6px}
@@ -136,6 +136,7 @@
   .pp-contact{font-size:10.5px; color:#666; margin-top:3px}
   .pp-rule{width:52px; height:3px; background:#000; margin-top:8px}
   .pp-table{width:100%; border-collapse:collapse; font-size:12px; margin-top:6px}
+  @media screen{ html[data-style=band] .paper{background:var(--panel); color:var(--text)} } /* paper stays white when printed */
   .pp-table th{background:#000; color:#fff; font-size:9.5px; letter-spacing:.14em; text-transform:uppercase; text-align:left; padding:8px 9px}
   .pp-table td{padding:9px; border-bottom:1px solid #ccc; vertical-align:top; overflow-wrap:anywhere}
   .pp-table .num{text-align:right; white-space:nowrap; width:1%}
@@ -954,7 +955,7 @@
     if(img && /^data:image\/(png|jpeg);base64,/.test(biz.logo || '')){ img.src = biz.logo; img.classList.remove('built-in'); }
     window.InkableThemes?.applyTheme(biz.theme, 'bw', biz.accent);
     // the black logo on a light bar, the cream one on a dark bar
-    if(img?.classList.contains('built-in')) { const on = document.documentElement.dataset; img.src = on.ontop !== 'black' ? '/logo-cream.png' : on.able === 'cream' ? '/logo-cream-able.png' : '/logo.png'; }
+    if(img?.classList.contains('built-in')) img.src = document.documentElement.dataset.ontop === 'black' ? '/logo.png' : '/logo-cream.png';
   }
 
   let shownProof = ''; // the proof on screen right now
