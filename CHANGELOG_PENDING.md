@@ -6,6 +6,11 @@ Add new, not yet live changes under a "Not live yet" heading here.
 
 ## Not live yet
 
+Nothing.
+
+## Live
+
+Live since Jan 1, 2027, evening (894ebc5, owner's OK), with migration 020 applied:
 - **Attention page** (Nick, Jan 1), under Projects: what needs Nick and isn't project work. Needs **migration 020** (`job_meta.deadline`).
   - List: emails with no answer, money to collect (late payments moved here), sales tax, his own reminders (once, monthly, yearly), yearly events
     (45 days ahead), wraps that turned 2 or 3 years old. Older wraps are added by hand. "Needs you" in Projects and its number are only projects now;
@@ -25,7 +30,7 @@ Add new, not yet live changes under a "Not live yet" heading here.
   - How: `agent-run.js` (button and times), `agent-timer.js` (wakes every 30 minutes, **only on the live site**), `_shared/agent-run.js`. They start one scheduled
     task in Claude, "Inkable app: email agent", through its web address and key. They only start it: the instructions are in the task and in the agent's rules file.
   - The times and the last run are in **Netlify Blobs** (`@netlify/blobs`), not the database, so the timer never wakes the database. They are not in the backup.
-  - Needs in Netlify, Production only: `AGENT_RUN_URL` and `AGENT_RUN_TOKEN` (secret), then an upload so they take effect. Until then the page says it isn't set up. On the test
+  - Needs in Netlify, Production only: `AGENT_RUN_URL` and `AGENT_RUN_TOKEN` (secret), then an upload so they take effect (Nick added both Jan 1). Without them the page says it isn't set up. On the test
     address the button is always off.
   - Credits: the timer itself about 1 to 2 a month (estimate). Each agent run uses the app, which keeps the Netlify database awake: about 1 to 3 credits a run
     (estimate), so better after the move to Neon.
@@ -35,8 +40,6 @@ Add new, not yet live changes under a "Not live yet" heading here.
   How often is picked in Settings → Data, under Download Backup (every week, 2 weeks, month, 3 months, never; starts at every week). It replaces the "30 days"
   box in the Reminders tab; an old saved number there is ignored. Counted in whole days from the last download, only while the Dashboard is open: nothing runs
   on the server. No migration. Tests: `notifications.mjs` (N6).
-
-## Live
 
 Live since Jan 1, 2027 (b969f64, owner's OK), looks only:
 - **Themes** (Jan 1): Black & White, Night and Shop Blue, picked in Settings → Themes, one for the Dashboard and one for the
