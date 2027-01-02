@@ -494,18 +494,33 @@ html[data-ontop=white] .topbar .shop-logo{background-image:url(/logo-white.png)}
 .cal-head{display:flex;align-items:center;gap:8px;margin:18px 0 10px}
 .cal-title{font-size:16px;font-weight:700;color:var(--strong);min-width:150px;text-align:center}
 .cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--border);gap:1px}
+.cal-grid,#cal-day{max-width:980px}
 .cal-dow{background:var(--panel);text-align:center;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:6px 0}
-.cal-cell{background:var(--panel);border:none;border-radius:0;min-height:92px;padding:5px;display:flex;flex-direction:column;align-items:stretch;gap:3px;text-align:left;cursor:pointer;font-family:var(--font);color:var(--text);min-width:0}
+.cal-cell{background:var(--panel);border:none;border-radius:0;aspect-ratio:1;min-height:0;container-type:size;overflow:hidden;padding:0;text-align:left;cursor:pointer;font-family:var(--font);color:var(--text);min-width:0}
+.cal-in{display:flex;flex-direction:column;gap:3px;padding:5px;height:100%;box-sizing:border-box}
 .cal-cell:hover,.cal-on{background:color-mix(in srgb,var(--blue) 9%,var(--panel))}
 .cal-on{box-shadow:inset 0 0 0 2px var(--blue)}
-.cal-num{font-size:12px;font-weight:600;width:22px;height:22px;line-height:22px;text-align:center;border-radius:50%}
+.cal-num{flex:none;font-size:12px;font-weight:600;width:22px;height:22px;line-height:22px;text-align:center;border-radius:50%}
 .cal-out .cal-num{color:var(--muted);font-weight:400}
 .cal-today .cal-num{background:var(--btn);color:var(--on-btn)}
 .cal-chip{display:flex;gap:4px;align-items:center;font-size:11px;line-height:1.3;border-left:3px solid var(--c);padding:1px 3px 1px 5px;min-width:0}
 .cal-chip i{font-style:normal;color:var(--c)}
 .cal-chip b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cal-done b{text-decoration:line-through;color:var(--muted)}
-.cal-more{font-size:10.5px;color:var(--muted);padding-left:5px}
+.cal-more{font-size:12px;line-height:14px;letter-spacing:2px;color:var(--muted);padding-left:8px;display:none}
+/* A day is always a square. What doesn't fit becomes three dots: 4 lines fit, 3 in a smaller square, 3 icons in a tiny one (over3, over4). */
+@container (min-width:112px){.cal-chip.over4{display:none}.cal-more.over4{display:block}}
+@container (max-width:111.9px){.cal-chip.over3{display:none}.cal-more.over3{display:block}}
+@container (max-width:89.9px){
+  .cal-in{padding:3px;gap:2px 1px;flex-flow:row wrap;align-content:flex-start;align-items:center}
+  .cal-num{width:100%;text-align:left;padding-left:3px}
+  .cal-today .cal-num{width:22px;padding:0;text-align:center;margin-right:calc(100% - 22px)}
+  .cal-chip{border:none;padding:0}
+  .cal-chip i{font-size:11px;width:11px;text-align:center}
+  .cal-chip b{display:none}
+  .cal-more{font-size:8px;letter-spacing:0;padding:0}
+}
+@container (max-width:47.9px){.cal-in{padding:2px;gap:1px 0}.cal-num{height:19px;line-height:19px}.cal-today .cal-num{width:19px;margin-right:calc(100% - 19px)}.cal-chip i{font-size:10px;line-height:12px}}
 .cal-dot{color:var(--c);font-size:18px}
 /* ── NOTIFICATIONS (bell, project rows, job page) ── */
 .nt-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--blue);margin-left:7px;vertical-align:1px}
@@ -657,12 +672,6 @@ summary.nt-sub{padding:8px 0;cursor:pointer}
   .at-acts .pay-record-btn{min-height:34px;display:inline-flex;align-items:center}
   .at-link{min-height:32px}
   .at-select{font-size:16px}
-  .cal-cell{min-height:58px;padding:3px;gap:2px;flex-flow:row wrap;align-content:flex-start}
-  .cal-num{width:100%;text-align:left;padding-left:3px}
-  .cal-today .cal-num{width:22px;padding:0;text-align:center;margin-right:10px}
-  .cal-chip{border:none;padding:0}
-  .cal-chip i{font-size:12px}
-  .cal-chip b{display:none}
   #notifDropdown{position:fixed!important;left:8px!important;right:8px!important;top:56px!important;width:auto!important;max-height:70vh!important}
 
   /* side menu -> bottom tab bar */
@@ -6180,22 +6189,23 @@ function calendarItems(from,to){
   return out.sort((a,b)=>a.date-b.date||order.indexOf(a.kind)-order.indexOf(b.kind));
 }
 function calMove(n){ attMonth=n?new Date(attMonth.getFullYear(),attMonth.getMonth()+n,1):null; attDay=''; renderAttention(); }
-function calPick(day){ attDay=day; renderAttention(); document.getElementById('cal-day')?.scrollIntoView?.({block:'nearest'}); }
+function calPick(day){ attDay=day; renderAttention(); const l=document.getElementById('cal-day'); l?.children[Math.min(2,l.children.length-1)]?.scrollIntoView?.({block:'nearest'}); /* a long list doesn't push the day off the screen */ }
 function attCalendarHtml(){
   const now=today0(), m=attMonth=attMonth||new Date(now.getFullYear(),now.getMonth(),1), from=addDays(m,-m.getDay()), weeks=Math.ceil((m.getDay()+new Date(m.getFullYear(),m.getMonth()+1,0).getDate())/7), to=addDays(from,weeks*7-1);
   const thisMonth=m.getFullYear()===now.getFullYear()&&m.getMonth()===now.getMonth(), day=attDay||dayValue(thisMonth?now:m), byDay=new Map();
   calendarItems(from,to).forEach(x=>{ const k=dayValue(x.date); byDay.set(k,[...(byDay.get(k)||[]),x]); });
   const color=x=>`style="--c:var(${CAL_KINDS[x.kind][1]})"`;
+  const over=(n,i)=>[3,4].map(fit=>n>fit&&i>=fit-1?' over'+fit:'').join(''); // the last place goes to the dots
   let cells='';
   for(let i=0;i<weeks*7;i++){
     const d=addDays(from,i), k=dayValue(d), l=byDay.get(k)||[], full=d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
-    cells+=`<button class="cal-cell${d.getMonth()!==m.getMonth()?' cal-out':''}${daysTo(d)===0?' cal-today':''}${k===day?' cal-on':''}" aria-pressed="${k===day}" aria-label="${full}${l.length?`, ${l.length} thing${l.length===1?'':'s'}`:''}" onclick="calPick('${k}')"><span class="cal-num">${d.getDate()}</span>${l.slice(0,3).map(x=>`<span class="cal-chip${x.done?' cal-done':''}" ${color(x)}><i>${x.icon}</i><b>${escapeHtml(x.text)}</b></span>`).join('')}${l.length>3?`<span class="cal-more">+${l.length-3}</span>`:''}</button>`;
+    cells+=`<button class="cal-cell${d.getMonth()!==m.getMonth()?' cal-out':''}${daysTo(d)===0?' cal-today':''}${k===day?' cal-on':''}" aria-pressed="${k===day}" aria-label="${full}${l.length?`, ${l.length} thing${l.length===1?'':'s'}`:''}" onclick="calPick('${k}')"><span class="cal-in"><span class="cal-num">${d.getDate()}</span>${l.slice(0,4).map((x,i)=>`<span class="cal-chip${x.done?' cal-done':''}${over(l.length,i)}" ${color(x)}><i>${x.icon}</i><b>${escapeHtml(x.text)}</b></span>`).join('')}${l.length>3?`<span class="cal-more${over(l.length,9)}">•••</span>`:''}</span></button>`;
   }
   const list=byDay.get(day)||[], picked=dayOf(day);
   return `<div class="cal-head"><button class="btn btn-ghost" aria-label="Month before" onclick="calMove(-1)">‹</button><div class="cal-title">${m.toLocaleDateString('en-US',{month:'long',year:'numeric'})}</div><button class="btn btn-ghost" aria-label="Month after" onclick="calMove(1)">›</button>${thisMonth?'':'<button class="btn btn-ghost" onclick="calMove(0)">Today</button>'}</div>
     <div class="cal-grid">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(x=>`<div class="cal-dow">${x}</div>`).join('')}${cells}</div>
-    <div class="at-sec" id="cal-day"><div>${picked.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}</div><button class="at-link" onclick="openAttForm('reminder','','${day}')">+ Add a reminder</button></div>
-    ${list.map(x=>`<div class="at-row${x.open?' at-open':''}"${x.open?` onclick="${x.open}"`:''}><span class="cal-dot" ${color(x)}>${x.icon}</span><div class="at-main"><div class="at-who">${escapeHtml(x.text)}</div><div class="at-why">${escapeHtml(x.sub||CAL_KINDS[x.kind][0])}${x.done?' · done':''}</div></div></div>`).join('')||'<div class="at-none">Nothing on this day.</div>'}`;
+    <div id="cal-day"><div class="at-sec"><div>${picked.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}</div><button class="at-link" onclick="openAttForm('reminder','','${day}')">+ Add a reminder</button></div>
+    ${list.map(x=>`<div class="at-row${x.open?' at-open':''}"${x.open?` onclick="${x.open}"`:''}><span class="cal-dot" ${color(x)}>${x.icon}</span><div class="at-main"><div class="at-who">${escapeHtml(x.text)}</div><div class="at-why">${escapeHtml(x.sub||CAL_KINDS[x.kind][0])}${x.done?' · done':''}</div></div></div>`).join('')||'<div class="at-none">Nothing on this day.</div>'}</div>`;
 }
 
 // ── The bell ──
