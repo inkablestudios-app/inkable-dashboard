@@ -4,6 +4,7 @@ import { isAgent } from "./_shared/agent-auth.js";
 import { catalog, buildEstimate, numbersFrom, costEntries } from "./_shared/agent-estimate.js";
 import * as P from "./_shared/pricing-core.js";
 import { jobDepositPct, depositAmount, nextPayment, paidSoFar, settledSoFar, depositWaived, withWaiver, withCharges, baseTotalOf } from "./_shared/pay.js";
+import { runStore, finishRun } from "./_shared/agent-run.js";
 
 // The AI agent's door into the app: no browser needed. See AGENT_API.md.
 // It can price a job, save a new estimate, look jobs up, add a note, and move
@@ -251,7 +252,7 @@ async function notify(body) {
   return reply({ status: "notified", alreadyExisted: !made.length, ...noteOut(n) }, made.length ? 201 : 200);
 }
 
-export default async (req) => {
+export default async (req, context) => {
   try {
     if (!(await isAgent(req))) return reply({ error: "Unauthorized" }, 401);
     if (req.method === "GET") {
@@ -285,6 +286,10 @@ export default async (req) => {
     }
     if (body.action === "create-estimate") return await createEstimate(req, body);
 
+    if (body.action === "run-finished") {
+      await finishRun(runStore(context), clean(body.summary, 200));
+      return reply({ status: "finished" });
+    }
     if (body.action === "notify") return await notify(body);
     if (body.action === "answers-read" || body.action === "close-notification") {
       const ids = (Array.isArray(body.ids) ? body.ids : [body.id]).map(x => clean(x, 60)).filter(Boolean).slice(0, 200);
@@ -320,7 +325,7 @@ export default async (req) => {
         RETURNING project_id`;
       return done.length ? reply({ status: "art", estNo: r.est_no }) : reply({ error: "The status changed meanwhile. Look the job up again." }, 409);
     }
-    return reply({ error: "Unknown action. Use price, create-estimate, add-note, awaiting-artwork, notify, answers-read or close-notification." }, 400);
+    return reply({ error: "Unknown action. Use price, create-estimate, add-note, awaiting-artwork, notify, answers-read, close-notification or run-finished." }, 400);
   } catch (err) {
     console.error("agent function error:", err);
     return reply({ error: "Something went wrong in the app. Nothing was sent to anyone; it's safe to try again with the same requestId." }, 500);

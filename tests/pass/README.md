@@ -39,4 +39,7 @@ Later tests, same setup:
 - `new-z.mjs`: what the app sends to Stripe (cards only, no Link, one fixed Stripe version).
 - `same-place.cjs`: refreshing keeps the same place, computer and phone (real Chromium, a stand-in server; needs only Playwright: `node same-place.cjs`).
 - `attention.cjs`: the Attention page (list, calendar, reminders, old wraps, sales tax, Gmail with a stand-in Google), computer and phone. Only Playwright: `node attention.cjs`.
+- `agent-run.mjs`: starting the email agent (who may, the times, the timer with daylight saving, errors, no database use by the timer). Needs the real `_shared/auth.js` and a stand-in
+  `node_modules/@netlify/blobs` whose `getStore({name})` keeps text in `globalThis.__blobs[name]` (`get` with `type:'json'`, `setJSON`, `set` with `onlyIfNew` returning `{modified}`). The other tests need that stand-in too, since `agent.js` uses it.
+- `agent-run.cjs`: the "Run agent" button and the run times, computer and phone. Only Playwright: `node agent-run.cjs`.
 - `themes.cjs`: the themes, on every screen of the Dashboard and the client page (real Chromium, a stand-in server; needs only Playwright: `node themes.cjs`). Run it after adding a palette.

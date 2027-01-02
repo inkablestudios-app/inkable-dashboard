@@ -29,13 +29,14 @@ export function note(kind,text,scen){ R.issues.push({kind,text,scen:scen||cur?.i
 export const near=(a,b,t=0.005)=>Math.abs(a-b)<=t;
 
 // ── database + server functions ───────────────────────────────────────
+export const S_CONTEXT={now:'production'}; // the address the functions think they run on
 export async function bootServer(){
   const pg=new PGlite(); globalThis.__pg=pg;
   const M=ROOT+'netlify/database/migrations/';
   for(const f of ['001_initial_schema/migration.sql','002_auth/migration.sql','003_lead_source_migration.sql','004_expenses_migration.sql','005_exclusion_migration.sql','006_proof_shares_migration.sql','007_calendar_sync_migration.sql','008_estimate_visual_checkout_migration.sql','009_status_time_migration.sql','010_client_email_migration.sql','011_estimate_acceptance_migration.sql','012_client_prefs_migration.sql','013_agent_key_migration.sql','014_notifications_migration.sql','015_hold_since_migration.sql','016_notification_email_migration.sql','017_proof_opens_migration.sql','018_accept_by_paying_migration.sql','019_final_payment_migration.sql','020_deadline_migration.sql'])
     await pg.exec(fs.readFileSync(M+f,'utf8'));
   const H={};
-  for(const n of ['proof-file','clients','projects','job-meta','sync-all','proof-share','proof-public','pricing','create-checkout-session','stripe-webhook','agent','agent-key','notifications','refund-payment'])
+  for(const n of ['proof-file','clients','projects','job-meta','sync-all','proof-share','proof-public','pricing','create-checkout-session','stripe-webhook','agent','agent-key','notifications','refund-payment','agent-run'])
     H[n]=(await import('./'+n+'.js')).default;
   process.env.STRIPE_SECRET_KEY='sk_test_x'; process.env.STRIPE_WEBHOOK_SECRET='whsec_t';
   const serverLog=[];
@@ -43,7 +44,7 @@ export async function bootServer(){
   const route=async(url,opts={})=>{
     const u=new URL(url,'https://x.netlify.app'); const name=u.pathname.replace(/^\/api\//,'');
     if(!H[name]) return {ok:false,status:404,json:async()=>({error:'no route '+name}),text:async()=>''};
-    const res=await H[name](new Request(u.href,{method:opts.method||'GET',body:opts.body,headers:opts.headers}));
+    const res=await H[name](new Request(u.href,{method:opts.method||'GET',body:opts.body,headers:opts.headers}),{deploy:{context:S_CONTEXT.now}});
     const txt=await res.text();
     return {ok:res.ok,status:res.status,json:async()=>JSON.parse(txt||'{}'),text:async()=>txt};
   };

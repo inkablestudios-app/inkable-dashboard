@@ -49,6 +49,9 @@ Written after a read-through of v2.38 on 2026-10-16. Keep this updated when the 
   old wraps are on the **Attention** page (`attentionData`, `renderAttention`), whose calendar also has deadlines and installs (`calendarItems`).
   Everything from one client email is one notification (`group`, from the agent's `emailId`).
 
+- **Starting the email agent** (`_shared/agent-run.js`): the button on Attention and the times in Settings → Data start one scheduled task in Claude
+  (`AGENT_RUN_URL`, `AGENT_RUN_TOKEN`). The times and the last run are in Netlify Blobs, never the database: `agent-timer.js` runs every 30 minutes and must not wake it.
+
 ## Money
 - Job total = items + setup + hardware - discount, + 8.25% tax (unless tax-exempt),
   + card processing fee if that box is ticked. On taxable jobs the fee is taxed too (`taxCardFee`, Settings → Shop, on by default; jobs saved before Dec 27, 2026 keep it off). One routine (`priceJob`) does this for the pricer,

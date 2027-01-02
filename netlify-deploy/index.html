@@ -388,7 +388,7 @@ html[data-ontop=white] .topbar .shop-logo{background-image:url(/logo-white.png)}
 .pmt-row-del:hover{color:var(--red)}
 .refund-btn{border-color:var(--amber);color:var(--amber)}
 .danger-btn{background:#c62828;border-color:#c62828;color:#fff}
-.danger-btn:disabled,#refundGo:disabled{opacity:.45;cursor:default}
+.danger-btn:disabled,#refundGo:disabled,.at-acts .btn:disabled{opacity:.45;cursor:default}
 .warn-box{border:1px solid var(--red);border-radius:8px;padding:10px 12px;font-size:12px;line-height:1.5;color:var(--text);margin-bottom:12px}
 .doc-badge{font-size:10px;font-weight:700;padding:3px 7px;border-radius:4px;font-family:'DM Mono',Icons,monospace}
 .doc-est{background:color-mix(in srgb,var(--blue) 13%,transparent);color:var(--blue)}
@@ -2192,7 +2192,7 @@ function switchTab(tab){
   if(tab==='sales') renderSales();
   if(tab==='clients') renderClients();
   if(tab==='installs') renderInstalls();
-  if(tab==='attention'){ renderAttention(); checkGmail(); }
+  if(tab==='attention'){ renderAttention(); checkGmail(); loadAgentRun(); }
   if(tab==='reports') renderReports();
 }
 
@@ -6058,6 +6058,60 @@ function attEmails(){
   return [...agent,...mail].sort((a,b)=>a.at-b.at);
 }
 
+// ── The email agent: run it now, and how the last run went ──
+// It runs in Claude. The server starts it and keeps the times (/api/agent-run); nothing here asks on a timer.
+let agentRun=null, agentRunError='', agentStarting=false;
+const AGENT_BUSY=10*60e3, AGENT_LATE=60*60e3; // the server refuses a second start for 10 minutes; after an hour without a word, say so
+async function agentRunCall(method,body){
+  const res=await fetch(CLOUD_API_BASE+'/agent-run',{method,headers:{'Authorization':'Bearer '+localStorage.getItem(AUTH_TOKEN_KEY),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
+  const r=await res.json().catch(()=>({}));
+  if(r.schedule)agentRun=r;
+  if(!res.ok)throw new Error(r.error||('Server returned '+res.status));
+  if(!r.schedule)throw new Error('The server gave no answer.');
+  return r;
+}
+async function loadAgentRun(){
+  agentRunError='';
+  try{ await agentRunCall('GET'); }catch(e){ agentRunError='Can\'t be checked right now.'; }
+  refreshAttention();
+}
+async function runAgent(){
+  if(agentStarting)return;
+  agentStarting=true; agentRunError=''; refreshAttention();
+  try{ await agentRunCall('POST'); showToast('\u{F2705}','Agent started','Its drafts go to Gmail and its questions show here.'); }
+  catch(e){ if(agentRun?.last?.error!==e.message)agentRunError=e.message; }
+  agentStarting=false; refreshAttention();
+}
+// "Today 2:30 PM", "Tomorrow 8:00 AM", "Mon, Jan 4, 8:00 AM"
+function dayAndTime(at){
+  const d=new Date(at), n=daysTo(d), time=d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+  return `${n===0?'Today':n===1?'Tomorrow':n===-1?'Yesterday':d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})+','} ${time}`;
+}
+const AGENT_WHY={test:'It only runs from the live site, because it works on your real inbox.',setup:'Its key from Claude isn\'t saved in Netlify yet.',address:'The address saved in Netlify isn\'t the one Claude gave.'};
+function agentRunHtml(sec,link){
+  const r=agentRun, l=r?.last, age=l?.startedAt?Date.now()-l.startedAt:0, open=!!l?.startedAt&&!l.finishedAt&&!l.error, busy=agentStarting||open&&age<AGENT_BUSY;
+  let who='Email agent', why=agentRunError?'':'Checking…';
+  if(r){
+    const when=r.next?`Next run: ${dayAndTime(r.next)}`:'It only runs when you press the button';
+    if(!r.ready){ who='Not connected yet'; why=AGENT_WHY[r.why]||''; }
+    else if(agentStarting){ who='Starting…'; why=''; }
+    else if(!l){ who='Ready'; why=when; }
+    else if(l.error){ who='The last run didn\'t start'; why=`${dayAndTime(l.startedAt)} · ${escapeHtml(l.error)}<br>${when}`; }
+    else if(open&&age<AGENT_LATE){ who='Working on your emails'; why=`Started ${dayAndTime(l.startedAt)}. Press Refresh to see if it's done.`; }
+    else if(open){ who='The last run didn\'t say it finished'; why=`Started ${dayAndTime(l.startedAt)}. Open it in Claude to see why.<br>${when}`; }
+    else{ who=`Last run: ${dayAndTime(l.finishedAt)}`; why=`${l.summary?escapeHtml(l.summary)+'<br>':''}${when}`; }
+  }
+  if(agentRunError)why=(why?why+'<br>':'')+`<b role="status">${escapeHtml(agentRunError)}</b>`;
+  const acts=(l?.url&&!agentStarting?`<a class="pay-record-btn" style="text-decoration:none;display:inline-flex;align-items:center" href="${escAttr(l.url)}" target="_blank" rel="noopener">Open in Claude</a>`:'')
+    +(r?.ready?`<button class="btn btn-primary" onclick="runAgent()"${busy?' disabled':''}>${agentStarting?'Starting…':busy?'Running…':'Run agent'}</button>`:'');
+  return sec('Email agent','',link('openAgentTimes()','Run times'),attRow({who,why,acts}));
+}
+function openAgentTimes(){
+  openSettings();
+  switchSettingsTab('data',[...document.querySelectorAll('.settings-tab')].find(b=>b.textContent.trim()==='Data'));
+  document.getElementById('agentTimesBox').scrollIntoView?.({block:'center'});
+}
+
 // ── All of it ──
 function attentionData(){
   const now=today0(), reminders=attSaved(ATT_REMINDER).sort((a,b)=>a.date.localeCompare(b.date));
@@ -6093,7 +6147,7 @@ function renderAttention(data){
   const gmailLine=gmailProblem?`<div class="at-note" role="status">${escapeHtml(gmailProblem)}${/isn't turned on/.test(gmailProblem)?` <a href="https://console.cloud.google.com/apis/library/gmail.googleapis.com?project=${escAttr(getDriveClientId().split('-')[0])}" target="_blank" rel="noopener">Turn on the Gmail API</a>, wait a few minutes, then connect again.`:''}</div>`:'';
   const gmailSide=gmailBusy?'<span class="at-side">Checking…</span>':on?`<span class="at-side">Checked ${g.at?notifTime(g.at):'never'}</span>`:g.email?link('gmailConnect()','Reconnect Gmail'):'';
   const ask=!g.email?`<div class="at-row"><div class="at-main"><div class="at-who">See the emails you haven't answered</div><div class="at-why">Google asks you first. The app can see who wrote, when and the subject. It can't read the email itself or send anything.</div></div><div class="at-acts">${attBtn('gmailConnect()','Connect Gmail')}${gmailProblem?attBtn('gmailConnect(true)','Another account'):''}</div></div>`:'';
-  let html=sec('Emails waiting on you',d.emails.length||'',gmailSide,ask+gmailLine+d.emails.map(mailRow).join(''),on?'Nobody is waiting for an answer.':'Press Reconnect to check.');
+  let html=agentRunHtml(sec,link)+sec('Emails waiting on you',d.emails.length||'',gmailSide,ask+gmailLine+d.emails.map(mailRow).join(''),on?'Nobody is waiting for an answer.':'Press Reconnect to check.');
   // Money
   const owed=d.money.reduce((s,x)=>s+cents(x.owed),0), names=new Map(getClients().map(c=>[c.id,c.name]));
   html+=sec('Money to collect',d.money.length?`${fmt(owed)} on ${d.money.length} job${d.money.length===1?'':'s'}`:'',link(`switchTab('sales');setSalesView('owed')`,'Everyone who owes'),d.money.map(({p,owed,why})=>{
@@ -6125,6 +6179,7 @@ function renderAttention(data){
 function getNextTaxDue(){ const now=new Date(); for(let i=0;i<14;i++){ const t=taxDueIn(now.getFullYear(),now.getMonth()+i); if(t&&daysTo(t.due)>=0&&!attDone(t.key))return t.due; } return now; }
 function attRefresh(){
   if(gmailSaved().email&&!gmailToken())gmailConnect();else checkGmail(true);
+  loadAgentRun();
   pullFromServerOnLoad();
 }
 // The final invoice or a reminder, already written. It needs the job's client link, which only the server knows.
@@ -8004,7 +8059,7 @@ function switchSettingsTab(name,btn){
   document.querySelectorAll('.settings-tab-panel').forEach(p=>p.classList.remove('active'));
   btn.classList.add('active');
   document.getElementById('stab-'+name).classList.add('active');
-  if(name==='data'){ showDbMoveBox(); showAgentBox(); }
+  if(name==='data'){ showDbMoveBox(); showAgentTimes(); showAgentBox(); }
 }
 // Moving to our own database (Neon): shown only once INKABLE_DB_URL is set
 // in Netlify. One button copies everything; until then nothing changes.
@@ -8035,6 +8090,41 @@ async function moveToNewDb(){
     await pullFromServerOnLoad();
     showDbMoveBox();
   }catch(e){ btn.disabled=false; out.style.color='var(--red)'; out.textContent='Not moved: '+e.message; }
+}
+
+// When the email agent runs by itself. Kept by the server outside the database (see _shared/agent-run.js) and saved with its own button.
+let agentTimes=null, agentTimesNote='';
+const clockLabel=t=>{ const [h,m]=t.split(':'); return `${h%12||12}:${m} ${h<12?'AM':'PM'}`; };
+const HALF_HOURS=Array.from({length:48},(_,i)=>`${String(i>>1).padStart(2,'0')}:${i%2?'30':'00'}`);
+async function showAgentTimes(){
+  const box=document.getElementById('agentTimesBox'); if(!box)return;
+  agentTimesNote=''; box.innerHTML='<div style="font-size:11px;color:var(--muted)">Checking the agent\'s run times…</div>';
+  try{ agentTimes=copyOf((await agentRunCall('GET')).schedule); }catch(e){ box.innerHTML='<div style="font-size:11px;color:var(--muted)">The agent\'s run times can\'t be checked right now.</div>'; return; }
+  drawAgentTimes();
+}
+const copyOf=x=>JSON.parse(JSON.stringify(x));
+function drawAgentTimes(){
+  const t=agentTimes, box=document.getElementById('agentTimesBox'), why=agentRun&&!agentRun.ready?AGENT_WHY[agentRun.why]:'';
+  box.innerHTML=`<div style="font-weight:700;font-size:13px;margin-bottom:4px">Email agent: run times</div>
+    <div style="font-size:11px;color:var(--muted);line-height:1.5;margin-bottom:10px">It reads new emails, writes drafts and asks you questions. It never sends anything. Every run counts toward your Claude plan's limits. You can also start it from the Attention page.</div>
+    ${why?`<div style="font-size:11px;color:var(--amber);line-height:1.5;margin-bottom:10px">Not connected yet: ${why}</div>`:''}
+    <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;margin-bottom:12px"><input type="checkbox" id="agentTimesOn"${t.on?' checked':''} onchange="agentTimesSet(x=>{x.on=this.checked})" style="width:18px;height:18px;flex-shrink:0"/> Run by itself at these times (Houston time)</label>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px">
+      ${t.times.map((v,i)=>`<span style="display:inline-flex;align-items:center;gap:4px"><select class="at-select" aria-label="Run time ${i+1}" onchange="agentTimesSet(x=>{x.times[${i}]=this.value})">${HALF_HOURS.map(h=>`<option value="${h}"${h===v?' selected':''}>${clockLabel(h)}</option>`).join('')}</select><button class="pay-record-btn" aria-label="Remove ${clockLabel(v)}" onclick="agentTimesSet(x=>{x.times.splice(${i},1)})">✕</button></span>`).join('')}
+      ${t.times.length<6?`<button class="pay-record-btn" onclick="agentTimesSet(addAgentTime)">+ Add a time</button>`:''}
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((n,i)=>{ const on=t.days.includes(i); return `<button class="filter-pill${on?' active':''}" aria-pressed="${on}" onclick="agentTimesSet(x=>{x.days=x.days.includes(${i})?x.days.filter(d=>d!==${i}):[...x.days,${i}]})">${n}</button>`; }).join('')}</div>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button class="btn btn-primary" onclick="saveAgentTimes()">Save times</button><span id="agentTimesNote" role="status" style="font-size:11.5px;color:var(--muted)">${escapeHtml(agentTimesNote)}</span></div>`;
+}
+function agentTimesSet(change){ change(agentTimes); agentTimesNote='Not saved yet'; drawAgentTimes(); }
+// The first free half hour after the last time.
+function addAgentTime(t){ const from=HALF_HOURS.indexOf([...t.times].sort().pop()||'07:30')+1; t.times.push([...HALF_HOURS.slice(from),...HALF_HOURS].find(h=>!t.times.includes(h))); }
+async function saveAgentTimes(){
+  try{
+    const r=await agentRunCall('PUT',agentTimes); agentTimes=copyOf(r.schedule);
+    agentTimesNote=!agentTimes.on?'Saved. It only runs when you press the button.':r.next?`Saved. Next run: ${dayAndTime(r.next)}`:'Saved. It starts once the agent is connected.';
+  }catch(e){ agentTimesNote='Not saved: '+e.message; }
+  drawAgentTimes(); refreshAttention();
 }
 
 // AI agent access: a separate, limited key so an AI agent can price jobs and
@@ -11724,6 +11814,7 @@ function drawTotalsBlock(doc,W,M,y,d,onNewPage){
       </div>
 
       <div id="dbMoveBox" style="display:none;background:var(--dark);border:1px solid var(--blue);border-radius:10px;padding:16px;margin-bottom:16px"></div>
+      <div id="agentTimesBox" style="background:var(--dark);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:16px"></div>
       <div id="agentBox" style="background:var(--dark);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:16px"></div>
 
       <div style="background:var(--dark);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:16px">

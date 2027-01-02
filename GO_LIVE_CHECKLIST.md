@@ -29,6 +29,7 @@ Do NOT skip these. Tick each one off before taking real payments.
       filled in with your real numbers, or left at 0/off on purpose.
 - [ ] Database moved to Neon (MOVE_TO_NEON.md) — or a paid Netlify plan chosen. Netlify's own database
       costs 10 credits per hour awake, more than the free 300 credits cover for daily use.
+- [ ] "Run agent" button: `AGENT_RUN_URL` and `AGENT_RUN_TOKEN` in Netlify, Production only, the token marked secret (CHANGELOG_PENDING.md).
 - [ ] Turn on Stripe email for successful payments (Settings > Notifications).
 - [ ] Settings → Business: check email, phone, Instagram, deposit %, estimate valid days, tax rate,
       default terms.

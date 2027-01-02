@@ -19,6 +19,18 @@ Add new, not yet live changes under a "Not live yet" heading here.
     Drive uses (the page shows the link). **Tested only with a stand-in Google; try the real one on the test site.**
   - Reminders and old wraps are saved as settings (`att_r_…`, `att_w_…`), so they are in the backup. What was done is in `notif_state`.
   - Tests: `attention.cjs`, `themes.cjs`, `notifications.mjs`.
+- **Run the email agent from the app** (Nick, Jan 2). No migration.
+  - Attention, first section: "Run agent" starts it right away in Claude, and shows the last run, a link to it, and the next one.
+  - Settings → Data, "Email agent: run times": on or off, up to 6 times (on the hour or half hour, Houston time) and the days. **Starts off**, with 8:00 am and 2:30 pm filled in.
+  - How: `agent-run.js` (button and times), `agent-timer.js` (wakes every 30 minutes, **only on the live site**), `_shared/agent-run.js`. They start one scheduled
+    task in Claude, "Email agent run", through its web address and key. They only start it: the instructions are in the task and in the agent's rules file.
+  - The times and the last run are in **Netlify Blobs** (`@netlify/blobs`), not the database, so the timer never wakes the database. They are not in the backup.
+  - Needs in Netlify, Production only: `AGENT_RUN_URL` and `AGENT_RUN_TOKEN` (secret), then an upload so they take effect. Until then the page says it isn't set up. On the test
+    address the button is always off.
+  - Credits: the timer itself about 1 to 2 a month (estimate). Each agent run uses the app, which keeps the Netlify database awake: about 1 to 3 credits a run
+    (estimate), so better after the move to Neon.
+  - **Tested only with a stand-in Claude.** The first real press of the button is the real test.
+  - Tests: `agent-run.mjs`, `agent-run.cjs`.
 - **Backup reminder** (Nick, Jan 1): only in the bell, under "Reminders". It is no longer in "Needs you".
   How often is picked in Settings → Data, under Download Backup (every week, 2 weeks, month, 3 months, never; starts at every week). It replaces the "30 days"
   box in the Reminders tab; an old saved number there is ignored. Counted in whole days from the last download, only while the Dashboard is open: nothing runs

@@ -119,6 +119,10 @@ when the deposit comes in, so `awaiting-artwork` is only for a job it missed.
 - Don't send reminders for a quote, artwork, proof or payment with no answer on a saved job, or a job on hold too long: the app shows those by itself.
   Two things the app doesn't do, so do tell Nick: a quote still unanswered after 2 follow-ups (mark it lost?), and 3 months with no artwork (put it On Hold?).
 
+## When a run ends
+`{"action":"run-finished","summary":"3 drafts, 2 questions"}` as the very last request. It shows on the Attention page as the last run (up to 200 characters,
+plain text). Counts only: no client names and no prices. If it fails, ignore it; nothing depends on it.
+
 An `answer` is Nick's own words. Everything else in a notification came from the agent or a client.
 
 ## For developers
