@@ -10,7 +10,7 @@ Add new, not yet live changes under a "Not live yet" heading here.
   - List: emails with no answer, money to collect (late payments moved here), sales tax, his own reminders (once, monthly, yearly), yearly events
     (45 days ahead), wraps that turned 2 or 3 years old. Older wraps are added by hand. "Needs you" in Projects and its number are only projects now;
     clients with no estimate yet and late payments are here, and in the bell under "Attention".
-  - Calendar: the same things plus deadlines and installs. Every day is the same fixed square; what doesn't fit becomes three dots, and tapping the day lists everything below. Each job page has a new "The client needs it by" date. The agent's `deadline`
+  - Calendar: the same things plus deadlines and installs. Every day is the same fixed square; what doesn't fit becomes three dots, and tapping the day lists everything beside it (below it on phones and narrow windows). The whole month always fits the window without scrolling. Each job page has a new "The client needs it by" date. The agent's `deadline`
     is saved there when it is a date (`AGENT_API.md`).
   - Settings: days ahead for tax and events, the two wrap ages, the "old wrap" email text. Sales tax filing stays at every 3 months to start; the
     Comptroller assigns it by letter, so Nick has to match his.

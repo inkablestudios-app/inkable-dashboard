@@ -32,7 +32,7 @@ for(const phone of [0,1]){const tag=phone?'phone: ':'computer: ';
   return r.fulfill({json:u.pathname==='/api/sync-all'?{clients:cl,projects,jobMeta:srv.meta,pricing:srv.pricing,notifStates:srv.states,agentNotifications:[{id:'n1',projectId:'',kind:'question',client:"Lone Star O'Movers",body:'Two trucks?',options:['Yes'],link:'https://mail.google.com/mail/?authuser=shop@gmail.com#all/18a0000000000001',at:NOW-DAY}]}:u.pathname==='/api/auth'?{configured:true,token:tok}:u.pathname==='/api/proof-share'?{exists:true,token:'tk'}:{ok:true}})});
  await c.addInitScript(t=>{localStorage.setItem('inkable_auth_token',t);window.open=u=>{window.opened=u;return {}}},tok);
  const p=await c.newPage();p.on('pageerror',e=>ok(0,tag+e.message));await p.goto('http://shop.test/');await p.waitForTimeout(600);
- const text=()=>p.evaluate(()=>document.getElementById('attention-body').innerText.replace(/\s+/g,' ')),badge=()=>p.evaluate(()=>document.getElementById('badge-attention').textContent),shot=async n=>{if(OUT)await p.screenshot({path:path.join(OUT,(phone?'phone-':'computer-')+n+'.png')})};
+ const text=()=>p.evaluate(()=>(document.getElementById('cal-head').innerText+' '+document.getElementById('attention-body').innerText).replace(/\s+/g,' ')),badge=()=>p.evaluate(()=>document.getElementById('badge-attention').textContent),shot=async n=>{if(OUT)await p.screenshot({path:path.join(OUT,(phone?'phone-':'computer-')+n+'.png')})};
  const wide=()=>p.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
  ok(await badge()==='5',tag+'the menu counts what to do (agent, 2 to collect, tax, 1 wrap), not events',await badge());
  ok(!(await p.textContent('#needsFilterPill')).includes('Lone')&&await p.evaluate(()=>projectNeeds().every(n=>n.projectId&&n.type!=='overdue')),tag+'"Needs you" is only project work');
@@ -75,11 +75,13 @@ for(const phone of [0,1]){const tag=phone?'phone: ':'computer: ';
  await p.reload();await p.waitForTimeout(700);ok(/January 2027/.test(await text()),tag+'refresh stays on the calendar');
  // days are squares; a full one ends in three dots and its list shows everything
  await p.evaluate(()=>{const ch={},add=(d,n)=>{for(let i=0;i<n;i++)ch['att_r_z'+d+i]={text:'Call client '+(i+1),date:'2027-01-'+d,start:'2027-01-'+d,repeat:''}};add('06',6);add('07',4);add('12',3);saveAttSettings(ch)});
- for(const w of phone?[390,320]:[1280,820,1000,1900]){await p.setViewportSize({width:w,height:phone?844:1180});
+ for(const [w,H] of phone?[[390,844],[320,568]]:[[1280,1180],[820,1180],[1000,700],[1280,620],[1366,650],[1536,730],[1920,950]]){await p.setViewportSize({width:w,height:H});
   const r=await p.evaluate(()=>[...document.querySelectorAll('.cal-cell')].map(c=>{const b=c.getBoundingClientRect(),v=[...c.querySelectorAll('.cal-chip,.cal-more')].filter(x=>x.offsetParent);return {d:c.innerText.trim().split(/\s/)[0],w:b.width,h:b.height,chips:v.filter(x=>x.matches('.cal-chip')).length,dots:v.some(x=>x.matches('.cal-more')),cut:v.some(x=>{const k=x.getBoundingClientRect();return k.bottom>b.bottom+.5||k.right>b.right+.5}),all:c.querySelectorAll('.cal-chip').length,rows:new Set(v.map(x=>Math.round(x.getBoundingClientRect().top/6))).size}}));
   ok(r.every(x=>Math.abs(x.w-x.h)<1.1&&Math.abs(x.w-r[0].w)<1.1&&!x.cut&&x.dots===(x.chips<x.all)),tag+w+' wide: every day is the same square, nothing cut off, dots only when something is hidden',r.filter(x=>x.all));
-  ok(r.some(x=>x.all===4&&x.dots),tag+w+' wide: the full day has dots');}
- await p.setViewportSize(phone?{width:390,height:844}:{width:1280,height:1180});
+  ok(r.some(x=>x.all===4&&x.dots),tag+w+' wide: the full day has dots');
+  const fit=await p.evaluate(()=>{const b=document.getElementById('attention-body'),g=document.querySelector('.cal-grid').getBoundingClientRect(),n=document.querySelector('.mobile-nav,.bottom-nav');return {over:b.scrollHeight-b.clientHeight,main:document.querySelector('.main').scrollTop,bottom:g.bottom,h:innerHeight,cell:document.querySelector('.cal-cell').offsetWidth}});if(OUT)console.log(w,H,JSON.stringify(fit));
+  ok(fit.bottom<=H-(phone?58:0)&&(w<1100||fit.over<=0),tag+w+'x'+H+': the whole month fits without scrolling',fit);}
+ await p.setViewportSize(phone?{width:390,height:844}:{width:1536,height:730});
  await p.click('.cal-cell:has(.cal-num:text-is("6")):not(.cal-out)');ok(/Call client 1.*Call client 6/.test(await text()),tag+'tapping the full day lists all 6');await p.evaluate(()=>document.querySelectorAll('#tab-attention,#tab-attention *,main,html').forEach(x=>x.scrollTop=0));await p.mouse.move(5,5);await shot('calendar-full');
  await p.click('[aria-label="Month after"]');ok(/February 2027/.test(await text())&&await p.evaluate(()=>/Renew <b>/.test([...document.querySelectorAll('.cal-chip')].map(x=>x.textContent).join())),tag+'next month, with the repeated reminder');
  // deadline on the job
