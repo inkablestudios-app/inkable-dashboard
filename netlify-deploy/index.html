@@ -6078,7 +6078,7 @@ async function loadAgentRun(){
 async function runAgent(){
   if(agentStarting)return;
   agentStarting=true; agentRunError=''; refreshAttention();
-  try{ await agentRunCall('POST'); showToast('\u{F2705}','Agent started','Its drafts go to Gmail and its questions show here.'); }
+  try{ await agentRunCall('POST'); showToast('\u{F2705}','Agent started','Its drafts go to Gmail. Its questions show in the app.'); }
   catch(e){ if(agentRun?.last?.error!==e.message)agentRunError=e.message; }
   agentStarting=false; refreshAttention();
 }
