@@ -6,7 +6,8 @@ Add new, not yet live changes under a "Not live yet" heading here.
 
 ## Not live yet
 
-Nothing.
+- **Run agent:** a key saved in Netlify that isn't a whole Claude key gets its own message, and spaces, quotes or "Bearer" pasted with it are ignored
+  (Jan 1: Claude refused the first key saved). Tests: `agent-run.mjs`.
 
 ## Live
 

@@ -26,19 +26,21 @@ check((await call('POST',undefined,login('old'))).status===401&&(await call('PUT
 startScenario('R2','Not connected, and the test address','run');
 let r=await call('GET'); check(r.ready===false&&r.why==='setup'&&r.schedule.on===false&&r.schedule.times.join()==='08:00,14:30'&&r.next===null,'starts off, with the whiteboard\'s times',r);
 check((await call('POST')).status===409&&!sent.length,'the button does nothing without the key');
-process.env.AGENT_RUN_TOKEN='sk-ant-oat01-secret'; process.env.AGENT_RUN_URL='https://evil.example/fire';
+const TOKEN='sk-ant-oat01-secret'+'k'.repeat(80)+'-_AA'; process.env.AGENT_RUN_TOKEN=TOKEN; process.env.AGENT_RUN_URL='https://evil.example/fire';
 check((await call('GET')).why==='address'&&(await call('POST')).status===409&&!sent.length,'the key never goes to another address');
 process.env.AGENT_RUN_URL=URL_OK+'\n'; L.S_CONTEXT.now='branch-deploy';
 check((await call('GET')).why==='test'&&(await call('POST')).status===409&&!sent.length,'the test address can\'t start it'); L.S_CONTEXT.now='production';
 
 startScenario('R3','The button','run');
-r=await call('POST'); check(r.status===200&&sent.length===1&&sent[0].url===URL_OK&&sent[0].headers.Authorization==='Bearer sk-ant-oat01-secret'&&sent[0].body==='{}','starts it once, sends nothing about the shop',sent[0]);
+r=await call('POST'); check(r.status===200&&sent.length===1&&sent[0].url===URL_OK&&sent[0].headers.Authorization==='Bearer '+TOKEN&&sent[0].body==='{}','starts it once, sends nothing about the shop',sent[0]);
 check(r.last.by==='button'&&r.last.url==='https://claude.ai/code/session_01X'&&!JSON.stringify(r).includes('secret'),'the link to the run comes back, the key doesn\'t',r);
 check((await call('POST')).status===409&&sent.length===1,'a second press: still working');
 at('2027-01-04T15:11:00Z'); check((await call('POST')).status===200&&sent.length===2,'after 10 minutes without a word it can be started again');
 for(const [status,re] of [[401,/new one in Claude/],[400,/paused/],[404,/isn't in Claude/],[429,/limit/],[503,/few minutes/]]){ now+=11*60e3; claude=()=>new Response('{"error":{"type":"x","message":"secret detail"}}',{status}); r=await call('POST'); check(r.status===502&&re.test(r.error)&&r.last.error===r.error,'Claude says '+status+': in plain words',r); }
 claude=()=>{ throw new Error('timeout'); }; r=await call('POST'); check(r.status===502&&/may or may not/.test(r.error),'after a failure it can be pressed again; no answer: says to look first',r);
 claude=()=>new Response('{"claude_code_session_url":"javascript:alert(1)"}'); r=await call('POST'); check(r.status===200&&r.last.url==='','only a claude.ai link is kept',r);
+for(const [v,why] of [['sk-ant-oat01-g0abc3ja...AwAA','the shortened key'],['\u2022'.repeat(20),'dots'],[URL_OK,'the address']]){ now+=11*60e3; process.env.AGENT_RUN_TOKEN=v; const n=sent.length; r=await call('POST'); check(r.status===502&&sent.length===n&&/whole Claude key/.test(r.error),'not a key, nothing is sent: '+why,r); }
+for(const v of [` "${TOKEN}"\n`,'Bearer '+TOKEN,TOKEN.slice(0,50)+'\n'+TOKEN.slice(50)]){ now+=11*60e3; process.env.AGENT_RUN_TOKEN=v; await call('POST'); check(sent.at(-1).headers.Authorization==='Bearer '+TOKEN,'what a paste adds is taken off'); } process.env.AGENT_RUN_TOKEN=TOKEN;
 
 startScenario('R4','The agent says it finished','run');
 const key='ink_agent_'+'k'.repeat(43); await S.pg.query('INSERT INTO agent_key (id,key_hash) VALUES (1,$1)',[crypto.createHash('sha256').update(key).digest('hex')]);

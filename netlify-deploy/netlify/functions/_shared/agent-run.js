@@ -27,6 +27,13 @@ export function notReady(context) {
   return /^https:\/\/api\.anthropic\.com\/v1\/claude_code\/routines\/[\w-]+\/fire$/.test(url.trim()) ? "" : "address";
 }
 
+// The key as Claude gives it, without what a paste can add: spaces, line breaks, quotes, "Bearer".
+// "" when it can't be a whole key, e.g. the shortened one Claude keeps showing (sk-ant-oat01-abc...xyz).
+function agentKey() {
+  const key = (process.env.AGENT_RUN_TOKEN || "").replace(/["'`\s]/g, "").replace(/^Bearer:?/i, "");
+  return /^sk-ant-oat01-[\w-]{40,}$/.test(key) ? key : "";
+}
+
 export async function getSchedule(store) {
   return { ...DEFAULT_SCHEDULE, ...(await store.get("schedule", { type: "json" })) };
 }
@@ -65,10 +72,12 @@ export async function startRun(store, by) {
   const now = Date.now(), last = await store.get("last", { type: "json" });
   if (last?.startedAt && !last.finishedAt && !last.error && now - last.startedAt < BUSY_MS) return { ok: false, busy: true, last };
   let error = "", url = "";
-  try {
+  const key = agentKey();
+  if (!key) error = "The key saved in Netlify isn't a whole Claude key. Make a new one in Claude and copy it with its copy button.";
+  else try {
     const res = await fetch(process.env.AGENT_RUN_URL.trim(), {
       method: "POST", signal: AbortSignal.timeout(20000),
-      headers: { Authorization: "Bearer " + process.env.AGENT_RUN_TOKEN.trim(), "anthropic-version": "2023-06-01", "Content-Type": "application/json" }, body: "{}",
+      headers: { Authorization: "Bearer " + key, "anthropic-version": "2023-06-01", "Content-Type": "application/json" }, body: "{}",
     });
     const data = await res.json().catch(() => ({}));
     if (res.ok) url = /^https:\/\/claude\.ai\/[\w\-./]+$/.test(data.claude_code_session_url || "") ? data.claude_code_session_url : "";
