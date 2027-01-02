@@ -6,10 +6,13 @@ Add new, not yet live changes under a "Not live yet" heading here.
 
 ## Not live yet
 
-- **Run agent:** a key saved in Netlify that isn't a whole Claude key gets its own message, and spaces, quotes or "Bearer" pasted with it are ignored
-  (Jan 1: Claude refused the first key saved). Tests: `agent-run.mjs`.
+Nothing.
 
 ## Live
+
+Live since Jan 1, 2027, 10:44 PM (5e31e3c, owner's OK):
+- **Run agent:** a key saved in Netlify that isn't a whole Claude key gets its own message, and spaces, quotes or "Bearer" pasted with it are ignored
+  (Jan 1: Claude refused the first key saved). Tests: `agent-run.mjs`.
 
 Live since Jan 1, 2027, evening (894ebc5, owner's OK), with migration 020 applied:
 - **Attention page** (Nick, Jan 1), under Projects: what needs Nick and isn't project work. Needs **migration 020** (`job_meta.deadline`).
