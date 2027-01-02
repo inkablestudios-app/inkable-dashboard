@@ -11,7 +11,7 @@ const metaOut = row => ({
   installDate: row.install_date, installTime: row.install_time, proofLink: row.proof_link,
   estimateVisualLink: row.estimate_visual_link, statusAt: Number(row.status_at) || 0,
   payments: row.payments, expenses: row.expenses, charges: row.charges || [], payMails: row.pay_mails || [],
-  excluded: row.is_excluded, calendarEventId: row.calendar_event_id, holdAt: Number(row.hold_at) || 0,
+  excluded: row.is_excluded, calendarEventId: row.calendar_event_id, holdAt: Number(row.hold_at) || 0, deadline: row.deadline || "",
 });
 
 export default async (req) => {
@@ -37,7 +37,7 @@ export default async (req) => {
           installDate: r.install_date, installTime: r.install_time, proofLink: r.proof_link,
           estimateVisualLink: r.estimate_visual_link, statusAt: Number(r.status_at) || 0,
           payments: r.payments, expenses: r.expenses, charges: r.charges || [], payMails: r.pay_mails || [],
-          excluded: r.is_excluded, calendarEventId: r.calendar_event_id, holdAt: Number(r.hold_at) || 0,
+          excluded: r.is_excluded, calendarEventId: r.calendar_event_id, holdAt: Number(r.hold_at) || 0, deadline: r.deadline || "",
         };
       });
       return Response.json(out);
@@ -83,6 +83,7 @@ export default async (req) => {
             hold_at = CASE WHEN NOT ${has("tags")} THEN hold_at WHEN ${held} THEN COALESCE(NULLIF(hold_at, 0), ${now}::bigint) ELSE 0 END,
             notes = CASE WHEN ${has("notes")} THEN ${m.notes || ""} ELSE notes END,
             install_date = CASE WHEN ${has("installDate")} THEN ${m.installDate || ""} ELSE install_date END,
+            deadline = CASE WHEN ${has("deadline")} THEN ${m.deadline || ""} ELSE deadline END,
             install_time = CASE WHEN ${has("installTime")} THEN ${m.installTime || ""} ELSE install_time END,
             proof_link = CASE WHEN ${has("proofLink")} THEN ${m.proofLink || ""} ELSE proof_link END,
             estimate_visual_link = CASE WHEN ${has("estimateVisualLink")} THEN ${m.estimateVisualLink || ""} ELSE estimate_visual_link END,
@@ -135,16 +136,17 @@ export default async (req) => {
       const charges = withIds(m.charges), keepOutCharges = idList(charges, m.removedChargeIds);
       const payMails = withIds(m.payMails), keepOutMails = idList(payMails, m.removedPayMailIds);
       const [row] = await db.sql`
-        INSERT INTO job_meta (project_id, status, status_at, tags, notes, install_date, install_time, proof_link, estimate_visual_link, payments, expenses, is_excluded, calendar_event_id, hold_at, charges, pay_mails, updated_at)
+        INSERT INTO job_meta (project_id, status, status_at, tags, notes, install_date, install_time, proof_link, estimate_visual_link, payments, expenses, is_excluded, calendar_event_id, hold_at, charges, pay_mails, deadline, updated_at)
         VALUES (${m.projectId}, ${m.status || "send"}, ${statusAt}, ${JSON.stringify(m.tags || [])}, ${m.notes || ""},
                 ${m.installDate || ""}, ${m.installTime || ""}, ${m.proofLink || ""}, ${m.estimateVisualLink || ""}, ${JSON.stringify(incomingPayments)}::jsonb,
                 ${JSON.stringify(incomingExpenses)}::jsonb, ${!!m.excluded}, ${m.calendarEventId || ""}, ${held ? Number(m.holdAt) || now : 0},
-                ${JSON.stringify(charges)}::jsonb, ${JSON.stringify(payMails)}::jsonb, NOW())
+                ${JSON.stringify(charges)}::jsonb, ${JSON.stringify(payMails)}::jsonb, ${m.deadline || ""}, NOW())
         ON CONFLICT (project_id) DO UPDATE SET
           status = CASE WHEN EXCLUDED.status_at >= COALESCE(job_meta.status_at, 0) THEN EXCLUDED.status ELSE job_meta.status END,
           status_at = GREATEST(EXCLUDED.status_at, COALESCE(job_meta.status_at, 0)),
           tags=EXCLUDED.tags, notes=EXCLUDED.notes,
           hold_at = CASE WHEN ${held && !(Number(m.holdAt) > 0)} THEN COALESCE(NULLIF(job_meta.hold_at, 0), EXCLUDED.hold_at) ELSE EXCLUDED.hold_at END,
+          deadline = CASE WHEN ${Object.prototype.hasOwnProperty.call(m, "deadline")} THEN EXCLUDED.deadline ELSE job_meta.deadline END,
           install_date=EXCLUDED.install_date, install_time=EXCLUDED.install_time, proof_link=EXCLUDED.proof_link, estimate_visual_link=EXCLUDED.estimate_visual_link,
           payments=EXCLUDED.payments || COALESCE((
             SELECT jsonb_agg(e) FROM jsonb_array_elements(

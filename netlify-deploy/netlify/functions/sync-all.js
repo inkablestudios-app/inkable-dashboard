@@ -44,7 +44,8 @@ export default async (req) => {
              WHERE n.closed_at IS NULL AND (n.created_at > NOW() - INTERVAL '60 days'
                OR (n.kind <> 'news' AND n.answer IS NULL AND COALESCE(s.done_at, 0) = 0))
              ORDER BY n.created_at DESC LIMIT 500`,
-      db.sql`SELECT key, read_at, snooze_until, done_at FROM notif_state WHERE updated_at > NOW() - INTERVAL '120 days'`,
+      // A wrap already followed up stays that way for good.
+      db.sql`SELECT key, read_at, snooze_until, done_at FROM notif_state WHERE updated_at > NOW() - INTERVAL '120 days' OR key LIKE 'wrap|%'`,
     ]);
 
     const clients = clientRows.map(r => ({
@@ -64,7 +65,7 @@ export default async (req) => {
       jobMeta[r.project_id] = {
         status: r.status, tags: r.tags, notes: r.notes,
         installDate: r.install_date, installTime: r.install_time, proofLink: r.proof_link, estimateVisualLink: r.estimate_visual_link, statusAt: Number(r.status_at) || 0, payments: r.payments,
-        expenses: r.expenses, charges: r.charges || [], payMails: r.pay_mails || [], excluded: r.is_excluded, calendarEventId: r.calendar_event_id, holdAt: Number(r.hold_at) || 0,
+        expenses: r.expenses, charges: r.charges || [], payMails: r.pay_mails || [], excluded: r.is_excluded, calendarEventId: r.calendar_event_id, holdAt: Number(r.hold_at) || 0, deadline: r.deadline || "",
       };
     });
 

@@ -468,6 +468,45 @@ html[data-ontop=white] .topbar .shop-logo{background-image:url(/logo-white.png)}
 
 /* ── MODAL (job detail / status change) ── */
 .modal-overlay{position:fixed;inset:0;background:#000000cc;z-index:500;display:none;align-items:center;justify-content:center}
+/* ── ATTENTION (list and calendar) ── */
+.at-views{padding:14px 28px 0}
+.at-body{padding:0 28px 32px;overflow-y:auto}
+.at-sec{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin:24px 0 8px;font-size:14px;font-weight:700;color:var(--strong)}
+.at-sec small,.at-side{font-size:12px;font-weight:400;color:var(--muted)}
+.at-link{background:none;border:none;color:var(--blue);font-size:12px;font-weight:600;cursor:pointer;font-family:var(--font);padding:4px 0}
+.at-select{background:var(--dark);border:1px solid var(--border);border-radius:6px;padding:4px 6px;color:var(--text);font-size:12px;font-family:var(--font)}
+.at-row{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:12px 16px;margin-bottom:8px;display:flex;align-items:center;gap:14px}
+.at-open{cursor:pointer}
+.at-open:hover{border-color:var(--blue)}
+.at-main{flex:1;min-width:0;overflow-wrap:anywhere}
+.at-who{font-size:13px;font-weight:700;color:var(--strong)}
+.at-why{font-size:12px;color:var(--muted);margin-top:2px;line-height:1.45}
+.at-why b{color:var(--text)}
+.at-amt{font-weight:700;font-size:14px;color:var(--red);white-space:nowrap}
+.at-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;cursor:default}
+.at-none{font-size:12px;color:var(--muted)}
+.at-note{font-size:12px;color:var(--text);line-height:1.5;margin-bottom:8px}
+.at-note a{color:var(--blue)}
+.at-later{font-size:12px;color:var(--muted);margin-top:4px}
+.at-later summary{cursor:pointer;padding:6px 0}
+.at-events{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:50vh;overflow-y:auto}
+.at-events label{display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--text);cursor:pointer}
+.cal-head{display:flex;align-items:center;gap:8px;margin:18px 0 10px}
+.cal-title{font-size:16px;font-weight:700;color:var(--strong);min-width:150px;text-align:center}
+.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--border);gap:1px}
+.cal-dow{background:var(--panel);text-align:center;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:6px 0}
+.cal-cell{background:var(--panel);border:none;border-radius:0;min-height:92px;padding:5px;display:flex;flex-direction:column;align-items:stretch;gap:3px;text-align:left;cursor:pointer;font-family:var(--font);color:var(--text);min-width:0}
+.cal-cell:hover,.cal-on{background:color-mix(in srgb,var(--blue) 9%,var(--panel))}
+.cal-on{box-shadow:inset 0 0 0 2px var(--blue)}
+.cal-num{font-size:12px;font-weight:600;width:22px;height:22px;line-height:22px;text-align:center;border-radius:50%}
+.cal-out .cal-num{color:var(--muted);font-weight:400}
+.cal-today .cal-num{background:var(--btn);color:var(--on-btn)}
+.cal-chip{display:flex;gap:4px;align-items:center;font-size:11px;line-height:1.3;border-left:3px solid var(--c);padding:1px 3px 1px 5px;min-width:0}
+.cal-chip i{font-style:normal;color:var(--c)}
+.cal-chip b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cal-done b{text-decoration:line-through;color:var(--muted)}
+.cal-more{font-size:10.5px;color:var(--muted);padding-left:5px}
+.cal-dot{color:var(--c);font-size:18px}
 /* ── NOTIFICATIONS (bell, project rows, job page) ── */
 .nt-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--blue);margin-left:7px;vertical-align:1px}
 .nt-dot.nt-need{background:var(--amber)}
@@ -610,6 +649,20 @@ summary.nt-sub{padding:8px 0;cursor:pointer}
   .btn-label-short{display:inline}
   .nt-acts .pay-record-btn{min-height:34px}
   .nt-input{font-size:16px}
+  .at-views{padding:12px 14px 0}
+  .at-body{padding:0 14px 24px}
+  .at-row{flex-wrap:wrap;padding:12px 14px}
+  .at-acts{width:100%;justify-content:flex-start}
+  .at-acts:empty{display:none}
+  .at-acts .pay-record-btn{min-height:34px;display:inline-flex;align-items:center}
+  .at-link{min-height:32px}
+  .at-select{font-size:16px}
+  .cal-cell{min-height:58px;padding:3px;gap:2px;flex-flow:row wrap;align-content:flex-start}
+  .cal-num{width:100%;text-align:left;padding-left:3px}
+  .cal-today .cal-num{width:22px;padding:0;text-align:center;margin-right:10px}
+  .cal-chip{border:none;padding:0}
+  .cal-chip i{font-size:12px}
+  .cal-chip b{display:none}
   #notifDropdown{position:fixed!important;left:8px!important;right:8px!important;top:56px!important;width:auto!important;max-height:70vh!important}
 
   /* side menu -> bottom tab bar */
@@ -766,9 +819,9 @@ html[data-style=ink]{--font:'Hanken Grotesk',Icons,sans-serif}
 html[data-style=band]{--font:'Archivo',Icons,sans-serif}
 html[data-style=band] .page-title{font-stretch:118%;font-weight:850}
 html[data-style=ink] .stat-card{border-bottom:4px solid var(--strong);border-radius:0}
-html[data-style=ink] .job-row{border-radius:0}
-html[data-style=soft] :is(.stat-card,.job-row),html[data-style=band] :is(.stat-card,.job-row){border-color:transparent;border-radius:14px}
-html[data-style=band] .job-row{border-color:var(--border)}
+html[data-style=ink] :is(.job-row,.at-row,.cal-grid){border-radius:0}
+html[data-style=soft] :is(.stat-card,.job-row,.at-row,.cal-grid),html[data-style=band] :is(.stat-card,.job-row,.at-row,.cal-grid){border-color:transparent;border-radius:14px}
+html[data-style=band] :is(.job-row,.at-row,.cal-grid){border-color:var(--border)}
 html:is([data-style=soft],[data-style=band]) .job-row:hover{border-color:var(--line2)}
 /* A top bar with a color of its own. Set on its parts: the notifications list opens inside it. */
 html[data-band="1"] .topbar{background:var(--top);border-bottom-color:var(--top)}
@@ -839,6 +892,10 @@ html[data-band="1"] :is(.topbar-brand,.topbar-right>.btn,#notifBellBtn){--text:v
     <div class="nav-item active" onclick="switchTab('projects')">
       <span class="icon">&#xFF4CB;</span> Projects
       <span class="nav-badge active" id="badge-projects">0</span>
+    </div>
+    <div class="nav-item" onclick="switchTab('attention')">
+      <span class="icon">&#xFF4CC;</span> Attention
+      <span class="nav-badge active" id="badge-attention" style="display:none">0</span>
     </div>
     <div class="nav-item" onclick="switchTab('sales')">
       <span class="icon">&#xFF4B0;</span> Sales
@@ -931,6 +988,21 @@ html[data-band="1"] :is(.topbar-brand,.topbar-right>.btn,#notifBellBtn){--text:v
     </div>
 
     <!-- ── SALES TAB ── -->
+    <div class="tab-content" id="tab-attention">
+      <div class="page-header">
+        <div class="page-title">Needs your attention</div>
+        <div class="page-actions">
+          <button class="btn btn-ghost" onclick="openAttForm('reminder')">+ Add reminder</button>
+          <button class="btn btn-ghost" onclick="attRefresh()">↻ Refresh</button>
+        </div>
+      </div>
+      <div class="filter-pills at-views">
+        <button class="filter-pill" data-view="list" onclick="setAttView('list')">List</button>
+        <button class="filter-pill" data-view="calendar" onclick="setAttView('calendar')">Calendar</button>
+      </div>
+      <div class="at-body" id="attention-body"></div>
+    </div>
+
     <div class="tab-content" id="tab-sales">
       <div class="page-header">
         <div class="page-title">Sales</div>
@@ -1438,6 +1510,15 @@ html[data-band="1"] :is(.topbar-brand,.topbar-right>.btn,#notifBellBtn){--text:v
   </div>
 </div>
 
+<!-- Attention: add a reminder or a past wrap, choose the events -->
+<div class="modal-overlay" id="attModal">
+  <div class="modal" style="width:420px">
+    <div class="modal-header"><h2 id="attTitle"></h2><button class="modal-close" aria-label="Close" onclick="closeAttModal()">✕</button></div>
+    <div class="modal-body" id="attBody" onkeydown="if(event.key==='Enter'&&attForm&&event.target.tagName==='INPUT'){event.preventDefault();saveAttForm()}"></div>
+    <div class="modal-actions" id="attActions"></div>
+  </div>
+</div>
+
 <!-- DELETE A JOB THAT HAS PAYMENTS: the override, for tests and mistakes -->
 <div class="modal-overlay" id="wipeJobModal">
   <div class="modal" style="width:420px">
@@ -1752,7 +1833,7 @@ function holdSince(tags,known){ return (tags||[]).includes('hold')?Number(known)
 // The difference between two copies of a job's details, in the form the
 // server applies: changed fields, plus payments/expenses added, edited or
 // removed (by id).
-const META_FIELDS=['tags','notes','installDate','installTime','proofLink','estimateVisualLink','excluded','calendarEventId'];
+const META_FIELDS=['tags','notes','installDate','installTime','deadline','proofLink','estimateVisualLink','excluded','calendarEventId'];
 const META_LISTS=[['payments','paymentsUpsert','removedPaymentIds'],['expenses','expensesUpsert','removedExpenseIds'],
   ['charges','chargesUpsert','removedChargeIds'],['payMails','payMailsUpsert','removedPayMailIds']];
 function jobMetaPatch(before,after){
@@ -2085,6 +2166,7 @@ function switchTab(tab){
   if(tab==='sales') renderSales();
   if(tab==='clients') renderClients();
   if(tab==='installs') renderInstalls();
+  if(tab==='attention'){ renderAttention(); checkGmail(); }
   if(tab==='reports') renderReports();
 }
 
@@ -2271,7 +2353,7 @@ function getFilteredSortedProjects(){
   const projects=getProjects();
   const q=(document.getElementById('search-input')?.value||'').toLowerCase().trim();
   const clients=getClients();
-  const needing=currentFilter==='needs'?new Set(notifs.needs.map(n=>n.projectId)):null; // done jobs too: a late payment
+  const needing=currentFilter==='needs'?new Set(projectNeeds().map(n=>n.projectId)):null;
 
   let filtered=projects.filter(p=>{
     const meta=getJobMeta(p.id);
@@ -2317,17 +2399,14 @@ function renderProjects(){
   const clients=getClients();
   const filtered=getFilteredSortedProjects();
 
-  // "Needs you" also lists the clients with no estimate yet. Never a question's
-  // text here: it's inside, on the client's own page.
-  const looseHtml=currentFilter==='needs'?looseNeedRows():'';
   if(!filtered.length){
-    el.innerHTML=looseHtml||`<div class="empty-state"><div class="icon">\u{FF4CB}</div><h3>No jobs found</h3><p>${(document.getElementById('search-input')?.value||'').trim()||currentFilter!=='all'?'Try adjusting your filters.':'Create a new estimate to get started.'}</p></div>`;
+    el.innerHTML=`<div class="empty-state"><div class="icon">\u{FF4CB}</div><h3>No jobs found</h3><p>${(document.getElementById('search-input')?.value||'').trim()||currentFilter!=='all'?'Try adjusting your filters.':'Create a new estimate to get started.'}</p></div>`;
     updateStats(projects);
     if(jobPageVisible())renderJobPage();
     return;
   }
 
-  el.innerHTML=looseHtml+filtered.map(p=>{
+  el.innerHTML=filtered.map(p=>{
     const meta=getJobMeta(p.id);
     const cl=clients.find(c=>c.id===p.clientId);
     const clientName=cl?cl.name:(p.state?.form?.billingName||'—');
@@ -3477,7 +3556,7 @@ function jobPageVisible(){ return !!jobPageId&&document.getElementById('tab-job-
 function closeJobPage(){
   jobPageId=null;
   if(jobPageReturn==='client-profile'&&typeof clientProfileId!=='undefined'&&clientProfileId&&getClients().some(c=>c.id===clientProfileId))openClientProfile(clientProfileId);
-  else switchTab(['sales','installs','clients','reports'].includes(jobPageReturn)?jobPageReturn:'projects');
+  else switchTab(['attention','sales','installs','clients','reports'].includes(jobPageReturn)?jobPageReturn:'projects');
 }
 // Sizes are saved at full precision (e.g. 20.833333333333332 ft): show at most 3 decimals.
 function jpDim(v,ft){ const n=+(parseFloat(v)||0).toFixed(3); return ft?(n+' ft'):(n+'"'); }
@@ -3576,7 +3655,7 @@ function drawJobPage(){
   el.innerHTML=`
     <div class="cp-head">
       <div style="min-width:0">
-        <button class="btn btn-ghost" style="padding:5px 10px;font-size:11px" onclick="closeJobPage()">← ${({sales:'Sales',installs:'Installs',clients:'Clients','client-profile':'Client',reports:'Reports'})[jobPageReturn]||'Projects'}</button>
+        <button class="btn btn-ghost" style="padding:5px 10px;font-size:11px" onclick="closeJobPage()">← ${({attention:'Attention',sales:'Sales',installs:'Installs',clients:'Clients','client-profile':'Client',reports:'Reports'})[jobPageReturn]||'Projects'}</button>
         <div class="cp-name">${escapeHtml(p.estNo||'Job')}${desc?' · '+escapeHtml(desc):''}</div>
         <div class="cp-contact">
           ${cl?`<a href="#" onclick="event.preventDefault();openClientProfile('${escapeHtml(cl.id)}')">\u{FF464} ${escapeHtml(clientName)}</a>`:`<span>\u{FF464} ${escapeHtml(clientName)}</span>`}
@@ -3649,8 +3728,11 @@ function drawJobPage(){
             <div id="visualUploadStatus" style="font-size:10.5px;margin-top:6px"></div>
           </div>
         </div>
-        <div class="cp-section"><span>Install &amp; tags</span></div>
+        <div class="cp-section"><span>Deadline, install &amp; tags</span></div>
         <div class="cp-box" style="font-size:12px">
+          <label for="jp-deadline" class="nt-sub" style="display:block;margin-bottom:4px">The client needs it by</label>
+          <div class="jp-install" style="margin-bottom:10px"><input type="date" id="jp-deadline" value="${escapeHtml(meta.deadline||'')}" onchange="jpSaveDeadline('${pid}')"/></div>
+          <div class="nt-sub" style="margin-bottom:4px">Install</div>
           <div class="jp-install">
             <input type="date" id="jp-install-date" value="${escapeHtml(meta.installDate||'')}" onchange="jpSaveInstall('${pid}')"/>
             <input type="time" id="jp-install-time" value="${escapeHtml(meta.installTime||'')}" onchange="jpSaveInstall('${pid}')"/>
@@ -3699,6 +3781,12 @@ function jpSaveInstall(id){
   setJobMeta(id,updated);
   syncInstallToCalendar(id,updated);
   refreshReminders(); renderProjects();
+}
+function jpSaveDeadline(id){
+  const meta=getJobMeta(id), deadline=document.getElementById('jp-deadline').value;
+  if(deadline===(meta.deadline||''))return;
+  setJobMeta(id,{...meta,deadline});
+  refreshAttention();
 }
 function jpToggleTag(id,tag){
   const meta=getJobMeta(id), tags=(meta.tags||[]).filter(t=>t!==tag);
@@ -4966,6 +5054,7 @@ async function submitAuthGate(){
 }
 function logout(){
   dropDriveAccess();
+  localStorage.removeItem(GMAIL_KEY);
   localStorage.removeItem(AUTH_TOKEN_KEY);
   placeReady=false; sessionStorage.removeItem(PLACE_KEY); // logging out starts over at Projects
   location.reload();
@@ -5522,6 +5611,7 @@ function buildNotifs(){
 function refreshReminders(){
   buildNotifs();
   renderNotificationBell();
+  refreshAttention();
   const sig=JSON.stringify([notifs.needs,notifs.news,notifs.general]);
   if(sig===notifSignature)return;
   notifSignature=sig;
@@ -5661,11 +5751,13 @@ function openNotif(n,show){
 }
 // Questions never reach the bell or a pop-up (nor anything else from the same email): only the dot on their project.
 function bellGroups(){ return notifs.groups.filter(g=>!g.items.some(n=>n.type==='question')); }
+// "Needs you" in Projects is work on a project. A late payment, and a client with no estimate yet, are on the Attention page.
+function projectNeeds(){ return notifs.needs.filter(n=>n.projectId&&n.type!=='overdue'); }
 function needsForProject(id){ return notifs.needs.filter(n=>n.home===id); }
 function newsForProject(id){ return notifs.news.filter(n=>n.home===id); }
 // The dot on a project's row: orange needs you, blue is only news. The rest is inside the project.
 function projectNotifDot(id){
-  const mine=notifs.groups.filter(g=>g.items[0].home===id), need=mine.filter(g=>g.need).length, fresh=mine.length-need;
+  const mine=notifs.groups.filter(g=>g.items[0].home===id&&g.items.some(n=>n.type!=='overdue')), need=mine.filter(g=>g.need).length, fresh=mine.length-need;
   if(!need&&!fresh)return '';
   const label=need?`${need} thing${need===1?'':'s'} need${need===1?'s':''} you`:`${fresh} new`;
   return `<span class="nt-dot${need?' nt-need':''}" role="img" aria-label="${label}" title="${label}"></span>`;
@@ -5677,15 +5769,9 @@ function looseTitle(id){
   const n=[...notifs.needs,...notifs.news,...notifs.history].find(x=>x.home===id);
   return n?notifWho(n):'';
 }
-function looseNeedRows(){
-  const q=(document.getElementById('search-input')?.value||'').toLowerCase().trim(), seen=new Set();
-  return notifs.needs.filter(n=>!n.projectId&&!seen.has(n.home)&&seen.add(n.home)&&(!q||notifWho(n).toLowerCase().includes(q)))
-    .map(n=>`<div class="job-row" style="display:flex" data-nkey="${escAttr(n.key)}" onclick="openNotif(findNotif(this.dataset.nkey))">
-      <div class="job-client" style="min-width:0">${escapeHtml(notifWho(n))}${projectNotifDot(n.home)}<div style="font-size:11px;font-weight:400;color:var(--muted)">No estimate yet</div></div></div>`).join('');
-}
 function drawLoosePage(el){
   el.innerHTML=`<div class="cp-head"><div style="min-width:0">
-      <button class="btn btn-ghost" style="padding:5px 10px;font-size:11px" onclick="closeJobPage()">← Projects</button>
+      <button class="btn btn-ghost" style="padding:5px 10px;font-size:11px" onclick="closeJobPage()">← ${jobPageReturn==='attention'?'Attention':'Back'}</button>
       <div class="cp-name">${escapeHtml(looseTitle(jobPageId))}</div>
       <div class="cp-contact"><span>No estimate yet</span></div>
     </div></div>${jobPageNotifs(jobPageId)}`;
@@ -5724,6 +5810,394 @@ function keepNotifFocus(draw){
   if(el){ el.focus(); try{ el.setSelectionRange(pos,pos); }catch(e){} }
 }
 
+// ── Attention ─────────────────────────────────────────────────────────
+// Everything that needs the owner and isn't work on a project: emails, money
+// to collect, sales tax, the owner's own reminders, old wraps to follow up,
+// and the year's events. Worked out from what the app already has; what the
+// owner did with each one (filed, contacted, got it) is in notif_state, by key.
+// The owner's reminders and the wraps added by hand are in the settings, one
+// field each (att_r_… / att_w_…), so two devices never overwrite each other's
+// and the backup has them. The calendar shows the same things, plus installs
+// and deadlines.
+const ATT_REMINDER='att_r_', ATT_WRAP='att_w_';
+let attView='list', attMonth=null, attDay='';
+const dayOf=s=>{ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||''); return m?new Date(+m[1],m[2]-1,+m[3]):null; };
+const today0=()=>new Date(new Date().setHours(0,0,0,0));
+const daysTo=d=>Math.round((new Date(d).setHours(0,0,0,0)-today0())/864e5);
+const addDays=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+const shortDay=d=>new Date(d).toLocaleDateString('en-US',{month:'short',day:'numeric',year:new Date(d).getFullYear()===new Date().getFullYear()?undefined:'numeric'});
+// Same day some months later; the 31st becomes the last day of a shorter month.
+function addMonths(d,n){ const last=new Date(d.getFullYear(),d.getMonth()+n+1,0); return new Date(last.getFullYear(),last.getMonth(),Math.min(d.getDate(),last.getDate())); }
+function inDaysText(d){ const n=daysTo(d); return n===0?'today':n===1?'tomorrow':n===-1?'yesterday':n>0?`in ${n} days`:`${-n} days ago`; }
+const wholeSetting=k=>Math.max(0,Math.floor(Number(setting(k))||0));
+function attDone(key){ return !!getNotifData().states[key]?.doneAt; }
+function attSetDone(key){ saveNotifStates({[key]:{doneAt:Date.now()}}); }
+
+// ── The year's events ──
+const nthDay=(y,m,dow,n)=>new Date(y,m,1+(dow-new Date(y,m,1).getDay()+7)%7+(n-1)*7);
+const lastDay=(y,m,dow)=>{ const d=new Date(y,m+1,0); return addDays(d,-((d.getDay()-dow+7)%7)); };
+function easterDay(y){
+  const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114;
+  return new Date(y,Math.floor(n/31)-1,n%31+1);
+}
+const YEAR_EVENTS=[
+  ['newyear','New Year\'s Day',y=>new Date(y,0,1)],['mlk','Martin Luther King Jr. Day',y=>nthDay(y,0,1,3)],
+  ['valentine','Valentine\'s Day',y=>new Date(y,1,14)],['presidents','Presidents\' Day',y=>nthDay(y,1,1,3)],
+  ['stpatrick','St. Patrick\'s Day',y=>new Date(y,2,17)],['easter','Easter',easterDay],['cinco','Cinco de Mayo',y=>new Date(y,4,5)],
+  ['mother','Mother\'s Day',y=>nthDay(y,4,0,2)],['memorial','Memorial Day',y=>lastDay(y,4,1)],['juneteenth','Juneteenth',y=>new Date(y,5,19)],
+  ['father','Father\'s Day',y=>nthDay(y,5,0,3)],['july4','Independence Day',y=>new Date(y,6,4)],['labor','Labor Day',y=>nthDay(y,8,1,1)],
+  ['halloween','Halloween',y=>new Date(y,9,31)],['veterans','Veterans Day',y=>new Date(y,10,11)],['thanksgiving','Thanksgiving',y=>nthDay(y,10,4,4)],
+  ['blackfriday','Black Friday',y=>addDays(nthDay(y,10,4,4),1)],['smallbiz','Small Business Saturday',y=>addDays(nthDay(y,10,4,4),2)],
+  ['christmas','Christmas',y=>new Date(y,11,25)],
+];
+function eventsBetween(from,to){
+  const off=new Set(getPricingData().eventsOff||[]), out=[];
+  for(let y=from.getFullYear();y<=to.getFullYear();y++)YEAR_EVENTS.forEach(([id,name,on])=>{ const date=on(y); if(!off.has(id)&&date>=from&&date<=to)out.push({key:`ev|${id}|${y}`,name,date}); });
+  return out.sort((a,b)=>a.date-b.date);
+}
+
+// ── Sales tax: due the 20th of the month after the period (Texas) ──
+// The return due in that month, or null. offset: how many periods ago, as in Reports.
+function taxDueIn(y,m){
+  const f=setting('taxFiling'), due=new Date(y,m,20), now=new Date(); y=due.getFullYear(); m=due.getMonth();
+  const name=(d,o)=>d.toLocaleDateString('en-US',{month:'long',...o}), key='tax|'+dayValue(due);
+  if(f==='yearly')return m===0?{key,due,label:String(y-1),period:'year',offset:now.getFullYear()-(y-1)}:null;
+  const end=new Date(y,m,0), ago=(now.getFullYear()-end.getFullYear())*12+now.getMonth()-end.getMonth();
+  if(f==='monthly')return {key,due,label:name(end,{year:'numeric'}),period:'month',offset:ago};
+  if(m%3)return null;
+  return {key,due,label:`${name(new Date(y,m-3,1))} to ${name(end,{year:'numeric'})}`,period:'quarter',offset:(now.getFullYear()-end.getFullYear())*4+Math.floor(now.getMonth()/3)-Math.floor(end.getMonth()/3)};
+}
+// Ahead of time as set; one not marked filed stays for two weeks after its day.
+function taxesDue(){
+  const lead=wholeSetting('taxRemindDays'), now=new Date();
+  if(!lead)return [];
+  return [-1,0,1,2,3].map(i=>taxDueIn(now.getFullYear(),now.getMonth()+i)).filter(t=>t&&t.offset>0&&daysTo(t.due)<=lead&&daysTo(t.due)>=-14&&!attDone(t.key));
+}
+function openTaxReport(period,offset){
+  switchTab('reports');
+  setReportsPeriod(period,document.querySelector(`#reports-period-row [data-period="${period}"]`));
+  for(let i=0;i<offset;i++)navigateReportsPeriod(1);
+}
+// The choice right on the page, the same setting as in Settings → Reminders.
+function setTaxFiling(v){ saveAttSettings({taxFiling:v}); if(typeof renderTaxDueReminder==='function')renderTaxDueReminder(); }
+
+// ── Saved in the settings ──
+function saveAttSettings(change){
+  localStorage.setItem(PRICING_KEY,JSON.stringify({...getPricingData(),...change}));
+  syncPricingToServer({patch:change});
+  refreshAttention();
+}
+function attSaved(prefix){ return Object.entries(getPricingData()).filter(([k,v])=>k.startsWith(prefix)&&v&&dayOf(v.date)).map(([id,v])=>({...v,id})); }
+
+// ── The owner's own reminders: {text, start, date, repeat, ahead}. date = the next time. ──
+const REPEATS={'':'Doesn\'t repeat',month:'Every month',quarter:'Every 3 months',year:'Every year'}, REPEAT_MONTHS={month:1,quarter:3,year:12};
+function reminderDates(r,from,to){
+  const next=dayOf(r.date), step=REPEAT_MONTHS[r.repeat];
+  if(!step)return next>=from&&next<=to?[next]:[];
+  const start=dayOf(r.start)||next, out=[];
+  let k=Math.max(0,Math.floor(((from.getFullYear()-start.getFullYear())*12+from.getMonth()-start.getMonth())/step)-1);
+  for(let d;(d=addMonths(start,k*step))<=to;k++)if(d>=from&&d>=next)out.push(d);
+  return out;
+}
+function reminderDone(id){
+  const r=getPricingData()[id]; if(!r)return;
+  if(!REPEAT_MONTHS[r.repeat]){ saveAttSettings({[id]:null}); return; }
+  const after=new Date(Math.max(today0(),dayOf(r.date))), next=reminderDates(r,addDays(after,1),addMonths(after,13))[0];
+  saveAttSettings({[id]:{...r,date:dayValue(next)}});
+  showToast('\u{F2705}','Done',`It comes back on ${shortDay(next)}.`,{color:'var(--green)'});
+}
+
+// ── Wraps: finished jobs that say "wrap", and the ones added by hand ──
+function isWrapJob(p){
+  let t=jobDescOf(p)||'';
+  try{ (JSON.parse(p.state?.form?.pricerData||'{}').lines||[]).forEach(l=>{ t+=' '+(l.desc||''); }); }catch(e){}
+  return /\bwrap(s|ped|ping)?\b/i.test(t);
+}
+function allWraps(){
+  const clients=new Map(getClients().map(c=>[c.id,c]));
+  const done=getProjects().filter(p=>{ const m=getJobMeta(p.id); return m.status==='done'&&!m.excluded&&isWrapJob(p); }).map(p=>{
+    const m=getJobMeta(p.id), c=clients.get(p.clientId);
+    // The day it was installed; without one, the day it was marked Done.
+    return {id:p.id,projectId:p.id,who:c?.name||p.state?.form?.billingName||p.estNo,job:jobDescOf(p)||jobItemsSummary(p),date:installDateOf(m)||new Date(Number(m.statusAt)||jobDateValue(p)),phone:c?.phone||'',email:c?.email||'',client:c};
+  });
+  return [...done,...attSaved(ATT_WRAP).map(w=>({...w,date:dayOf(w.date),byHand:true}))];
+}
+function wrapYears(){ return [...new Set([wholeSetting('wrapYears1'),wholeSetting('wrapYears2')])].filter(Boolean).sort((a,b)=>a-b); }
+// The latest birthday it has reached, until the owner says they got in touch.
+function wrapsDue(){
+  return allWraps().map(w=>{
+    const years=wrapYears().filter(y=>daysTo(addMonths(w.date,y*12))<=0).pop();
+    return years?{...w,years,key:`wrap|${w.id}|${years}`}:null;
+  }).filter(w=>w&&!attDone(w.key)).sort((a,b)=>a.date-b.date);
+}
+const wrapAge=w=>{ const now=new Date(), m=(now.getFullYear()-w.date.getFullYear())*12+now.getMonth()-w.date.getMonth()-(now.getDate()<w.date.getDate()?1:0); return Math.max(0,Math.floor(m/12)); };
+const WRAP_MAIL=`Hi {name},
+
+It's been about {years} years since we did {job}, so I wanted to check in. How is it holding up?
+
+If it's fading, lifting or due for a fresh look, just reply with a couple of photos and I'll tell you what I'd recommend.
+
+Thanks,
+Inkable Studios HTX`;
+function wrapEmail(w){
+  const fill={name:greetingName(w.client||{name:w.who}),years:String(wrapAge(w)),job:w.job||'your wrap'};
+  return {to:w.email||'',subject:'How is your wrap holding up?',body:(setting('mailWrap')||WRAP_MAIL).replace(/\{(\w+)\}/g,(m,k)=>k in fill?fill[k]:m)};
+}
+
+// ── Emails waiting on the owner, from Gmail ──
+// Straight from the browser to Google, so it costs no Netlify credits and the
+// server never sees it. The permission asked for (gmail.metadata) can't read what
+// an email says or send anything: only who, when, the subject and the labels.
+// Checked when the page opens (at most every 2 minutes) and on Refresh. The
+// connection is its own, apart from Drive's, and lasts about an hour.
+const GMAIL_SCOPE='https://www.googleapis.com/auth/gmail.metadata', GMAIL_KEY='inkable_gmail', GMAIL_DAYS=30;
+let gmailClient=null, gmailWaiting=null, gmailBusy=false, gmailProblem='';
+function gmailSaved(){ return readJSONKey(GMAIL_KEY,null)||{}; } // {email, token, expiresAt, at, rows}
+function saveGmail(change){ try{ localStorage.setItem(GMAIL_KEY,JSON.stringify({...gmailSaved(),...change})); }catch(e){} }
+function gmailToken(){ const s=gmailSaved(); return s.token&&Date.now()<s.expiresAt?s.token:''; }
+function gmailForget(){ localStorage.removeItem(GMAIL_KEY); gmailProblem=''; refreshAttention(); }
+// Must come straight from a click, or the browser blocks Google's window.
+function gmailConnect(choose){
+  if(typeof google==='undefined'||!google.accounts){ gmailProblem='Google sign-in isn\'t ready yet. Wait a moment and try again.'; renderAttention(); return; }
+  const shop=String(getBusinessInfo().bizEmail||'').trim(), hint=choose?'':gmailSaved().email||getDriveRememberedAccount()||(/@gmail\.com$/i.test(shop)?shop:'');
+  gmailWaiting={hint};
+  gmailClient=google.accounts.oauth2.initTokenClient({client_id:getDriveClientId(),scope:GMAIL_SCOPE,include_granted_scopes:false,callback:onGmailAnswer,
+    error_callback:err=>{ gmailWaiting=null; gmailProblem=err?.type==='popup_failed_to_open'?'Your browser blocked the Google window. Allow pop-ups for this site and try again.':'The Google window closed before finishing.'; renderAttention(); }});
+  gmailClient.requestAccessToken(hint?{prompt:'',login_hint:hint}:{prompt:'select_account'});
+}
+async function onGmailAnswer(resp){
+  const waiting=gmailWaiting; gmailWaiting=null;
+  const stop=t=>{ gmailProblem=t; renderAttention(); };
+  if(resp.error)return stop(resp.error==='access_denied'?'Google didn\'t give access. Try again and pick the shop\'s account.':'Google answered: '+resp.error);
+  if(!String(resp.scope||'').split(' ').includes(GMAIL_SCOPE))return stop('Google connected without the Gmail permission. Try again and tick the Gmail box.');
+  gmailProblem='';
+  try{
+    const me=await gmailGet('profile',resp.access_token), had=gmailSaved().email;
+    if(waiting?.hint&&me.emailAddress.toLowerCase()!==waiting.hint.toLowerCase())return stop(`Google opened ${me.emailAddress} instead of ${waiting.hint}. Press "Another account" and pick the right one.`);
+    saveGmail({email:me.emailAddress,token:resp.access_token,expiresAt:Date.now()+((Number(resp.expires_in)||3600)-60)*1000,...(had&&had!==me.emailAddress?{rows:[],at:0}:{})});
+  }catch(e){ return stop(gmailErrorText(e)); }
+  checkGmail(true);
+}
+async function gmailGet(path,token){
+  const res=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/'+path,{headers:{Authorization:'Bearer '+(token||gmailToken())}});
+  if(res.ok)return res.json();
+  const body=await res.json().catch(()=>({}));
+  throw Object.assign(new Error(body.error?.message||'Google answered '+res.status),{status:res.status,off:/has not been used|is disabled|accessNotConfigured|SERVICE_DISABLED/i.test(JSON.stringify(body))});
+}
+function gmailErrorText(e){
+  if(e.off)return 'Gmail isn\'t turned on yet for your Google project.';
+  if(e.status===401){ saveGmail({token:''}); return ''; } // shows Reconnect
+  return 'Could not check Gmail'+(e.status?`: ${e.message}`:'. Check your connection and press Refresh')+(/[.!?]$/.test(e.message||'')&&e.status?'':'.');
+}
+async function checkGmail(now){
+  if(gmailBusy||!gmailToken()||!now&&Date.now()-(gmailSaved().at||0)<120000)return;
+  gmailBusy=true; renderAttention();
+  const account=gmailSaved().email;
+  try{
+    const [names,inbox,drafts]=await Promise.all([gmailGet('labels'),gmailGet('threads?labelIds=INBOX&maxResults=50'),gmailGet('threads?labelIds=DRAFT&maxResults=20')]);
+    const label=new Map((names.labels||[]).map(l=>[l.id,l.name])), ids=[...new Set([...(inbox.threads||[]),...(drafts.threads||[])].map(t=>t.id))], threads=[];
+    const next=async()=>{ for(let id;(id=ids.shift());)threads.push(await gmailGet(`threads/${id}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject`).catch(e=>{ if(e.status===404)return null; throw e; })); };
+    await Promise.all([1,2,3,4,5,6].map(next));
+    if(gmailSaved().email===account){ saveGmail({at:Date.now(),rows:threads.filter(Boolean).map(t=>gmailRow(t,label)).filter(Boolean)}); gmailProblem=''; }
+  }catch(e){ gmailProblem=gmailErrorText(e); }
+  gmailBusy=false;
+  refreshAttention();
+}
+// One conversation as a row, or null when nobody is waiting on the owner.
+function gmailRow(t,label){
+  const msgs=(t.messages||[]).filter(m=>!(m.labelIds||[]).some(l=>['TRASH','SPAM'].includes(l))).sort((a,b)=>a.internalDate-b.internalDate);
+  const has=(m,l)=>(m.labelIds||[]).includes(l), head=(m,n)=>(m.payload?.headers||[]).find(h=>h.name.toLowerCase()===n)?.value||'';
+  // Written from the shop's address: the owner's answer. One it sent to itself (a practice request) is in the inbox too, and counts as a client's.
+  const real=msgs.filter(m=>!has(m,'DRAFT')), last=real[real.length-1], draft=msgs.filter(m=>has(m,'DRAFT')).pop();
+  if(!last||has(last,'SENT')&&!has(last,'INBOX')||Date.now()-last.internalDate>GMAIL_DAYS*864e5)return null;
+  if(!has(last,'INBOX')&&!draft)return null; // archived
+  const from=head(last,'from'), email=(/<([^<>]+)>\s*$/.exec(from)?.[1]||from).trim().toLowerCase(), name=from.replace(/<[^<>]*>\s*$/,'').replace(/^\s*"|"\s*$/g,'').trim()||email;
+  const labels=[...new Set(msgs.flatMap(m=>m.labelIds||[]))], mine=labels.map(l=>(label.get(l)||'').toLowerCase());
+  return {id:t.id,last:last.id,at:Number(last.internalDate),name,email,subject:head(last,'subject').slice(0,200),draft:!!draft&&draft.internalDate>=last.internalDate,
+    labeled:mine.some(l=>['estimate','follow up','not sure','price check','needs discussion'].includes(l)),not:mine.includes('non-estimate'),
+    bulk:labels.some(l=>/^CATEGORY_(PROMOTIONS|SOCIAL|FORUMS|UPDATES)$/.test(l))||/(^|[._-])(no-?reply|do-?not-?reply|notifications?|mailer-daemon|newsletter)([._+-]|@)/.test(email)};
+}
+// Gmail's id for a conversation, out of one of the agent's links.
+function gmailThreadId(link){
+  const last=(()=>{ try{ return decodeURIComponent(new URL(link).hash).split(/[?|]/)[0].split('/').pop(); }catch(e){ return ''; } })(), dec=/^#?thread-f:(\d{15,20})$/.exec(last);
+  return dec?BigInt(dec[1]).toString(16):/^[0-9a-f]{15,16}$/.test(last)?last:'';
+}
+function attEmails(){
+  const byEmail=new Map(getClients().filter(c=>c.email).map(c=>[c.email.trim().toLowerCase(),c])), loose=new Map();
+  notifs.needs.filter(n=>!n.projectId).forEach(n=>loose.set(n.home,[...(loose.get(n.home)||[]),n]));
+  const shown=new Set([...loose.values()].flat().map(n=>gmailThreadId(n.link)).filter(Boolean)), account=gmailSaved().email||'';
+  const agent=[...loose.values()].map(l=>({type:'agent',who:notifWho(l[0]),why:`${notifLabel(l)} from the agent. No estimate yet`,at:Math.max(...l.map(n=>n.at)),home:l[0].home,link:l.find(n=>n.link)?.link||''}));
+  const mail=(gmailSaved().rows||[]).filter(r=>!shown.has(r.id)&&Date.now()-r.at<GMAIL_DAYS*864e5&&!r.not&&(r.labeled||byEmail.has(r.email)||!r.bulk)&&!attDone(`mail|${r.id}|${r.last}`))
+    .map(r=>({...r,type:'mail',who:byEmail.get(r.email)?.name||r.name,clientId:byEmail.get(r.email)?.id||'',link:`https://mail.google.com/mail/?authuser=${encodeURIComponent(account)}#all/${r.id}`}));
+  return [...agent,...mail].sort((a,b)=>a.at-b.at);
+}
+
+// ── All of it ──
+function attentionData(){
+  const now=today0(), reminders=attSaved(ATT_REMINDER).sort((a,b)=>a.date.localeCompare(b.date));
+  const soon=r=>daysTo(dayOf(r.date))<=(Number(r.ahead)||0), lead=wholeSetting('eventLeadDays');
+  return {emails:attEmails(),money:owedJobs().filter(x=>x.due),taxes:taxesDue(),reminders:reminders.filter(soon),later:reminders.filter(r=>!soon(r)),wraps:wrapsDue(),
+    events:lead?eventsBetween(now,addDays(now,lead)).filter(e=>!attDone(e.key)):[]};
+}
+// The number on the menu: things to do. Events are only a heads-up, so they don't count.
+function refreshAttention(){
+  const d=attentionData(), n=d.emails.length+d.money.length+d.taxes.length+d.reminders.length+d.wraps.length, badge=document.getElementById('badge-attention');
+  if(badge){ badge.textContent=n>99?'99+':n; badge.style.display=n?'':'none'; }
+  if(document.getElementById('tab-attention')?.classList.contains('active'))renderAttention(d);
+}
+function attRow({who,why,acts,amt,open,icon}){
+  return `<div class="at-row${open?' at-open':''}"${open?` onclick="${open}"`:''}><div class="at-main"><div class="at-who">${icon?icon+' ':''}${escapeHtml(who)}</div><div class="at-why">${why}</div></div>${amt?`<div class="at-amt">${amt}</div>`:''}<div class="at-acts" onclick="event.stopPropagation()">${acts||''}</div></div>`;
+}
+const attBtn=(js,label,more='')=>`<button class="pay-record-btn" onclick="${js}"${more}>${label}</button>`;
+// A value that goes inside onclick="f('…')".
+const attArg=s=>escAttr(JSON.stringify(String(s)).slice(1,-1).replace(/\\"/g,'"').replace(/'/g,"\\'"));
+function setAttView(v){ attView=v; renderAttention(); }
+function renderAttention(data){
+  const el=document.getElementById('attention-body'); if(!el)return;
+  document.querySelectorAll('#tab-attention .filter-pill').forEach(b=>{ const on=b.dataset.view===attView; b.classList.toggle('active',on); b.setAttribute('aria-pressed',on); });
+  if(attView==='calendar'){ el.innerHTML=attCalendarHtml(); return; }
+  const d=data||attentionData(), sec=(title,sub,side,rows,none)=>`<div class="at-sec"><div>${title}${sub?` <small>${sub}</small>`:''}</div>${side||''}</div>${rows||`<div class="at-none">${none}</div>`}`;
+  const link=(js,label)=>`<button class="at-link" onclick="${js}">${label}</button>`, folded=(label,rows)=>rows?`<details class="at-later"><summary>${label}</summary>${rows}</details>`:'';
+  const phone=p=>p?`<a class="pay-record-btn" style="text-decoration:none" href="tel:${escapeHtml(p.replace(/[^0-9+]/g,''))}">\u{FF4DE} Call</a>`:'';
+  // Emails
+  const g=gmailSaved(), on=!!gmailToken(), mailRow=m=>m.type==='agent'
+    ?attRow({who:m.who,why:`${escapeHtml(m.why)} · ${notifTime(m.at)}`,open:`openJobPage('${attArg(m.home)}',{show:'notifs'})`,acts:attBtn(`openJobPage('${attArg(m.home)}',{show:'notifs'})`,'Answer')+(m.link?attBtn(`openEmail('${attArg(m.link)}')`,'Open email'):'')})
+    :attRow({who:m.who,why:`${m.draft?'<b>Draft ready to send</b> · ':''}${escapeHtml(m.subject||'(no subject)')} · wrote ${inDaysText(m.at)}`,open:m.clientId?`openClientProfile('${attArg(m.clientId)}')`:'',acts:attBtn(`openEmail('${attArg(m.link)}')`,m.draft?'Open draft':'Open email')+attBtn(`attSetDone('mail|${attArg(m.id)}|${attArg(m.last)}')`,'✓ No answer needed',' style="color:var(--muted)"')});
+  const gmailLine=gmailProblem?`<div class="at-note" role="status">${escapeHtml(gmailProblem)}${/isn't turned on/.test(gmailProblem)?` <a href="https://console.cloud.google.com/apis/library/gmail.googleapis.com?project=${escAttr(getDriveClientId().split('-')[0])}" target="_blank" rel="noopener">Turn on the Gmail API</a>, wait a few minutes, then connect again.`:''}</div>`:'';
+  const gmailSide=gmailBusy?'<span class="at-side">Checking…</span>':on?`<span class="at-side">Checked ${g.at?notifTime(g.at):'never'}</span>`:g.email?link('gmailConnect()','Reconnect Gmail'):'';
+  const ask=!g.email?`<div class="at-row"><div class="at-main"><div class="at-who">See the emails you haven't answered</div><div class="at-why">Google asks you first. The app can see who wrote, when and the subject. It can't read the email itself or send anything.</div></div><div class="at-acts">${attBtn('gmailConnect()','Connect Gmail')}${gmailProblem?attBtn('gmailConnect(true)','Another account'):''}</div></div>`:'';
+  let html=sec('Emails waiting on you',d.emails.length||'',gmailSide,ask+gmailLine+d.emails.map(mailRow).join(''),on?'Nobody is waiting for an answer.':'Press Reconnect to check.');
+  // Money
+  const owed=d.money.reduce((s,x)=>s+cents(x.owed),0), names=new Map(getClients().map(c=>[c.id,c.name]));
+  html+=sec('Money to collect',d.money.length?`${fmt(owed)} on ${d.money.length} job${d.money.length===1?'':'s'}`:'',link(`switchTab('sales');setSalesView('owed')`,'Everyone who owes'),d.money.map(({p,owed,why})=>{
+    const sent=payMailState(getJobMeta(p.id)).invoiceAt, id=attArg(p.id);
+    return attRow({who:names.get(p.clientId)||p.state?.form?.billingName||p.estNo,why:escapeHtml([jobDescOf(p),p.estNo,why].filter(Boolean).join(' · ')),amt:fmt(owed),open:`openJobPage('${id}')`,acts:attBtn(`attPayMail('${id}','${sent?'reminder':'invoice'}')`,`\u{F2709} ${sent?'Send reminder':'Send final invoice'}`)+attBtn(`openPaymentModal('${id}')`,'+ Payment')});
+  }).join(''),'Nobody has to pay you right now.');
+  // Taxes
+  const f=setting('taxFiling');
+  html+=sec('Sales tax','',`<label class="at-side">I file <select class="at-select" aria-label="How often you file sales tax" onchange="setTaxFiling(this.value)">${[['monthly','monthly'],['quarterly','quarterly'],['yearly','yearly']].map(([v,l])=>`<option value="${v}"${v===f?' selected':''}>${l}</option>`).join('')}</select></label>`,d.taxes.map(t=>{
+    const late=daysTo(t.due)<0, tax=computeReportsDataForRange(getPeriodRange(t.period,t.offset)).taxCollected;
+    return attRow({who:'Texas sales tax report',why:`${escapeHtml(t.label)} · ${late?'was due':'due'} ${shortDay(t.due)}, ${inDaysText(t.due)} · ${fmt(tax)} collected`,acts:attBtn(`openTaxReport('${t.period}',${t.offset})`,'Open tax report')+attBtn(`attSetDone('${t.key}')`,'✓ Filed')});
+  }).join(''),`Next one is due ${shortDay(getNextTaxDue())}.`);
+  // Own reminders
+  const rem=r=>attRow({who:r.text,why:`${daysTo(dayOf(r.date))<0?'Was due':'Due'} ${shortDay(dayOf(r.date))}, ${inDaysText(dayOf(r.date))}${r.repeat?' · '+REPEATS[r.repeat].toLowerCase():''}`,acts:attBtn(`reminderDone('${attArg(r.id)}')`,'✓ Done')+attBtn(`openAttForm('reminder','${attArg(r.id)}')`,'Edit',' style="color:var(--muted)"')});
+  html+=sec('Your reminders',d.reminders.length||'',link(`openAttForm('reminder')`,'+ Add'),d.reminders.map(rem).join(''),'Nothing due soon.')+folded(`Later (${d.later.length})`,d.later.map(rem).join(''));
+  // Wraps
+  const due=new Set(d.wraps.map(w=>w.id)), young=allWraps().filter(w=>w.byHand&&!due.has(w.id)).sort((a,b)=>a.date-b.date), age=w=>`${escapeHtml(w.job||'Wrap')} · ${shortDay(w.date)}`;
+  const edit=w=>w.byHand?attBtn(`openAttForm('wrap','${attArg(w.id)}')`,'Edit',' style="color:var(--muted)"'):'';
+  html+=sec('Wraps to follow up',d.wraps.length||'',link(`openAttForm('wrap')`,'+ Add a past wrap'),d.wraps.map(w=>attRow({who:w.who,why:`${age(w)} · <b>${wrapAge(w)} years old</b>`,open:w.projectId?`openJobPage('${attArg(w.projectId)}')`:'',
+    acts:(w.email?`<a class="pay-record-btn" style="text-decoration:none" ${mailAttrs(wrapEmail(w))}>\u{F2709} Email</a>`:'')+phone(w.phone)+attBtn(`attSetDone('${attArg(w.key)}')`,'✓ Contacted')+edit(w)})).join(''),
+    wrapYears().length?`None yet. Wraps show here when they turn ${wrapYears().join(' and ')} years old.`:'Turned off in Settings → Reminders.')+folded(`Added by hand (${young.length})`,young.map(w=>attRow({who:w.who,why:age(w),acts:edit(w)})).join(''));
+  // Events
+  html+=sec('Coming up','',link('openAttEvents()','Choose events'),d.events.map(e=>attRow({who:e.name,why:`${e.date.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}, ${inDaysText(e.date)}`,acts:attBtn(`attSetDone('${e.key}')`,'Hide',' style="color:var(--muted)"')})).join(''),wholeSetting('eventLeadDays')?`No events in the next ${wholeSetting('eventLeadDays')} days.`:'Turned off in Settings → Reminders.');
+  // A redraw (a sync, Gmail answering) keeps what was unfolded.
+  const open=[...el.querySelectorAll('.at-later')].map(x=>x.open?x.querySelector('summary').textContent.split(' (')[0]:'');
+  el.innerHTML=html;
+  el.querySelectorAll('.at-later').forEach(x=>{ x.open=open.includes(x.querySelector('summary').textContent.split(' (')[0]); });
+}
+function getNextTaxDue(){ const now=new Date(); for(let i=0;i<14;i++){ const t=taxDueIn(now.getFullYear(),now.getMonth()+i); if(t&&daysTo(t.due)>=0&&!attDone(t.key))return t.due; } return now; }
+function attRefresh(){
+  if(gmailSaved().email&&!gmailToken())gmailConnect();else checkGmail(true);
+  pullFromServerOnLoad();
+}
+// The final invoice or a reminder, already written. It needs the job's client link, which only the server knows.
+async function attPayMail(id,type){
+  let link=clientLinkCache[id];
+  if(!link){ try{ const s=await getProofShare(id); if(s.exists)link=clientLinkCache[id]=s; }catch(e){} }
+  if(!link){ openJobPage(id); showToast('\u{FF517}','This job has no client link yet','Press "Get Client Link" first, then send the email from here.',{duration:8000}); return; }
+  const href=mailHref(buildJobEmail(id,type,clientLinkUrl(link))), go=()=>{ if(!writesInGmail())window.location.href=href;else if(!openMailWindow(href))return false; jobEmailOpened(id,type); return true; };
+  if(!go())showToast('\u{F2709}','The email is ready','Tap here to open it.',{duration:15000,onClick:e=>{ e.currentTarget.remove(); window.open(href,'_blank','noopener'); jobEmailOpened(id,type); }});
+}
+
+// ── The window to add or change a reminder or a past wrap, and to choose the events ──
+let attForm=null;
+function attModal(title,body,buttons){
+  document.getElementById('attTitle').textContent=title;
+  document.getElementById('attBody').innerHTML=body+'<div id="attError" role="alert" style="display:none;font-size:12px;color:var(--red);line-height:1.5"></div>';
+  document.getElementById('attActions').innerHTML=buttons;
+  document.getElementById('attModal').classList.add('open');
+}
+function closeAttModal(){ document.getElementById('attModal').classList.remove('open'); attForm=null; }
+function openAttForm(kind,id,day){
+  const old=id?getPricingData()[id]||{}:{}, wrap=kind==='wrap', field=(k,label,type,value,more='')=>`<div class="modal-field"><label for="att-${k}">${label}</label><input id="att-${k}" type="${type}" value="${escAttr(value||'')}" ${more}/></div>`;
+  attForm={kind,id:id||''};
+  const pick=(k,label,options,value)=>`<div class="modal-field"><label for="att-${k}">${label}</label><select id="att-${k}">${options.map(([v,l])=>`<option value="${v}"${String(v)===String(value)?' selected':''}>${l}</option>`).join('')}</select></div>`;
+  attModal(wrap?id?'Past wrap':'Add a past wrap':id?'Reminder':'Add a reminder',wrap
+    ?field('who','Client','text',old.who,'maxlength="120" list="att-clients" onchange="attFillClient(this.value)"')+`<datalist id="att-clients">${getClients().map(c=>`<option value="${escAttr(c.name)}"></option>`).join('')}</datalist>`
+      +field('job','What was wrapped','text',old.job,'maxlength="200" placeholder="2021 Ford Transit, full wrap"')+field('date','Day it was installed (your best guess is fine)','date',old.date,`max="${dayValue(Date.now())}"`)+field('phone','Phone','tel',old.phone,'maxlength="40"')+field('email','Email','email',old.email,'maxlength="200"')
+    :field('text','Remind me to','text',old.text,'maxlength="200" placeholder="Renew the shop insurance"')+field('date','On','date',old.date||day)+pick('repeat','Repeat',Object.entries(REPEATS),old.repeat||'')
+      +pick('ahead','Show it',[[0,'That day'],[3,'3 days before'],[7,'1 week before'],[14,'2 weeks before'],[30,'1 month before']],old.ahead??7),
+    `${id?'<button class="btn btn-ghost" style="margin-right:auto;color:var(--red)" onclick="deleteAttForm()">Delete</button>':''}<button class="btn btn-ghost" onclick="closeAttModal()">Cancel</button><button class="btn btn-primary" onclick="saveAttForm()">Save</button>`);
+  document.getElementById(wrap?'att-who':'att-text').focus();
+}
+function attFillClient(name){
+  const c=getClients().find(x=>x.name.toLowerCase()===name.trim().toLowerCase()); if(!c)return;
+  ['phone','email'].forEach(k=>{ const el=document.getElementById('att-'+k); if(!el.value)el.value=c[k]||''; });
+}
+function saveAttForm(){
+  if(!attForm)return;
+  const v=k=>(document.getElementById('att-'+k)?.value||'').trim(), {kind,id}=attForm, wrap=kind==='wrap', date=v('date'), err=document.getElementById('attError');
+  const problem=!v(wrap?'who':'text')?(wrap?'Write who the client is.':'Write what to remind you of.'):!dayOf(date)?'Pick the day.':wrap&&dayOf(date)>new Date()?'That day hasn\'t come yet. Pick the day it was installed.':'';
+  if(problem){ err.textContent=problem; err.style.display=''; return; }
+  const old=id?getPricingData()[id]||{}:{}, key=id||(wrap?ATT_WRAP:ATT_REMINDER)+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  // A new day or repeat starts the count again; otherwise the original day stays (the 31st, after a February).
+  saveAttSettings({[key]:wrap?{who:v('who'),job:v('job'),date,phone:v('phone'),email:v('email')}
+    :{text:v('text'),date,start:old.start&&old.date===date&&(old.repeat||'')===v('repeat')?old.start:date,repeat:v('repeat'),ahead:Number(v('ahead'))}});
+  closeAttModal();
+}
+function deleteAttForm(){
+  const {id,kind}=attForm||{}; if(!id)return;
+  if(!askFirst(`Delete this ${kind==='wrap'?'wrap':'reminder'}?`,()=>deleteAttForm(),{yes:'Delete',danger:true}))return;
+  saveAttSettings({[id]:null}); closeAttModal();
+}
+function openAttEvents(){
+  const off=new Set(getPricingData().eventsOff||[]);
+  attModal('Events to show',`<div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:10px">They show ${wholeSetting('eventLeadDays')||'0'} days before. Change that in Settings → Reminders. For anything else, add a reminder that repeats every year.</div><div class="at-events">${YEAR_EVENTS.map(([id,name])=>`<label><input type="checkbox" value="${id}"${off.has(id)?'':' checked'}/> ${escapeHtml(name)}</label>`).join('')}</div>`,
+    '<button class="btn btn-ghost" onclick="closeAttModal()">Cancel</button><button class="btn btn-primary" onclick="saveAttEvents()">Save</button>');
+}
+function saveAttEvents(){ saveAttSettings({eventsOff:[...document.querySelectorAll('#attBody .at-events input')].filter(x=>!x.checked).map(x=>x.value)}); closeAttModal(); }
+
+// ── The calendar ──
+const CAL_KINDS={deadline:['Deadlines','--amber'],install:['Installs','--green'],money:['Money','--red'],email:['Emails','--blue'],tax:['Sales tax','--red'],reminder:['Reminders','--blue'],wrap:['Wraps','--green'],event:['Events','--muted']};
+function calendarItems(from,to){
+  const out=[], now=today0(), add=(date,kind,icon,text,open,done,sub)=>{ date=new Date(new Date(date).setHours(0,0,0,0)); if(date>=from&&date<=to)out.push({date,kind,icon,text,open:open||'',done:!!done,sub:sub||''}); };
+  const names=new Map(getClients().map(c=>[c.id,c.name]));
+  getProjects().forEach(p=>{
+    const m=getJobMeta(p.id); if(m.status==='cancelled')return;
+    const who=names.get(p.clientId)||p.state?.form?.billingName||p.estNo, open=`openJobPage('${attArg(p.id)}')`, done=m.status==='done', job=[jobDescOf(p),p.estNo].filter(Boolean).join(' · '), due=dayOf(m.deadline), inst=installDateOf(m);
+    if(due)add(due,'deadline','\u{F23F3}',`${who}: deadline`,open,done,job);
+    if(inst)add(inst,'install','\u{FF6E0}',`${who}: install${m.installTime?' '+fmtInstallTime(m.installTime):''}`,open,done,job);
+  });
+  const d=attentionData();
+  // On the day it was due. Not invoiced yet: today, because that's when to collect it.
+  d.money.forEach(x=>add(payMailState(getJobMeta(x.p.id)).invoiceAt||getJobMeta(x.p.id).status==='done'?x.since:now,'money','\u{FF4B5}',`${names.get(x.p.clientId)||x.p.estNo}: owes ${fmt(x.owed)}`,`openJobPage('${attArg(x.p.id)}')`));
+  d.emails.forEach(m=>add(m.at,'email','\u{F2709}',`${m.who}: ${m.draft?'draft ready':'waiting for an answer'}`,m.type==='agent'?`openJobPage('${attArg(m.home)}',{show:'notifs'})`:`openEmail('${attArg(m.link)}')`));
+  for(let t=new Date(from.getFullYear(),from.getMonth(),1);t<=to;t=new Date(t.getFullYear(),t.getMonth()+1,1)){ const x=taxDueIn(t.getFullYear(),t.getMonth()); if(x)add(x.due,'tax','\u{FF9FE}','Sales tax report due',x.offset>0?`openTaxReport('${x.period}',${x.offset})`:'',attDone(x.key)); }
+  attSaved(ATT_REMINDER).forEach(r=>reminderDates(r,from,to).forEach(x=>add(x,'reminder','\u{FF514}',r.text,`openAttForm('reminder','${attArg(r.id)}')`)));
+  allWraps().forEach(w=>wrapYears().forEach(y=>add(addMonths(w.date,y*12),'wrap','\u{FF697}',`${w.who}: wrap is ${y} years old`,w.projectId?`openJobPage('${attArg(w.projectId)}')`:`openAttForm('wrap','${attArg(w.id)}')`,attDone(`wrap|${w.id}|${y}`))));
+  if(wholeSetting('eventLeadDays'))eventsBetween(from,to).forEach(e=>add(e.date,'event','\u{FF4C5}',e.name));
+  const order=Object.keys(CAL_KINDS);
+  return out.sort((a,b)=>a.date-b.date||order.indexOf(a.kind)-order.indexOf(b.kind));
+}
+function calMove(n){ attMonth=n?new Date(attMonth.getFullYear(),attMonth.getMonth()+n,1):null; attDay=''; renderAttention(); }
+function calPick(day){ attDay=day; renderAttention(); document.getElementById('cal-day')?.scrollIntoView?.({block:'nearest'}); }
+function attCalendarHtml(){
+  const now=today0(), m=attMonth=attMonth||new Date(now.getFullYear(),now.getMonth(),1), from=addDays(m,-m.getDay()), weeks=Math.ceil((m.getDay()+new Date(m.getFullYear(),m.getMonth()+1,0).getDate())/7), to=addDays(from,weeks*7-1);
+  const thisMonth=m.getFullYear()===now.getFullYear()&&m.getMonth()===now.getMonth(), day=attDay||dayValue(thisMonth?now:m), byDay=new Map();
+  calendarItems(from,to).forEach(x=>{ const k=dayValue(x.date); byDay.set(k,[...(byDay.get(k)||[]),x]); });
+  const color=x=>`style="--c:var(${CAL_KINDS[x.kind][1]})"`;
+  let cells='';
+  for(let i=0;i<weeks*7;i++){
+    const d=addDays(from,i), k=dayValue(d), l=byDay.get(k)||[], full=d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+    cells+=`<button class="cal-cell${d.getMonth()!==m.getMonth()?' cal-out':''}${daysTo(d)===0?' cal-today':''}${k===day?' cal-on':''}" aria-pressed="${k===day}" aria-label="${full}${l.length?`, ${l.length} thing${l.length===1?'':'s'}`:''}" onclick="calPick('${k}')"><span class="cal-num">${d.getDate()}</span>${l.slice(0,3).map(x=>`<span class="cal-chip${x.done?' cal-done':''}" ${color(x)}><i>${x.icon}</i><b>${escapeHtml(x.text)}</b></span>`).join('')}${l.length>3?`<span class="cal-more">+${l.length-3}</span>`:''}</button>`;
+  }
+  const list=byDay.get(day)||[], picked=dayOf(day);
+  return `<div class="cal-head"><button class="btn btn-ghost" aria-label="Month before" onclick="calMove(-1)">‹</button><div class="cal-title">${m.toLocaleDateString('en-US',{month:'long',year:'numeric'})}</div><button class="btn btn-ghost" aria-label="Month after" onclick="calMove(1)">›</button>${thisMonth?'':'<button class="btn btn-ghost" onclick="calMove(0)">Today</button>'}</div>
+    <div class="cal-grid">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(x=>`<div class="cal-dow">${x}</div>`).join('')}${cells}</div>
+    <div class="at-sec" id="cal-day"><div>${picked.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}</div><button class="at-link" onclick="openAttForm('reminder','','${day}')">+ Add a reminder</button></div>
+    ${list.map(x=>`<div class="at-row${x.open?' at-open':''}"${x.open?` onclick="${x.open}"`:''}><span class="cal-dot" ${color(x)}>${x.icon}</span><div class="at-main"><div class="at-who">${escapeHtml(x.text)}</div><div class="at-why">${escapeHtml(x.sub||CAL_KINDS[x.kind][0])}${x.done?' · done':''}</div></div></div>`).join('')||'<div class="at-none">Nothing on this day.</div>'}`;
+}
+
 // ── The bell ──
 function renderNotificationBell(){
   const badge=document.getElementById('notifBadge');
@@ -5732,7 +6206,7 @@ function renderNotificationBell(){
   badge.textContent=total>99?'99+':total;
   badge.style.display=total?'flex':'none';
   // "Needs you" filter above the projects, only while something does
-  const pill=document.getElementById('needsFilterPill'), n=new Set(notifs.needs.map(x=>x.home)).size;
+  const pill=document.getElementById('needsFilterPill'), n=new Set(projectNeeds().map(x=>x.home)).size;
   if(pill){ pill.textContent=`Needs you (${n})`; pill.style.display=n||currentFilter==='needs'?'':'none'; }
   const dd=document.getElementById('notifDropdown');
   if(dd&&dd.style.display==='block')dd.innerHTML=notifView==='history'?bellHistoryHtml():bellShortHtml();
@@ -5744,9 +6218,11 @@ function bellRow(n,text,show){
 }
 // Short on purpose: one row per notification, the rest is inside the project.
 function bellShortHtml(){
-  const groups=bellGroups(), needs=groups.filter(g=>g.need), news=groups.filter(g=>!g.need), row=g=>bellRow(g.items[0],notifLabel(g.items)), moreNews=news.length-BELL_NEWS;
+  const groups=bellGroups(), needs=groups.filter(g=>g.need&&g.items.some(n=>n.projectId&&n.type!=='overdue')), other=groups.filter(g=>g.need&&!needs.includes(g)), news=groups.filter(g=>!g.need), row=g=>bellRow(g.items[0],notifLabel(g.items)), moreNews=news.length-BELL_NEWS;
   return (needs.length?`<div class="nt-head">Needs you</div>`+needs.slice(0,BELL_NEEDS).map(row).join(''):'')
     +(needs.length>BELL_NEEDS?`<button class="nt-foot" onclick="event.stopPropagation();showNeedsYou()">See all ${needs.length}</button>`:'')
+    +(other.length?`<div class="nt-head">Attention</div>`+other.slice(0,BELL_NEWS).map(row).join(''):'')
+    +(other.length>BELL_NEWS?`<button class="nt-foot" onclick="event.stopPropagation();closeNotifDropdown();switchTab('attention')">See all ${other.length}</button>`:'')
     +(news.length?`<div class="nt-head"><span>New</span><button onclick="event.stopPropagation();markNewsRead(bellGroups().filter(g=>!g.need).flatMap(g=>g.items))">Mark all read</button></div>`+news.slice(0,BELL_NEWS).map(row).join('')+(moreNews>0?`<div class="nt-sub" style="padding:4px 12px">and ${moreNews} more, on their projects</div>`:''):'')
     +(notifs.general.length?'<div class="nt-head">Reminders</div>'+notifs.general.map(n=>bellRow(n,n.text)).join(''):'')
     +(!groups.length&&!notifs.general.length?'<div style="padding:16px;font-size:12px;color:var(--muted);text-align:center">Nothing new</div>':'')
@@ -5781,7 +6257,7 @@ function showNeedsYou(){
 // away and put back when it loads. sessionStorage: each browser tab has its
 // own, and a newly opened Dashboard still starts at Projects.
 const PLACE_KEY='inkable_place';
-const PLACE_SCROLL=['.main','#tab-projects .job-list','#tab-sales .job-list','#installs-list','#client-profile','#job-page'];
+const PLACE_SCROLL=['.main','#attention-body','#tab-projects .job-list','#tab-sales .job-list','#installs-list','#client-profile','#job-page'];
 let placeReady=false;  // put back already: from here on it can be noted again
 let placeWindow=null;  // the estimate or Settings still to reopen
 let placeScroll=null;
@@ -5799,7 +6275,7 @@ function notePlace(){
     tab:document.querySelector('.tab-content.active')?.id.replace(/^tab-/,'')||'projects',
     job:jobPageId, back:jobPageReturn, client:clientProfileId, clientFilter:clientProfileFilter,
     filter:currentFilter, search:document.getElementById('search-input').value, sortCol, sortDir,
-    salesView, period:currentReportsPeriod, periodBack:reportsPeriodOffset,
+    salesView, attView, period:currentReportsPeriod, periodBack:reportsPeriodOffset,
     scroll:placeScroll||PLACE_SCROLL.map(q=>document.querySelector(q)?.scrollTop||0),
     window:placeWindow||currentPlaceWindow(),
   };
@@ -5820,6 +6296,7 @@ function restorePlace(){
     const pill=document.querySelector(`#tab-projects .filter-pill[data-status="${p.filter}"]`);
     if(pill)setStatusFilter(p.filter,pill);
     salesView=p.salesView==='owed'?'owed':'all';
+    attView=p.attView==='calendar'?'calendar':'list';
     const period=document.querySelector(`#reports-period-row [data-period="${p.period}"]`);
     if(period){ setReportsPeriod(p.period,period); reportsPeriodOffset=p.periodBack||0; }
     if(p.client&&getClients().some(c=>c.id===p.client)){ clientProfileId=p.client; clientProfileFilter=p.clientFilter||'all'; }
@@ -5922,6 +6399,7 @@ const ESCAPE_CLOSE_ORDER=[
   ['cancelJobModal',closeCancelJob],
   ['refundModal',closeRefund],
   ['wipeJobModal',closeWipeJob],
+  ['attModal',closeAttModal],
   ['paymentModal',closePaymentModal],
   ['jobModal',closeModal],
   ['pricerOverlay',closePricer],
@@ -6180,6 +6658,7 @@ const EXTRA_SETTINGS=[
   {key:'mailRevision',def:PROOF_MAILS.revision.text,kind:'mail',tab:'emails',group:'Proof emails',label:'Extra revision cost',needs:'{fee}'},
   {key:'mailInvoice',def:PAY_MAILS.invoice.text,kind:'mail',tab:'emails',group:'Payment emails',label:'Final invoice',needs:'{link}'},
   {key:'mailPayReminder',def:PAY_MAILS.reminder.text,kind:'mail',tab:'emails',group:'Payment emails',label:'Payment reminder',needs:'{link}'},
+  {key:'mailWrap',def:WRAP_MAIL,kind:'mail',tab:'emails',group:'Old wraps',label:'Checking in on a wrap',needs:'{name}'},
   // Data tab
   {key:'backupEveryDays',def:7,kind:'select',tab:'data',group:'',label:'Remind me to back up',help:'Shows in the bell when it\'s time. The next one counts from your last download.',options:[[7,'Every week'],[14,'Every 2 weeks'],[30,'Every month'],[90,'Every 3 months'],[0,'Never']]},
   // Reminders tab
@@ -6188,7 +6667,11 @@ const EXTRA_SETTINGS=[
   {key:'balanceWaitDays',def:3,kind:'int',tab:'reminders',group:'More reminders',label:'Final invoice not paid',help:'Remind me this many days after the final invoice, and again after each payment reminder. With no invoice date, it counts from the day the job was Done. 0 = off.',post:'days'},
   {key:'proofWaitDays',def:3,kind:'int',tab:'reminders',group:'More reminders',label:'Proof waiting on the client',help:'Remind me when a proof has waited this many days for an answer. 0 = off.',post:'days'},
   {key:'holdMonths',def:8,kind:'int',tab:'reminders',group:'More reminders',label:'Job on hold too long',help:'Remind me to cancel a job after this many months On Hold. 0 = off.',post:'months'},
-  {key:'taxFiling',def:'quarterly',kind:'select',tab:'reminders',group:'More reminders',label:'Sales tax filing',options:[['monthly','Monthly'],['quarterly','Quarterly'],['yearly','Yearly']]},
+  {key:'taxFiling',def:'quarterly',kind:'select',tab:'reminders',group:'More reminders',label:'Sales tax filing',help:'The Comptroller decides how often each shop files. It\'s in the letter they sent when your permit was approved.',options:[['monthly','Monthly'],['quarterly','Quarterly'],['yearly','Yearly']]},
+  {key:'taxRemindDays',def:21,kind:'int',tab:'reminders',group:'Attention page',label:'Sales tax report',help:'Shows this many days before it\'s due. 0 = off.',post:'days'},
+  {key:'eventLeadDays',def:45,kind:'int',tab:'reminders',group:'Attention page',label:'Holidays and events',help:'Show them this many days before, so clients have time to order. 0 = off.',post:'days'},
+  {key:'wrapYears1',def:2,kind:'int',tab:'reminders',group:'Attention page',label:'Follow up on a wrap after',help:'Counted from the install, or from the day the job was Done. 0 = off.',post:'years'},
+  {key:'wrapYears2',def:3,kind:'int',tab:'reminders',group:'Attention page',label:'And again after',help:'0 = only once.',post:'years'},
 ];
 function setting(key){ const pd=getPricingData(), e=EXTRA_SETTINGS.find(x=>x.key===key); return pd[key]!=null?pd[key]:(e?e.def:undefined); }
 // "10=5, 50=10" → [{min:10,pct:5},{min:50,pct:10}] (null if it can't be read)
@@ -6324,7 +6807,7 @@ function readExtraSettings(s){
     else if(e.kind==='color'){ const t=el.value.trim(); if(t&&!/^#[0-9a-f]{6}$/i.test(t))return 'Client page color: use a color code like #00a8e8, or leave it blank.'; s[e.key]=t; }
     else if(e.kind==='mail'){
       const t=el.value.trim()||e.def; // emptied: back to the built-in wording
-      if(!t.includes(e.needs))return `"${e.label}" email: keep ${e.needs} in the text, so ${e.needs==='{link}'?'the client gets their link':'the price is in it'}.`;
+      if(!t.includes(e.needs))return `"${e.label}" email: keep ${e.needs} in the text, so ${{'{link}':'the client gets their link','{name}':'it greets the client'}[e.needs]||'the price is in it'}.`;
       s[e.key]=t;
     }
     else if(e.kind==='text'){

@@ -38,4 +38,5 @@ Later tests, same setup:
 - `new-y.mjs`: the Vended tag, and the question before an unpaid job is marked Done.
 - `new-z.mjs`: what the app sends to Stripe (cards only, no Link, one fixed Stripe version).
 - `same-place.cjs`: refreshing keeps the same place, computer and phone (real Chromium, a stand-in server; needs only Playwright: `node same-place.cjs`).
+- `attention.cjs`: the Attention page (list, calendar, reminders, old wraps, sales tax, Gmail with a stand-in Google), computer and phone. Only Playwright: `node attention.cjs`.
 - `themes.cjs`: the themes, on every screen of the Dashboard and the client page (real Chromium, a stand-in server; needs only Playwright: `node themes.cjs`). Run it after adding a palette.

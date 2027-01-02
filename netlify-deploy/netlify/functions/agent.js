@@ -81,6 +81,7 @@ async function createEstimate(req, body) {
     client = await saveClient(who);
     const desc = clean(body.job.description, 200);
     const deadline = clean(body.job.deadline, 200), extra = clean(body.internalNote, 2000);
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(deadline) && !isNaN(new Date(deadline + "T12:00:00Z")) ? deadline : ""; // a real date also goes on the calendar
     const notes = [`[AI agent, ${shopDate()}] Made this estimate. Not sent to the client.`, ...b.assumptions.map(a => "CHECK (assumed): " + a), deadline && "Client's deadline: " + deadline, ...b.warnings, extra].filter(Boolean).join("\n");
     // Take the next number; if someone takes it in between, try the one after.
     for (let i = 0; i < 5 && !job; i++) {
@@ -96,8 +97,8 @@ async function createEstimate(req, body) {
           ON CONFLICT (id) DO NOTHING
           RETURNING id, est_no, client_id, state
         ), m AS (
-          INSERT INTO job_meta (project_id, status, tags, notes, payments, expenses, updated_at)
-          SELECT p.id, 'send', ${JSON.stringify(b.rush ? ["rush"] : [])}::jsonb, ${notes}, '[]'::jsonb, ${JSON.stringify(costEntries(b.costs, shopDate(), id))}::jsonb, NOW() FROM p
+          INSERT INTO job_meta (project_id, status, tags, notes, deadline, payments, expenses, updated_at)
+          SELECT p.id, 'send', ${JSON.stringify(b.rush ? ["rush"] : [])}::jsonb, ${notes}, ${day}, '[]'::jsonb, ${JSON.stringify(costEntries(b.costs, shopDate(), id))}::jsonb, NOW() FROM p
         ), l AS (
           INSERT INTO proof_shares (token, project_id) SELECT ${crypto.randomBytes(24).toString("base64url")}, p.id FROM p
         )

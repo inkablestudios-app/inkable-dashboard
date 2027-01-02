@@ -6,7 +6,20 @@ Add new, not yet live changes under a "Not live yet" heading here.
 
 ## Not live yet
 
-- **Backup reminder** (Nick, Jan 1): only in the bell, under "Reminders". "Needs you" in Projects now lists only projects and clients waiting for an estimate.
+- **Attention page** (Nick, Jan 1), under Projects: what needs Nick and isn't project work. Needs **migration 020** (`job_meta.deadline`).
+  - List: emails with no answer, money to collect (late payments moved here), sales tax, his own reminders (once, monthly, yearly), yearly events
+    (45 days ahead), wraps that turned 2 or 3 years old. Older wraps are added by hand. "Needs you" in Projects and its number are only projects now;
+    clients with no estimate yet and late payments are here, and in the bell under "Attention".
+  - Calendar: the same things plus deadlines and installs. Each job page has a new "The client needs it by" date. The agent's `deadline`
+    is saved there when it is a date (`AGENT_API.md`).
+  - Settings: days ahead for tax and events, the two wrap ages, the "old wrap" email text. Sales tax filing stays at every 3 months to start; the
+    Comptroller assigns it by letter, so Nick has to match his.
+  - Gmail: the page asks Google directly (`gmail.metadata`: who, when and subject, never the text; it can't send). Nothing runs on our server, no credits.
+    About an hour per connection, then "Reconnect Gmail". Before first use: turn on the Gmail API in the Google Cloud project that
+    Drive uses (the page shows the link). **Tested only with a stand-in Google; try the real one on the test site.**
+  - Reminders and old wraps are saved as settings (`att_r_…`, `att_w_…`), so they are in the backup. What was done is in `notif_state`.
+  - Tests: `attention.cjs`, `themes.cjs`, `notifications.mjs`.
+- **Backup reminder** (Nick, Jan 1): only in the bell, under "Reminders". It is no longer in "Needs you".
   How often is picked in Settings → Data, under Download Backup (every week, 2 weeks, month, 3 months, never; starts at every week). It replaces the "30 days"
   box in the Reminders tab; an old saved number there is ignored. Counted in whole days from the last download, only while the Dashboard is open: nothing runs
   on the server. No migration. Tests: `notifications.mjs` (N6).

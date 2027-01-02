@@ -75,5 +75,9 @@ export const MIGRATIONS = [
   {
     "name": "019_final_payment_migration",
     "sql": "-- charges: what's added to a job's last payment on top of its estimate (the\n-- extra revisions), as a list of {id, amount, date}. Kept apart from the\n-- estimate, so the price the client accepted doesn't change.\n--\n-- pay_mails: when the final invoice (id \"invoice\") and each payment reminder\n-- were sent, as a list of {id, at}. The days before a payment is late count\n-- from these.\nALTER TABLE job_meta ADD COLUMN IF NOT EXISTS charges JSONB DEFAULT '[]';\nALTER TABLE job_meta ADD COLUMN IF NOT EXISTS pay_mails JSONB DEFAULT '[]';\n"
+  },
+  {
+    "name": "020_deadline_migration",
+    "sql": "-- The day the client needs the job by (YYYY-MM-DD, empty = not given), for the\n-- calendar and the job page.\nALTER TABLE job_meta ADD COLUMN IF NOT EXISTS deadline TEXT DEFAULT '';\n"
   }
 ];

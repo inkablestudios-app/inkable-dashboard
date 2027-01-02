@@ -57,7 +57,7 @@ Rules:
     "designNeeded": true,
     "installNeeded": true,
     "rush": false,
-    "deadline": "Jan 15",
+    "deadline": "2027-01-15",
     "items": [
       { "type": "made", "description": "Door decal", "production": "print", "material": "3M IJ35C Cast Vinyl", "laminate": "3M 8508 Over-Laminate",
         "width": 24, "height": 18, "unit": "in", "qty": 2, "vehicleJob": true, "vehicle": "2022 Ford F-150",
@@ -73,6 +73,7 @@ Rules:
 - `saved` items come from Settings → Shop → Saved hardware & extras. That's also where prices for items from other shops go. Those are priced from Nick's saved cost; one with no cost saved yet comes back as a question for the owner.
 - Design time is in steps of 15 minutes. Install time is worked out from Settings.
 - `designMinutes` and `designLevel` also work on `saved` items.
+- `deadline`: the day the client needs it, as `YYYY-MM-DD`, so it goes on the job and on the calendar. Anything else ("before spring") is kept only as an internal note.
 - An existing client is found by email; what's on file is never overwritten, only blanks are filled.
 - The same `requestId` always gives back the same estimate, so retrying is safe.
 

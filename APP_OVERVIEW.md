@@ -45,6 +45,8 @@ Written after a read-through of v2.38 on 2026-10-16. Keep this updated when the 
   done, by key) is in `notif_state`, so every device agrees. The bell shows a short list, a project's row shows a dot
   (orange = needs you, blue = news), and the details and answers are only on the job page. The
   agent's questions never show in the bell or a pop-up (`bellGroups`), only as the dot. A client with no estimate yet gets a small page of their own (`drawLoosePage`).
+  "Needs you" holds only projects (`projectNeeds`). Late payments, clients with no estimate, unanswered emails, tax, events, reminders and
+  old wraps are on the **Attention** page (`attentionData`, `renderAttention`), whose calendar also has deadlines and installs (`calendarItems`).
   Everything from one client email is one notification (`group`, from the agent's `emailId`).
 
 ## Money
